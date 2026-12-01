@@ -8,6 +8,8 @@ data class TrendResponse(
     val items: List<TrendItem>,
 )
 
+data class RepoStat(val stars: Int, val gained: Int)
+
 data class TrendItem(
     val rank: Int,
     val fullName: String,

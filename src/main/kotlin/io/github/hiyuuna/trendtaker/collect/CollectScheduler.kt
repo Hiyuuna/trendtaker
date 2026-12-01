@@ -1,11 +1,15 @@
 package io.github.hiyuuna.trendtaker.collect
 
+import io.github.hiyuuna.trendtaker.search.SearchService
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 
 @Component
-class CollectScheduler(private val collectService: CollectService) {
+class CollectScheduler(
+    private val collectService: CollectService,
+    private val searchService: SearchService,
+) {
 
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -25,5 +29,6 @@ class CollectScheduler(private val collectService: CollectService) {
         } catch (e: Exception) {
             log.error("collect failed", e)
         }
+        searchService.refresh()
     }
 }

@@ -32,6 +32,16 @@ class TrendService(
         return TrendResponse(from, to, items)
     }
 
+    fun latestStats(): Map<Long, RepoStat> {
+        val to = snapshotRepository.findLatestCapturedOn() ?: return emptyMap()
+        val starsBefore = snapshotRepository.findLatestCapturedOnBefore(to)
+            ?.let { day -> snapshotRepository.findByCapturedOn(day).associate { it.repoId to it.stars } }
+            ?: emptyMap()
+        return snapshotRepository.findByCapturedOn(to).associate { now ->
+            now.repoId to RepoStat(now.stars, starsBefore[now.repoId]?.let { now.stars - it } ?: 0)
+        }
+    }
+
     private fun latestDayUpTo(date: LocalDate?): LocalDate? =
         if (date == null) snapshotRepository.findLatestCapturedOn()
         else snapshotRepository.findLatestCapturedOnBefore(date.plusDays(1))

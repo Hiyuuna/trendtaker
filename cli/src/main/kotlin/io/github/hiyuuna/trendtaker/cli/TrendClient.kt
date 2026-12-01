@@ -28,8 +28,9 @@ data class TrendItem(
 
 class TrendClient(private val server: String) {
 
-    suspend fun trending(limit: Int): TrendResponse {
+    suspend fun trending(limit: Int, date: String? = null): TrendResponse {
         val client = HttpClient(CIO) {
+            expectSuccess = true
             install(ContentNegotiation) {
                 json(Json { ignoreUnknownKeys = true })
             }
@@ -37,6 +38,7 @@ class TrendClient(private val server: String) {
         try {
             return client.get("${server.trimEnd('/')}/trending") {
                 parameter("limit", limit)
+                if (date != null) parameter("date", date)
             }.body()
         } finally {
             client.close()

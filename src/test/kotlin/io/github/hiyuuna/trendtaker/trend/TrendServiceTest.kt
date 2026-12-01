@@ -132,4 +132,38 @@ class TrendServiceTest {
         assertEquals(LocalDate.parse(day2), result.to)
         assertTrue(result.items.isEmpty())
     }
+
+    @Test
+    fun dateSelectsThatDayAndItsPreviousCollectedDay() {
+        saveRepo(first)
+        saveSnapshot(first, day1, 100)
+        saveSnapshot(first, day2, 140)
+        saveSnapshot(first, "2099-01-03", 400)
+
+        val result = trendService.trending(20, LocalDate.parse(day2))
+
+        assertEquals(LocalDate.parse(day1), result.from)
+        assertEquals(LocalDate.parse(day2), result.to)
+        assertEquals(40, result.items.single().gained)
+    }
+
+    @Test
+    fun dateWithoutCollectionUsesLatestDayBeforeIt() {
+        saveRepo(first)
+        saveSnapshot(first, day1, 100)
+        saveSnapshot(first, day2, 120)
+
+        val result = trendService.trending(20, LocalDate.parse("2099-01-04"))
+
+        assertEquals(LocalDate.parse(day2), result.to)
+        assertEquals(20, result.items.single().gained)
+    }
+
+    @Test
+    fun dateBeforeAnyCollectionReturnsEmpty() {
+        val result = trendService.trending(20, LocalDate.parse("1999-01-01"))
+
+        assertEquals(null, result.to)
+        assertTrue(result.items.isEmpty())
+    }
 }

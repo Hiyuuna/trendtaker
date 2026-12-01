@@ -3,6 +3,7 @@ package io.github.hiyuuna.trendtaker.trend
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import org.springframework.stereotype.Service
+import java.time.LocalDate
 
 @Service
 class TrendService(
@@ -10,8 +11,8 @@ class TrendService(
     private val repoRepository: RepoRepository,
 ) {
 
-    fun trending(limit: Int): TrendResponse {
-        val to = snapshotRepository.findLatestCapturedOn()
+    fun trending(limit: Int, date: LocalDate? = null): TrendResponse {
+        val to = latestDayUpTo(date)
             ?: return TrendResponse(null, null, emptyList())
         val from = snapshotRepository.findLatestCapturedOnBefore(to)
             ?: return TrendResponse(null, to, emptyList())
@@ -30,6 +31,10 @@ class TrendService(
         }
         return TrendResponse(from, to, items)
     }
+
+    private fun latestDayUpTo(date: LocalDate?): LocalDate? =
+        if (date == null) snapshotRepository.findLatestCapturedOn()
+        else snapshotRepository.findLatestCapturedOnBefore(date.plusDays(1))
 
     private data class Gain(val repoId: Long, val stars: Int, val gained: Int)
 

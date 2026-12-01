@@ -23,7 +23,7 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
 
     @Test
     fun trendingReturnsRankedItems() {
-        given(trendService.trending(20)).willReturn(response)
+        given(trendService.trending(20, null)).willReturn(response)
 
         mockMvc.get("/trending").andExpect {
             status { isOk() }
@@ -37,11 +37,28 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
 
     @Test
     fun limitParameterIsPassedToService() {
-        given(trendService.trending(5)).willReturn(response)
+        given(trendService.trending(5, null)).willReturn(response)
 
         mockMvc.get("/trending?limit=5").andExpect {
             status { isOk() }
             jsonPath("$.items[0].stars") { value(1840) }
+        }
+    }
+
+    @Test
+    fun dateParameterIsPassedToService() {
+        given(trendService.trending(20, LocalDate.parse("2026-11-29"))).willReturn(response)
+
+        mockMvc.get("/trending?date=2026-11-29").andExpect {
+            status { isOk() }
+            jsonPath("$.to") { value("2026-11-29") }
+        }
+    }
+
+    @Test
+    fun invalidDateReturnsBadRequest() {
+        mockMvc.get("/trending?date=2026-13-40").andExpect {
+            status { isBadRequest() }
         }
     }
 }

@@ -18,12 +18,14 @@ class Trending : CliktCommand(name = "trending") {
 
     private val limit by option("--limit", help = "보여줄 리포 수").int().default(20)
 
+    private val date by option("--date", help = "조회할 날짜 (예: 2026-11-30)")
+
     private val server by option("--server", envvar = "TRENDTAKER_SERVER", help = "trendtaker 서버 주소")
         .default("http://localhost:8080")
 
     override fun run() {
         val response = try {
-            runBlocking { TrendClient(server).trending(limit) }
+            runBlocking { TrendClient(server).trending(limit, date) }
         } catch (e: Exception) {
             throw CliktError("서버에서 순위를 가져오지 못했습니다: $server (${e.message})")
         }

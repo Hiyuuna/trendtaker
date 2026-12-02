@@ -20,10 +20,13 @@ class GitHubClient(
         .also { if (token.isNotBlank()) it.defaultHeader("Authorization", "Bearer $token") }
         .build()
 
-    fun searchRepositories(query: String, perPage: Int = 10): SearchResponse {
+    fun searchRepositories(query: String, perPage: Int = 10, page: Int = 1): SearchResponse {
         return call {
             restClient.get()
-                .uri("/search/repositories?q={q}&sort=stars&order=desc&per_page={perPage}", query, perPage)
+                .uri(
+                    "/search/repositories?q={q}&sort=stars&order=desc&per_page={perPage}&page={page}",
+                    query, perPage, page,
+                )
                 .retrieve()
                 .body(SearchResponse::class.java)
         } ?: throw IllegalStateException("GitHub response body is empty")

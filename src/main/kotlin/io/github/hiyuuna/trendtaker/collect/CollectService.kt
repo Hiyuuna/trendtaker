@@ -8,6 +8,7 @@ import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshot
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import java.time.Duration
 import java.time.Instant
@@ -31,6 +32,7 @@ class CollectService(
     private val snapshotRepository: RepoSnapshotRepository,
     private val rateLimitWaiter: RateLimitWaiter,
     private val collectRunRepository: CollectRunRepository,
+    @Value("\${collect.discover-pages:5}") private val discoverPages: Int,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val running = AtomicBoolean(false)
@@ -41,18 +43,11 @@ class CollectService(
         try {
             val today = LocalDate.ofInstant(now, ZoneOffset.UTC)
 
-            var discoverError: String? = null
-            val discovered = try {
-                discover(today, now)
-            } catch (e: Exception) {
-                log.warn("discover failed", e)
-                discoverError = e.message ?: e.javaClass.simpleName
-                0
-            }
-
+            val discover = discover(today, now)
             val track = track(today, now)
             val result = CollectResult(
-                discovered, track.tracked, track.failed, discoverError, track.stoppedByRateLimit, track.inactive,
+                discover.discovered, track.tracked, track.failed, discover.error, track.stoppedByRateLimit,
+                track.inactive,
             )
             finish(run, result)
             return result
@@ -67,29 +62,40 @@ class CollectService(
         }
     }
 
-    private fun discover(today: LocalDate, now: Instant): Int {
+    private class DiscoverResult(val discovered: Int, val error: String?)
+
+    private fun discover(today: LocalDate, now: Instant): DiscoverResult {
         val query = "created:>${today.minusDays(DISCOVER_DAYS)} stars:>$DISCOVER_MIN_STARS"
         var discovered = 0
-        for (item in gitHubClient.searchRepositories(query, 100).items) {
-            if (repoRepository.existsById(item.id)) continue
-            repoRepository.save(
-                Repo(
-                    id = item.id,
-                    fullName = item.fullName,
-                    description = item.description,
-                    language = item.language,
-                    htmlUrl = item.htmlUrl,
-                    topics = item.topics,
-                    fork = item.fork,
-                    archived = item.archived,
-                    createdAt = item.createdAt,
-                    firstSeenAt = now,
-                    updatedAt = now,
-                )
-            )
-            discovered++
+        for (page in 1..discoverPages) {
+            try {
+                val items = gitHubClient.searchRepositories(query, DISCOVER_PER_PAGE, page).items
+                for (item in items) {
+                    if (repoRepository.existsById(item.id)) continue
+                    repoRepository.save(
+                        Repo(
+                            id = item.id,
+                            fullName = item.fullName,
+                            description = item.description,
+                            language = item.language,
+                            htmlUrl = item.htmlUrl,
+                            topics = item.topics,
+                            fork = item.fork,
+                            archived = item.archived,
+                            createdAt = item.createdAt,
+                            firstSeenAt = now,
+                            updatedAt = now,
+                        )
+                    )
+                    discovered++
+                }
+                if (items.size < DISCOVER_PER_PAGE) break
+            } catch (e: Exception) {
+                log.warn("discover failed on page {}", page, e)
+                return DiscoverResult(discovered, e.message ?: e.javaClass.simpleName)
+            }
         }
-        return discovered
+        return DiscoverResult(discovered, null)
     }
 
     private class TrackResult(
@@ -178,6 +184,7 @@ class CollectService(
     companion object {
         private const val DISCOVER_DAYS = 30L
         private const val DISCOVER_MIN_STARS = 50
+        private const val DISCOVER_PER_PAGE = 100
         private const val INACTIVE_DAYS = 30L
     }
 }

@@ -10,7 +10,10 @@ import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.ArgumentMatchers.anyString
+import org.mockito.ArgumentMatchers.eq
 import org.mockito.BDDMockito.given
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.bean.override.mockito.MockitoBean
@@ -66,8 +69,14 @@ class CollectServiceTest {
     )
 
     private fun searchReturns(vararg repos: GitHubRepo) {
-        given(gitHubClient.searchRepositories(anyString(), anyInt()))
+        given(gitHubClient.searchRepositories(anyString(), anyInt(), anyInt()))
             .willReturn(SearchResponse(repos.size, repos.toList()))
+    }
+
+    private fun searchPageReturns(page: Int, firstId: Long, count: Int) {
+        val repos = (0 until count).map { repo(id = firstId + it) }
+        given(gitHubClient.searchRepositories(anyString(), anyInt(), eq(page)))
+            .willReturn(SearchResponse(repos.size, repos))
     }
 
     private fun starsOn(id: Long, day: String) =
@@ -106,7 +115,7 @@ class CollectServiceTest {
         given(gitHubClient.getRepository(repoId)).willReturn(repo(stars = 100))
         collectService.collect(day1)
 
-        given(gitHubClient.searchRepositories(anyString(), anyInt())).willThrow(RuntimeException("search down"))
+        given(gitHubClient.searchRepositories(anyString(), anyInt(), anyInt())).willThrow(RuntimeException("search down"))
         given(gitHubClient.getRepository(repoId)).willReturn(repo(stars = 130))
         val result = collectService.collect(day2)
 
@@ -170,7 +179,7 @@ class CollectServiceTest {
 
     @Test
     fun discoverFailureIsRecordedAsPartial() {
-        given(gitHubClient.searchRepositories(anyString(), anyInt())).willThrow(RuntimeException("search down"))
+        given(gitHubClient.searchRepositories(anyString(), anyInt(), anyInt())).willThrow(RuntimeException("search down"))
         collectService.collect(day1)
 
         val run = collectRunRepository.findAll().single()
@@ -204,5 +213,40 @@ class CollectServiceTest {
 
         assertEquals(0, result?.inactive)
         assertEquals(150, starsOn(repoId, "2026-11-05"))
+    }
+
+    @Test
+    fun discoverReadsNextPageWhenPageIsFull() {
+        searchPageReturns(1, 910000L, 100)
+        searchPageReturns(2, 920000L, 3)
+
+        val result = collectService.collect(day1)
+
+        assertEquals(103, result?.discovered)
+        assertTrue(repoRepository.existsById(920002L))
+        verify(gitHubClient, never()).searchRepositories(anyString(), anyInt(), eq(3))
+    }
+
+    @Test
+    fun discoverStopsAtPageLimit() {
+        for (page in 1..6) searchPageReturns(page, 900000L + page * 10000L, 100)
+
+        val result = collectService.collect(day1)
+
+        assertEquals(500, result?.discovered)
+        verify(gitHubClient, never()).searchRepositories(anyString(), anyInt(), eq(6))
+    }
+
+    @Test
+    fun discoverFailureOnLaterPageKeepsEarlierPages() {
+        searchPageReturns(1, 910000L, 100)
+        given(gitHubClient.searchRepositories(anyString(), anyInt(), eq(2)))
+            .willThrow(RuntimeException("search down"))
+
+        val result = collectService.collect(day1)
+
+        assertEquals(100, result?.discovered)
+        assertNotNull(result?.discoverError)
+        assertEquals(CollectStatus.PARTIAL, collectRunRepository.findAll().single().status)
     }
 }

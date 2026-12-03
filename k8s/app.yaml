@@ -27,6 +27,13 @@ spec:
       labels:
         app: trendtaker
     spec:
+      initContainers:
+        - name: wait-for-mysql
+          image: mysql:8.4
+          command:
+            - sh
+            - -c
+            - until mysqladmin ping -h mysql --silent; do sleep 2; done
       containers:
         - name: app
           image: trendtaker:local

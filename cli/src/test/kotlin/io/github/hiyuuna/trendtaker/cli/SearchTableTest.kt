@@ -71,4 +71,15 @@ class SearchTableTest {
         assertEquals(6, displayWidth("ab한글"))
         assertTrue(displayWidth(fitWidth("让你的命令行在后台", 9)) <= 9)
     }
+
+    @Test
+    fun veryNarrowTerminalShortensNameButKeepsNumbers() {
+        val output = render(60)
+
+        assertTrue(output.contains("…"))
+        assertTrue(output.contains("14,012"))
+        assertTrue(output.contains("+416"))
+        assertTrue(output.contains("TypeScript"))
+        output.lines().forEach { assertTrue(displayWidth(it) <= 60, it) }
+    }
 }

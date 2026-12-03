@@ -13,7 +13,7 @@ const val DEFAULT_WIDTH = 120
 
 fun trendTable(items: List<TrendItem>, width: Int = DEFAULT_WIDTH): Widget {
     val header = listOf("#", "리포", "별", "증가", "증가율")
-    val rows = items.map { item ->
+    val rawRows = items.map { item ->
         listOf(
             item.rank.toString(),
             item.fullName,
@@ -22,7 +22,9 @@ fun trendTable(items: List<TrendItem>, width: Int = DEFAULT_WIDTH): Widget {
             growthRate(item.stars, item.gained),
         )
     }
-    val columns = header.indices.map { index -> listOf(header[index]) + rows.map { it[index] } }
+    val nameWidth = shrinkColumn(width, columnsOf(header, rawRows), NAME_COLUMN, MIN_NAME_WIDTH)
+    val rows = rawRows.map { cells -> cells.toMutableList().also { it[NAME_COLUMN] = fitWidth(it[NAME_COLUMN], nameWidth) } }
+    val columns = columnsOf(header, rows)
     val urlWidth = flexibleWidth(width, columns)
     val showUrl = urlWidth >= MIN_FLEXIBLE_WIDTH
 

@@ -24,7 +24,22 @@ fun flexibleWidth(terminalWidth: Int, fixedColumns: List<List<String>>): Int {
     return terminalWidth - fixed - borders - CELL_PADDING
 }
 
+fun shrinkColumn(terminalWidth: Int, fixedColumns: List<List<String>>, index: Int, minWidth: Int): Int {
+    val widths = fixedColumns.map { column -> column.maxOf { displayWidth(it) } }
+    val total = widths.sumOf { it + CELL_PADDING } + fixedColumns.size + 1
+    val over = total - terminalWidth
+    if (over <= 0) return widths[index]
+    return maxOf(minWidth, widths[index] - over)
+}
+
+fun columnsOf(header: List<String>, rows: List<List<String>>): List<List<String>> =
+    header.indices.map { index -> listOf(header[index]) + rows.map { it[index] } }
+
+const val NAME_COLUMN = 1
+
 const val MIN_FLEXIBLE_WIDTH = 10
+
+const val MIN_NAME_WIDTH = 15
 
 private const val CELL_PADDING = 2
 

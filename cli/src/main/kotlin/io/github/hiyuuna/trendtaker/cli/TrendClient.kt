@@ -26,9 +26,42 @@ data class TrendItem(
     val gained: Int,
 )
 
+@Serializable
+data class SearchResponse(
+    val query: String = "",
+    val items: List<SearchItem> = emptyList(),
+)
+
+@Serializable
+data class SearchItem(
+    val rank: Int,
+    val fullName: String,
+    val htmlUrl: String,
+    val description: String? = null,
+    val language: String? = null,
+    val stars: Int,
+    val gained: Int,
+    val score: Float,
+)
+
 class TrendClient(private val server: String) {
 
-    suspend fun trending(limit: Int, date: String? = null): TrendResponse {
+    suspend fun trending(limit: Int, date: String? = null): TrendResponse = request { client ->
+        client.get("${server.trimEnd('/')}/trending") {
+            parameter("limit", limit)
+            if (date != null) parameter("date", date)
+        }.body()
+    }
+
+    suspend fun search(query: String, limit: Int, language: String? = null): SearchResponse = request { client ->
+        client.get("${server.trimEnd('/')}/search") {
+            parameter("q", query)
+            parameter("limit", limit)
+            if (language != null) parameter("language", language)
+        }.body()
+    }
+
+    private suspend fun <T> request(block: suspend (HttpClient) -> T): T {
         val client = HttpClient(CIO) {
             expectSuccess = true
             install(ContentNegotiation) {
@@ -36,10 +69,7 @@ class TrendClient(private val server: String) {
             }
         }
         try {
-            return client.get("${server.trimEnd('/')}/trending") {
-                parameter("limit", limit)
-                if (date != null) parameter("date", date)
-            }.body()
+            return block(client)
         } finally {
             client.close()
         }

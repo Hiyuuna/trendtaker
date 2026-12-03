@@ -3,7 +3,8 @@
 .gradle
 .idea
 .kotlin
-build
+build/*
+!build/libs
 out
 .env
 .env.*

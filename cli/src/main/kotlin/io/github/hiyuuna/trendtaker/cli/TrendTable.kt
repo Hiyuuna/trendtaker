@@ -9,26 +9,42 @@ import java.util.Locale
 val gainColor = TextColors.rgb("#3DF72F")
 val dimColor = TextColors.gray
 
-fun trendTable(items: List<TrendItem>): Widget = table {
-    borderStyle = dimColor
-    column(0) { align = TextAlign.RIGHT }
-    column(2) { align = TextAlign.RIGHT }
-    column(3) { align = TextAlign.RIGHT }
-    column(4) { align = TextAlign.RIGHT }
-    header {
-        style = dimColor
-        row("#", "리포", "별", "증가", "증가율", "주소")
+const val DEFAULT_WIDTH = 120
+
+fun trendTable(items: List<TrendItem>, width: Int = DEFAULT_WIDTH): Widget {
+    val header = listOf("#", "리포", "별", "증가", "증가율")
+    val rows = items.map { item ->
+        listOf(
+            item.rank.toString(),
+            item.fullName,
+            formatCount(item.stars),
+            "+${formatCount(item.gained)}",
+            growthRate(item.stars, item.gained),
+        )
     }
-    body {
-        items.forEach { item ->
-            row(
-                item.rank,
-                item.fullName,
-                formatCount(item.stars),
-                gainColor("+${formatCount(item.gained)}"),
-                gainColor(growthRate(item.stars, item.gained)),
-                dimColor(shortUrl(item.htmlUrl)),
-            )
+    val columns = header.indices.map { index -> listOf(header[index]) + rows.map { it[index] } }
+    val urlWidth = flexibleWidth(width, columns)
+    val showUrl = urlWidth >= MIN_FLEXIBLE_WIDTH
+
+    return table {
+        borderStyle = dimColor
+        column(0) { align = TextAlign.RIGHT }
+        column(2) { align = TextAlign.RIGHT }
+        column(3) { align = TextAlign.RIGHT }
+        column(4) { align = TextAlign.RIGHT }
+        header {
+            style = dimColor
+            if (showUrl) row(*header.toTypedArray(), "주소") else row(*header.toTypedArray())
+        }
+        body {
+            items.zip(rows).forEach { (item, cells) ->
+                val styled = listOf(cells[0], cells[1], cells[2], gainColor(cells[3]), gainColor(cells[4]))
+                if (showUrl) {
+                    row(*styled.toTypedArray(), dimColor(fitWidth(shortUrl(item.htmlUrl), urlWidth)))
+                } else {
+                    row(*styled.toTypedArray())
+                }
+            }
         }
     }
 }

@@ -4,51 +4,71 @@ import com.github.ajalt.mordant.rendering.AnsiLevel
 import com.github.ajalt.mordant.terminal.Terminal
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SearchTableTest {
 
     private val items = listOf(
-        SearchItem(1, "octocat/agent", "https://github.com/octocat/agent", "Agent skills", "Python", 1200, 85, 7.5f),
-        SearchItem(2, "octocat/tools", "https://github.com/octocat/tools", null, null, 300, 4, 5.1f),
+        SearchItem(1, "janestreet/agent_skills", "https://github.com/janestreet/agent_skills", "Agent skills", null, 14012, 416, 7.5f),
+        SearchItem(2, "KKKKhazix/agent-autoloop", "https://github.com/KKKKhazix/agent-autoloop", "让你的命令行 Agent 在后台自己接活、自己跟进到底；平时不烦你", "TypeScript", 7016, 75, 6.3f),
     )
 
-    private fun render(): String =
-        Terminal(ansiLevel = AnsiLevel.NONE, width = 140).render(searchTable(items))
+    private fun render(width: Int): String =
+        Terminal(ansiLevel = AnsiLevel.NONE, width = width).render(searchTable(items, width))
 
     @Test
     fun tableShowsResultsInRankOrder() {
-        val output = render()
+        val output = render(120)
 
-        assertTrue(output.indexOf("octocat/agent") < output.indexOf("octocat/tools"))
+        assertTrue(output.indexOf("janestreet/agent_skills") < output.indexOf("KKKKhazix/agent-autoloop"))
     }
 
     @Test
-    fun tableShowsLanguageStarsAndGain() {
-        val output = render()
+    fun narrowTerminalKeepsRankNameAndNumbers() {
+        val output = render(80)
 
-        assertTrue(output.contains("Python"))
-        assertTrue(output.contains("1,200"))
-        assertTrue(output.contains("+85"))
-        assertTrue(output.contains("Agent skills"))
+        assertTrue(output.contains("│ 1 │"))
+        assertTrue(output.contains("janestreet/agent_skills"))
+        assertTrue(output.contains("KKKKhazix/agent-autoloop"))
+        assertTrue(output.contains("TypeScript"))
+        assertTrue(output.contains("14,012"))
+        assertTrue(output.contains("+416"))
     }
 
     @Test
-    fun missingLanguageAndDescriptionShowDash() {
-        assertEquals("-", shortText(null, 40))
-        assertEquals("-", shortText("   ", 40))
+    fun tableFitsTerminalWidth() {
+        val output = render(80)
+
+        output.lines().forEach { assertTrue(displayWidth(it) <= 80, it) }
     }
 
     @Test
-    fun longDescriptionIsCutWithEllipsis() {
-        val result = shortText("a".repeat(50), 40)
+    fun descriptionIsDroppedWhenThereIsNoRoom() {
+        val output = render(60)
 
-        assertEquals(40, result.length)
+        assertFalse(output.contains("설명"))
+        assertTrue(output.contains("janestreet/agent_skills"))
+    }
+
+    @Test
+    fun missingDescriptionShowsDash() {
+        assertEquals("-", fitWidth(null, 20))
+        assertEquals("-", fitWidth("   ", 20))
+    }
+
+    @Test
+    fun longTextIsCutToWidthWithEllipsis() {
+        val result = fitWidth("a".repeat(50), 20)
+
+        assertEquals(20, displayWidth(result))
         assertTrue(result.endsWith("…"))
     }
 
     @Test
-    fun descriptionIsJoinedIntoOneLine() {
-        assertEquals("first line second", shortText("first line\n  second", 40))
+    fun wideCharactersCountAsTwo() {
+        assertEquals(4, displayWidth("리포"))
+        assertEquals(6, displayWidth("ab한글"))
+        assertTrue(displayWidth(fitWidth("让你的命令行在后台", 9)) <= 9)
     }
 }

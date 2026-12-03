@@ -49,4 +49,15 @@ class TrendTableTest {
     fun growthRateIsDashWhenRepoHadNoStarsBefore() {
         assertEquals("-", growthRate(stars = 100, gained = 100))
     }
+
+    @Test
+    fun narrowTerminalKeepsNumbersWhole() {
+        val wide = listOf(TrendItem(1, "trustno1-coder/VIctory-NVIDIA", "https://github.com/trustno1-coder/VIctory-NVIDIA", 9360, 2470))
+        val output = Terminal(ansiLevel = AnsiLevel.NONE, width = 80).render(trendTable(wide, 80))
+
+        assertTrue(output.contains("9,360"))
+        assertTrue(output.contains("+2,470"))
+        assertTrue(output.contains("35.8%"))
+        output.lines().forEach { assertTrue(displayWidth(it) <= 80, it) }
+    }
 }

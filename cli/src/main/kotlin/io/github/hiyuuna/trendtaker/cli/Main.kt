@@ -38,7 +38,7 @@ class Trending : CliktCommand(name = "trending") {
             return
         }
         terminal.println(dimColor("${response.from} → ${response.to}"))
-        terminal.println(trendTable(response.items))
+        terminal.println(trendTable(response.items, terminal.size.width))
     }
 }
 
@@ -67,7 +67,7 @@ class Search : CliktCommand(name = "search") {
             return
         }
         terminal.println(dimColor("\"$query\" 검색 결과 ${response.items.size}개"))
-        terminal.println(searchTable(response.items))
+        terminal.println(searchTable(response.items, terminal.size.width))
     }
 }
 

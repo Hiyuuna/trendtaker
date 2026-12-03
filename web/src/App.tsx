@@ -1,121 +1,103 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useState } from 'react'
+import {
+  fetchStatus,
+  fetchTrending,
+  type StatusResponse,
+  type TrendItem,
+  type TrendResponse,
+} from './api'
 import './App.css'
 
+const numberFormat = new Intl.NumberFormat('ko-KR')
+
+function formatTime(value: string) {
+  return new Date(value).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+function growthRate(item: TrendItem) {
+  const before = item.stars - item.gained
+  if (before <= 0) return '-'
+  return `${((item.gained / before) * 100).toFixed(1)}%`
+}
+
 function App() {
-  const [count, setCount] = useState(0)
+  const [trend, setTrend] = useState<TrendResponse | null>(null)
+  const [status, setStatus] = useState<StatusResponse | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetchTrending()
+      .then(setTrend)
+      .catch((e: Error) => setError(e.message))
+    fetchStatus()
+      .then(setStatus)
+      .catch(() => setStatus(null))
+  }, [])
+
+  const lastCollect = status?.lastCollect
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
+    <main className="page">
+      <header className="header">
+        <h1>trendtaker</h1>
+        <p className="subtitle">하루 동안 별이 많이 늘어난 GitHub 리포</p>
+        {trend?.from && trend.to && (
+          <p className="period">
+            {trend.from} → {trend.to}
           </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+        )}
+      </header>
 
-      <div className="ticks"></div>
+      {error && <p className="message">불러오지 못했습니다 ({error})</p>}
+      {!error && !trend && <p className="message">불러오는 중</p>}
+      {trend && trend.items.length === 0 && (
+        <p className="message">아직 비교할 수집 기록이 없습니다</p>
+      )}
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      {trend && trend.items.length > 0 && (
+        <table className="table">
+          <thead>
+            <tr>
+              <th className="num">#</th>
+              <th>리포</th>
+              <th className="num">별</th>
+              <th className="num">증가</th>
+              <th className="num">증가율</th>
+            </tr>
+          </thead>
+          <tbody>
+            {trend.items.map((item) => (
+              <tr key={item.fullName}>
+                <td className="num rank">{item.rank}</td>
+                <td className="repo">
+                  <a href={item.htmlUrl} target="_blank" rel="noreferrer">
+                    {item.fullName}
+                  </a>
+                </td>
+                <td className="num">{numberFormat.format(item.stars)}</td>
+                <td className="num gained">+{numberFormat.format(item.gained)}</td>
+                <td className="num">{growthRate(item)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      <footer className="footer">
+        {lastCollect ? (
+          <span>
+            마지막 수집 {formatTime(lastCollect.finishedAt ?? lastCollect.startedAt)} ·{' '}
+            {lastCollect.status}
+            {lastCollect.tracked != null && ` · 추적 ${numberFormat.format(lastCollect.tracked)}개`}
+          </span>
+        ) : (
+          <span>수집 기록 없음</span>
+        )}
+        <a href="https://github.com/Hiyuuna/trendtaker" target="_blank" rel="noreferrer">
+          GitHub
+        </a>
+      </footer>
+    </main>
   )
 }
 

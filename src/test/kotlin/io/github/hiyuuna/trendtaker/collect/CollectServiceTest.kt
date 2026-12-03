@@ -16,8 +16,11 @@ import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.client.HttpClientErrorException
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.assertEquals
@@ -40,6 +43,9 @@ class CollectServiceTest {
 
     @Autowired
     lateinit var collectRunRepository: CollectRunRepository
+
+    @Autowired
+    lateinit var collectFailureRepository: CollectFailureRepository
 
     @MockitoBean
     lateinit var gitHubClient: GitHubClient
@@ -248,5 +254,38 @@ class CollectServiceTest {
         assertEquals(100, result?.discovered)
         assertNotNull(result?.discoverError)
         assertEquals(CollectStatus.PARTIAL, collectRunRepository.findAll().single().status)
+    }
+
+    @Test
+    fun trackFailureIsRecordedWithStatusCode() {
+        searchReturns(repo(repoId), repo(otherRepoId))
+        given(gitHubClient.getRepository(repoId))
+            .willThrow(HttpClientErrorException.create(
+                HttpStatus.UNAVAILABLE_FOR_LEGAL_REASONS, "blocked", HttpHeaders(), ByteArray(0), null,
+            ))
+        given(gitHubClient.getRepository(otherRepoId)).willReturn(repo(otherRepoId))
+
+        collectService.collect(day1)
+
+        val run = collectRunRepository.findAll().single()
+        val failure = collectFailureRepository.findByRunIdOrderByIdAsc(run.id!!).single()
+        assertEquals(CollectStage.TRACK, failure.stage)
+        assertEquals(repoId, failure.repoId)
+        assertEquals(451, failure.statusCode)
+    }
+
+    @Test
+    fun discoverFailureIsRecordedWithoutRepo() {
+        given(gitHubClient.searchRepositories(anyString(), anyInt(), anyInt()))
+            .willThrow(RuntimeException("search down"))
+
+        collectService.collect(day1)
+
+        val run = collectRunRepository.findAll().single()
+        val failure = collectFailureRepository.findByRunIdOrderByIdAsc(run.id!!).single()
+        assertEquals(CollectStage.DISCOVER, failure.stage)
+        assertNull(failure.repoId)
+        assertNull(failure.statusCode)
+        assertTrue(failure.error.contains("search down"))
     }
 }

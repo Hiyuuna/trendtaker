@@ -10,6 +10,7 @@ import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
+import org.springframework.web.client.HttpStatusCodeException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -32,6 +33,7 @@ class CollectService(
     private val snapshotRepository: RepoSnapshotRepository,
     private val rateLimitWaiter: RateLimitWaiter,
     private val collectRunRepository: CollectRunRepository,
+    private val collectFailureRepository: CollectFailureRepository,
     @Value("\${collect.discover-pages:5}") private val discoverPages: Int,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -43,8 +45,9 @@ class CollectService(
         try {
             val today = LocalDate.ofInstant(now, ZoneOffset.UTC)
 
-            val discover = discover(today, now)
-            val track = track(today, now)
+            val runId = run.id!!
+            val discover = discover(runId, today, now)
+            val track = track(runId, today, now)
             val result = CollectResult(
                 discover.discovered, track.tracked, track.failed, discover.error, track.stoppedByRateLimit,
                 track.inactive,
@@ -64,7 +67,7 @@ class CollectService(
 
     private class DiscoverResult(val discovered: Int, val error: String?)
 
-    private fun discover(today: LocalDate, now: Instant): DiscoverResult {
+    private fun discover(runId: Long, today: LocalDate, now: Instant): DiscoverResult {
         val query = "created:>${today.minusDays(DISCOVER_DAYS)} stars:>$DISCOVER_MIN_STARS"
         var discovered = 0
         for (page in 1..discoverPages) {
@@ -92,6 +95,7 @@ class CollectService(
                 if (items.size < DISCOVER_PER_PAGE) break
             } catch (e: Exception) {
                 log.warn("discover failed on page {}", page, e)
+                recordFailure(runId, CollectStage.DISCOVER, null, e)
                 return DiscoverResult(discovered, e.message ?: e.javaClass.simpleName)
             }
         }
@@ -105,7 +109,7 @@ class CollectService(
         var stoppedByRateLimit: Boolean = false,
     )
 
-    private fun track(today: LocalDate, now: Instant): TrackResult {
+    private fun track(runId: Long, today: LocalDate, now: Instant): TrackResult {
         val result = TrackResult()
         for (repo in repoRepository.findAll()) {
             if (snapshotRepository.findByRepoIdAndCapturedOn(repo.id, today) != null) continue
@@ -143,6 +147,7 @@ class CollectService(
                 break
             } catch (e: Exception) {
                 log.warn("track failed for repo {}", repo.id, e)
+                recordFailure(runId, CollectStage.TRACK, repo.id, e)
                 result.failed++
             }
         }
@@ -177,6 +182,23 @@ class CollectService(
         run.stoppedByRateLimit = result.stoppedByRateLimit
         run.error = result.discoverError?.let { shorten("discover: $it") }
         collectRunRepository.save(run)
+    }
+
+    private fun recordFailure(runId: Long, stage: CollectStage, repoId: Long?, e: Exception) {
+        try {
+            collectFailureRepository.save(
+                CollectFailure(
+                    runId = runId,
+                    stage = stage,
+                    repoId = repoId,
+                    statusCode = (e as? HttpStatusCodeException)?.statusCode?.value(),
+                    error = shorten("${e.javaClass.simpleName}: ${e.message}"),
+                    occurredAt = Instant.now(),
+                )
+            )
+        } catch (saveError: Exception) {
+            log.warn("failed to record collect failure", saveError)
+        }
     }
 
     private fun shorten(message: String) = message.take(1000)

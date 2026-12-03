@@ -1,7 +1,5 @@
 # trendtaker
 
-Work in progress. Not ready for use yet.
-
 Tracks GitHub repository metrics day by day to find what is trending.
 
 Instead of scraping the trending page, it collects stars, forks and
@@ -16,7 +14,7 @@ open issues through the GitHub REST API and compares daily snapshots.
 
 ## Stack
 
-Kotlin, Spring Boot, MySQL, Flyway
+Kotlin, Spring Boot, JPA, MySQL, Flyway, Lucene, Clikt, Ktor, Docker, GitHub Actions, Azure, Kubernetes
 
 ## License
 

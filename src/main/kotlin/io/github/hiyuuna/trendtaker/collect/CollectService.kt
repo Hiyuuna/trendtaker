@@ -86,6 +86,7 @@ class CollectService(
                             fork = item.fork,
                             archived = item.archived,
                             createdAt = item.createdAt,
+                            pushedAt = item.pushedAt,
                             firstSeenAt = now,
                             updatedAt = now,
                         )
@@ -127,6 +128,7 @@ class CollectService(
                 repo.topics = item.topics
                 repo.fork = item.fork
                 repo.archived = item.archived
+                repo.pushedAt = item.pushedAt
                 repo.updatedAt = now
                 repoRepository.save(repo)
 

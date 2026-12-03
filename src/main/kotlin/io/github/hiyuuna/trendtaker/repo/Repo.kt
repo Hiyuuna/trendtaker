@@ -22,6 +22,7 @@ class Repo(
     var fork: Boolean,
     var archived: Boolean,
     val createdAt: Instant,
+    var pushedAt: Instant? = null,
     val firstSeenAt: Instant,
     var updatedAt: Instant,
 )

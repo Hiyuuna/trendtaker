@@ -58,7 +58,7 @@ class CollectServiceTest {
     private val day1 = Instant.parse("2026-11-23T01:00:00Z")
     private val day2 = Instant.parse("2026-11-24T01:00:00Z")
 
-    private fun repo(id: Long = repoId, stars: Int = 100) = GitHubRepo(
+    private fun repo(id: Long = repoId, stars: Int = 100, pushedAt: Instant? = null) = GitHubRepo(
         id = id,
         fullName = "octocat/hello-$id",
         description = null,
@@ -67,7 +67,7 @@ class CollectServiceTest {
         forksCount = 5,
         openIssuesCount = 2,
         createdAt = Instant.parse("2020-01-01T00:00:00Z"),
-        pushedAt = null,
+        pushedAt = pushedAt,
         htmlUrl = "https://github.com/octocat/hello-$id",
         topics = listOf("kotlin"),
         fork = false,
@@ -287,5 +287,21 @@ class CollectServiceTest {
         assertNull(failure.repoId)
         assertNull(failure.statusCode)
         assertTrue(failure.error.contains("search down"))
+    }
+
+    @Test
+    fun pushedAtIsSavedAndUpdated() {
+        val firstPush = Instant.parse("2026-11-22T10:00:00Z")
+        val laterPush = Instant.parse("2026-11-23T20:00:00Z")
+        searchReturns(repo(pushedAt = firstPush))
+        given(gitHubClient.getRepository(repoId)).willReturn(repo(pushedAt = firstPush))
+        collectService.collect(day1)
+
+        assertEquals(firstPush, repoRepository.findById(repoId).get().pushedAt)
+
+        given(gitHubClient.getRepository(repoId)).willReturn(repo(pushedAt = laterPush))
+        collectService.collect(day2)
+
+        assertEquals(laterPush, repoRepository.findById(repoId).get().pushedAt)
     }
 }

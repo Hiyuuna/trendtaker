@@ -46,3 +46,4 @@ out/
 !.env.example
 .DS_Store
 *.log
+/eval/__pycache__

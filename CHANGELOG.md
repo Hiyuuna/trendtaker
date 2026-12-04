@@ -2,6 +2,35 @@
 
 Entries before v0.4.0 were reconstructed from the commit history.
 
+## v0.5.0 (2026-12-04)
+
+### Features
+
+- Added weekly and monthly rankings next to the daily one, with rank changes (▲▼, NEW) compared with the previous period.
+- Added sort options to the ranking: stars gained, growth rate (only for repositories with at least 100 stars) and forks gained.
+- Added rising detection (`/trending/rising`). A repository is rising when its recent daily star gain is at least 20 and at least 3 times its usual daily gain over the previous 7 days.
+- Added a search page with a ranking comparison. It shows text-only (BM25) results next to BM25 + star gain results, with rank changes between the two.
+- Added a star history chart for each repository (`/repos/{owner}/{name}/history`), opened from the trend, rising and search cards.
+- The server now serves the web UI.
+
+### Fixes
+
+- Repositories blocked by GitHub (HTTP 451, or 403 "Repository access blocked") are skipped like deleted repositories instead of being counted as failures, so a run no longer ends as PARTIAL because of them. (#9)
+
+### Documentation
+
+- Added a search evaluation (`docs/search-evaluation.md`, `eval/`). 15 queries were judged by 7 AI models and combined by median. nDCG@10 was 0.916 for BM25 only and 0.913 with star gain.
+- Rewrote the search evaluation summary in plain words and replaced its charts with images and text.
+- Updated the README screenshot and added a feature list and links to the docs.
+
+### Operations
+
+- Added a daily MySQL backup (`deploy/backup.sh`) at 00:40 UTC. A dump is kept only after it passes gzip, completion and table checks, and backups older than 7 days are removed. (#12)
+
+### Other
+
+- Replaced the icon and added it to the web header.
+
 ## v0.4.0 (2026-12-04)
 
 ### Features

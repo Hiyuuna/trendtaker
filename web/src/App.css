@@ -5,8 +5,16 @@
 }
 
 .header h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0;
   font-size: 28px;
+}
+
+.logo {
+  width: 32px;
+  height: 32px;
 }
 
 .subtitle {

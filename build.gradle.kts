@@ -40,6 +40,12 @@ kotlin {
 	}
 }
 
+tasks.processResources {
+	from("web/dist") {
+		into("static")
+	}
+}
+
 tasks.withType<Test> {
 	useJUnitPlatform()
 }

@@ -16,7 +16,15 @@ function movement(item: SearchItem, plain: SearchItem[]) {
   return <span className="change same">–</span>
 }
 
-function Card({ item, mark }: { item: SearchItem; mark?: React.ReactNode }) {
+function Card({
+  item,
+  mark,
+  onShowHistory,
+}: {
+  item: SearchItem
+  mark?: React.ReactNode
+  onShowHistory: (fullName: string) => void
+}) {
   return (
     <li className="card">
       <div className="card-head">
@@ -25,6 +33,9 @@ function Card({ item, mark }: { item: SearchItem; mark?: React.ReactNode }) {
           {item.fullName}
         </a>
         {mark}
+        <button type="button" className="history-btn" onClick={() => onShowHistory(item.fullName)}>
+          추이
+        </button>
       </div>
       {item.description && <p className="card-desc">{item.description}</p>}
       <div className="card-meta">
@@ -43,7 +54,7 @@ function Card({ item, mark }: { item: SearchItem; mark?: React.ReactNode }) {
   )
 }
 
-function Search() {
+function Search({ onShowHistory }: { onShowHistory: (fullName: string) => void }) {
   const [input, setInput] = useState('')
   const [compare, setCompare] = useState(false)
   const [results, setResults] = useState<Results | null>(null)
@@ -119,7 +130,7 @@ function Search() {
       {!loading && results && results.trend.items.length > 0 && !results.plain && (
         <ul className="cards">
           {results.trend.items.map((item) => (
-            <Card key={item.fullName} item={item} />
+            <Card key={item.fullName} item={item} onShowHistory={onShowHistory} />
           ))}
         </ul>
       )}
@@ -131,7 +142,7 @@ function Search() {
             <p className="compare-desc">이름·토픽·설명의 글자 일치로만 순위를 매깁니다</p>
             <ul className="cards">
               {results.plain.items.map((item) => (
-                <Card key={item.fullName} item={item} />
+                <Card key={item.fullName} item={item} onShowHistory={onShowHistory} />
               ))}
             </ul>
           </div>
@@ -140,7 +151,12 @@ function Search() {
             <p className="compare-desc">글자 일치에 최근 별 증가량을 더해 순위를 매깁니다</p>
             <ul className="cards">
               {results.trend.items.map((item) => (
-                <Card key={item.fullName} item={item} mark={movement(item, results.plain!.items)} />
+                <Card
+                  key={item.fullName}
+                  item={item}
+                  mark={movement(item, results.plain!.items)}
+                  onShowHistory={onShowHistory}
+                />
               ))}
             </ul>
           </div>

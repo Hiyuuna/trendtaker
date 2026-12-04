@@ -4,9 +4,16 @@ import {
   fetchTrending,
   type StatusResponse,
   type TrendItem,
+  type TrendPeriod,
   type TrendResponse,
 } from './api'
 import './App.css'
+
+const PERIODS: { value: TrendPeriod; label: string; subtitle: string }[] = [
+  { value: 'day', label: '일간', subtitle: '하루 동안 별이 많이 늘어난 GitHub 리포' },
+  { value: 'week', label: '주간', subtitle: '7일 동안 별이 많이 늘어난 GitHub 리포' },
+  { value: 'month', label: '월간', subtitle: '30일 동안 별이 많이 늘어난 GitHub 리포' },
+]
 
 const numberFormat = new Intl.NumberFormat('ko-KR')
 
@@ -21,18 +28,37 @@ function growthRate(item: TrendItem) {
 }
 
 function App() {
+  const [period, setPeriod] = useState<TrendPeriod>('day')
   const [trend, setTrend] = useState<TrendResponse | null>(null)
+  const [loadedPeriod, setLoadedPeriod] = useState<TrendPeriod | null>(null)
   const [status, setStatus] = useState<StatusResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    fetchTrending()
-      .then(setTrend)
-      .catch((e: Error) => setError(e.message))
     fetchStatus()
       .then(setStatus)
       .catch(() => setStatus(null))
   }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchTrending(period)
+      .then((result) => {
+        if (cancelled) return
+        setTrend(result)
+        setLoadedPeriod(period)
+        setError(null)
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setError(e.message)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [period])
+
+  const current = PERIODS.find((p) => p.value === period) ?? PERIODS[0]
+  const loading = !error && loadedPeriod !== period
 
   const lastCollect = status?.lastCollect
 
@@ -40,7 +66,7 @@ function App() {
     <main className="page">
       <header className="header">
         <h1>trendtaker</h1>
-        <p className="subtitle">하루 동안 별이 많이 늘어난 GitHub 리포</p>
+        <p className="subtitle">{current.subtitle}</p>
         {trend?.from && trend.to && (
           <p className="period">
             {trend.from} → {trend.to}
@@ -48,13 +74,27 @@ function App() {
         )}
       </header>
 
+      <nav className="tabs" aria-label="기간">
+        {PERIODS.map((p) => (
+          <button
+            key={p.value}
+            type="button"
+            className={p.value === period ? 'tab active' : 'tab'}
+            aria-pressed={p.value === period}
+            onClick={() => setPeriod(p.value)}
+          >
+            {p.label}
+          </button>
+        ))}
+      </nav>
+
       {error && <p className="message">불러오지 못했습니다 ({error})</p>}
-      {!error && !trend && <p className="message">불러오는 중</p>}
-      {trend && trend.items.length === 0 && (
+      {loading && <p className="message">불러오는 중</p>}
+      {!loading && trend && trend.items.length === 0 && (
         <p className="message">아직 비교할 수집 기록이 없습니다</p>
       )}
 
-      {trend && trend.items.length > 0 && (
+      {!loading && trend && trend.items.length > 0 && (
         <table className="table">
           <thead>
             <tr>

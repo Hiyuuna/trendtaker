@@ -11,14 +11,21 @@ class TrendService(
     private val repoRepository: RepoRepository,
 ) {
 
-    fun trending(limit: Int, date: LocalDate? = null): TrendResponse {
+    fun trending(limit: Int, date: LocalDate? = null, period: TrendPeriod = TrendPeriod.DAY): TrendResponse {
+        val label = period.name.lowercase()
         val to = latestDayUpTo(date)
-            ?: return TrendResponse(null, null, emptyList())
-        val from = snapshotRepository.findLatestCapturedOnBefore(to)
-            ?: return TrendResponse(null, to, emptyList())
+            ?: return TrendResponse(label, null, null, emptyList())
+        val from = baselineDay(to, period)
+            ?: return TrendResponse(label, null, to, emptyList())
 
-        val starsBefore = snapshotRepository.findByCapturedOn(from).associate { it.repoId to it.stars }
-        val gains = snapshotRepository.findByCapturedOn(to)
+        val latest = snapshotRepository.findByCapturedOn(to)
+        val starsBefore = if (latest.isEmpty()) {
+            emptyMap()
+        } else {
+            snapshotRepository.findLatestPerRepoAtOrBefore(latest.map { it.repoId }, from)
+                .associate { it.repoId to it.stars }
+        }
+        val gains = latest
             .mapNotNull { now -> starsBefore[now.repoId]?.let { Gain(now.repoId, now.stars, now.stars - it) } }
             .filter { it.gained > 0 }
             .sortedWith(compareByDescending<Gain> { it.gained }.thenByDescending { it.stars }.thenBy { it.repoId })
@@ -29,7 +36,7 @@ class TrendService(
             val repo = repos.getValue(gain.repoId)
             TrendItem(index + 1, repo.fullName, repo.htmlUrl, gain.stars, gain.gained)
         }
-        return TrendResponse(from, to, items)
+        return TrendResponse(label, from, to, items)
     }
 
     fun latestStats(): Map<Long, RepoStat> {
@@ -44,7 +51,13 @@ class TrendService(
 
     private fun latestDayUpTo(date: LocalDate?): LocalDate? =
         if (date == null) snapshotRepository.findLatestCapturedOn()
-        else snapshotRepository.findLatestCapturedOnBefore(date.plusDays(1))
+        else snapshotRepository.findLatestCapturedOnAtOrBefore(date)
+
+    private fun baselineDay(to: LocalDate, period: TrendPeriod): LocalDate? {
+        if (period == TrendPeriod.DAY) return snapshotRepository.findLatestCapturedOnBefore(to)
+        return snapshotRepository.findLatestCapturedOnAtOrBefore(to.minusDays(period.days))
+            ?: snapshotRepository.findEarliestCapturedOn()?.takeIf { it < to }
+    }
 
     private data class Gain(val repoId: Long, val stars: Int, val gained: Int)
 

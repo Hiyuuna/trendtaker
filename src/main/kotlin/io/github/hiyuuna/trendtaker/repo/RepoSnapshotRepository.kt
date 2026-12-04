@@ -17,6 +17,27 @@ interface RepoSnapshotRepository : JpaRepository<RepoSnapshot, Long> {
     @Query("select max(s.capturedOn) from RepoSnapshot s")
     fun findLatestCapturedOn(): LocalDate?
 
+    @Query("select min(s.capturedOn) from RepoSnapshot s")
+    fun findEarliestCapturedOn(): LocalDate?
+
     @Query("select max(s.capturedOn) from RepoSnapshot s where s.capturedOn < :day")
     fun findLatestCapturedOnBefore(@Param("day") day: LocalDate): LocalDate?
+
+    @Query("select max(s.capturedOn) from RepoSnapshot s where s.capturedOn <= :day")
+    fun findLatestCapturedOnAtOrBefore(@Param("day") day: LocalDate): LocalDate?
+
+    @Query(
+        """
+        select s from RepoSnapshot s
+        where s.repoId in :repoIds
+          and s.capturedOn = (
+            select max(s2.capturedOn) from RepoSnapshot s2
+            where s2.repoId = s.repoId and s2.capturedOn <= :day
+          )
+        """,
+    )
+    fun findLatestPerRepoAtOrBefore(
+        @Param("repoIds") repoIds: Collection<Long>,
+        @Param("day") day: LocalDate,
+    ): List<RepoSnapshot>
 }

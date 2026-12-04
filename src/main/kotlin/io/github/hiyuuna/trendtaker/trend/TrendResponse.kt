@@ -3,6 +3,7 @@ package io.github.hiyuuna.trendtaker.trend
 import java.time.LocalDate
 
 data class TrendResponse(
+    val period: String,
     val from: LocalDate?,
     val to: LocalDate?,
     val items: List<TrendItem>,

@@ -6,7 +6,10 @@ export type TrendItem = {
   gained: number
 }
 
+export type TrendPeriod = 'day' | 'week' | 'month'
+
 export type TrendResponse = {
+  period: TrendPeriod
   from: string | null
   to: string | null
   items: TrendItem[]
@@ -34,8 +37,8 @@ async function get<T>(path: string): Promise<T> {
   return response.json() as Promise<T>
 }
 
-export function fetchTrending(limit = 30) {
-  return get<TrendResponse>(`/trending?limit=${limit}`)
+export function fetchTrending(period: TrendPeriod = 'day', limit = 30) {
+  return get<TrendResponse>(`/trending?period=${period}&limit=${limit}`)
 }
 
 export function fetchStatus() {

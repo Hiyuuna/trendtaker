@@ -166,4 +166,61 @@ class TrendServiceTest {
         assertEquals(null, result.to)
         assertTrue(result.items.isEmpty())
     }
+
+    @Test
+    fun weekComparesWithLatestDayAtLeastSevenDaysBefore() {
+        saveRepo(first)
+        saveSnapshot(first, "2099-01-01", 100)
+        saveSnapshot(first, "2099-01-02", 110)
+        saveSnapshot(first, "2099-01-08", 160)
+        saveSnapshot(first, "2099-01-09", 170)
+
+        val result = trendService.trending(20, period = TrendPeriod.WEEK)
+
+        assertEquals("week", result.period)
+        assertEquals(LocalDate.parse("2099-01-02"), result.from)
+        assertEquals(LocalDate.parse("2099-01-09"), result.to)
+        assertEquals(60, result.items.single().gained)
+    }
+
+    @Test
+    fun weekUsesEarliestDayWhenHistoryIsShorter() {
+        snapshotRepository.deleteAllInBatch()
+        saveRepo(first)
+        saveSnapshot(first, "2099-01-01", 100)
+        saveSnapshot(first, "2099-01-03", 130)
+
+        val result = trendService.trending(20, period = TrendPeriod.WEEK)
+
+        assertEquals(LocalDate.parse("2099-01-01"), result.from)
+        assertEquals(30, result.items.single().gained)
+    }
+
+    @Test
+    fun repoMissingOnBaselineDayUsesItsEarlierSnapshot() {
+        listOf(first, second).forEach { saveRepo(it) }
+        saveSnapshot(first, "2099-01-01", 100)
+        saveSnapshot(second, "2099-01-01", 50)
+        saveSnapshot(first, "2099-01-02", 120)
+        saveSnapshot(first, "2099-01-09", 200)
+        saveSnapshot(second, "2099-01-09", 90)
+
+        val result = trendService.trending(20, period = TrendPeriod.WEEK)
+
+        assertEquals(LocalDate.parse("2099-01-02"), result.from)
+        assertEquals(listOf(80, 40), result.items.map { it.gained })
+    }
+
+    @Test
+    fun repoFirstSeenAfterBaselineIsExcluded() {
+        listOf(first, second).forEach { saveRepo(it) }
+        saveSnapshot(first, "2099-01-01", 100)
+        saveSnapshot(second, "2099-01-05", 10)
+        saveSnapshot(first, "2099-01-09", 150)
+        saveSnapshot(second, "2099-01-09", 500)
+
+        val result = trendService.trending(20, period = TrendPeriod.WEEK)
+
+        assertEquals(listOf("octocat/hello-$first"), result.items.map { it.fullName })
+    }
 }

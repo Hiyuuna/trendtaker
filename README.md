@@ -18,6 +18,10 @@ open issues through the GitHub REST API and compares daily snapshots.
 
 Kotlin, Spring Boot, JPA, MySQL, Flyway, Lucene, Clikt, Ktor, Docker, GitHub Actions, Azure, Kubernetes, React, TypeScript
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
 MIT

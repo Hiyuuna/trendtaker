@@ -100,7 +100,10 @@ function App() {
   return (
     <main className={view === 'search' ? 'page wide' : 'page'}>
       <header className="header">
-        <h1>trendtaker</h1>
+        <h1>
+          <img src="/favicon.svg" alt="" className="logo" />
+          trendtaker
+        </h1>
         <p className="subtitle">{current.subtitle}</p>
         {!loading && shown?.from && shown.to && (
           <p className="period">

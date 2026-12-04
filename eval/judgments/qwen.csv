@@ -1,0 +1,163 @@
+query,repo,score
+"agent",codepawl/creator-generalist,2
+"agent",Developing-Gamer/agent-sim,2
+"agent",erkamyaman/unslop-anything,2
+"agent",free-dam-man/agent-deploy-memory-muse,1
+"agent",janestreet/agent_skills,2
+"agent",KKKKhazix/agent-autoloop,2
+"agent",ldjx7/multi-agent-account-manager,2
+"agent",microsoft/FreeHand,2
+"agent",Moh4696/inkworks-skill,2
+"agent",oriliz/agent-crop,2
+"agent",pierridotite/mobile-agent-testers,2
+"agent",simplexai-labs/linger,2
+"agent",sybil-solutions/inference-optimisation-skill,2
+"llm",alesha-pro/llm.asm,2
+"llm",brainintelli/BioSignal-Guided-LLM-Reinforcement-Learning,2
+"llm",FutureMLS-Lab/FlashStates,2
+"llm",iamajmeena/neonclipping,1
+"llm",jackson-cmd/risk-aware-trading-agents,2
+"llm",opensetlabs/openset-llm,2
+"llm",Root0ne/gguf-radar,2
+"llm",RunanywhereAI/trnrt,2
+"llm",sous-labs/songe,2
+"llm",sybil-solutions/inference-optimisation-skill,2
+"mcp",21stware/bowel,1
+"mcp",ankurmans/caldrin-search-oss,1
+"mcp",DIYgod/pinky,2
+"mcp",Fanqi89/dsh-craft-anything,2
+"mcp",gogoymh/auto-ontology-mcp,2
+"mcp",INK-Q/agy-fast,2
+"mcp",shanselman/sandbox-mcp,2
+"mcp",sol1560/Captae,1
+"mcp",sresarehumantoo/ARTEX-CC,2
+"mcp",wrong-nebula/forma,1
+"coding agent",Developing-Gamer/agent-sim,1
+"coding agent",devvmhq/devvm,2
+"coding agent",jackulau/coding.sh,2
+"coding agent",JamesDimachkie/make-the-film,2
+"coding agent",janestreet/agent_skills,1
+"coding agent",KKKKhazix/agent-autoloop,2
+"coding agent",microsoft/FreeHand,2
+"coding agent",nexu-io/opengame,2
+"coding agent",oriliz/agent-crop,2
+"coding agent",pierridotite/mobile-agent-testers,1
+"coding agent",vaibhav-space/my-ai-coding-workflow,2
+"local llm",alesha-pro/llm.asm,1
+"local llm",brainintelli/BioSignal-Guided-LLM-Reinforcement-Learning,0
+"local llm",CapriChooms/CapriCore,2
+"local llm",huawei-csl/MACaQ,2
+"local llm",iamajmeena/neonclipping,1
+"local llm",jackulau/coding.sh,0
+"local llm",opensetlabs/openset-llm,2
+"local llm",simplexai-labs/linger,2
+"local llm",sous-labs/songe,2
+"local llm",sybil-solutions/inference-optimisation-skill,2
+"local llm",ysunyang4/Nexus,2
+"rust",Avaneesh-Inamdar/Stream-Tube-Desktop,2
+"rust",beautifulrem/tdl-next,2
+"rust",Buggo404/RID-Uninstaller,2
+"rust",DEEIX-AI/cpui,2
+"rust",DEEIX-AI/Winc,2
+"rust",EL4CTEO/fast-anything,2
+"rust",erkamyaman/rust-anything,2
+"rust",expo/exact,2
+"rust",ferloom/Wireless-Device-Battery-Monitor,2
+"rust",gelenmedya/rustyfiles,2
+"rust",Koimsurai/Arke,2
+"rust",SpolzerMod/yamusic-rs,2
+"rust",wrong-nebula/forma,2
+"react",berkantay/gpucanvas,2
+"react",erkamyaman/unslop-anything,1
+"react",finktheartist/sakuga-vfx,0
+"react",kubai087/kubai-icons,1
+"react",linjiejim/ohmwork,1
+"react",LNPANDY/HGhub-MacOS-iOS-Version,1
+"react",opencoredev/islandcn,2
+"react",pierridotite/mobile-agent-testers,1
+"react",scrolltide/ai-studio-skill,1
+"react",sresarehumantoo/ARTEX-CC,1
+"react",YusufCeng1z/ding,2
+"cli",Fanch-hui/agy-lab,1
+"cli",Fanqi89/dsh-craft-anything,1
+"cli",gary23w/f-ck_data_brokers,1
+"cli",govijr/fix-storage,2
+"cli",govijr/terminal-mac,2
+"cli",Henglie/Evihcra,1
+"cli",hridaya423/phonedriver,2
+"cli",INK-Q/agy-fast,1
+"cli",itsthecsguy/ratchet,1
+"cli",microsoft/FreeHand,1
+"cli",sherwinvishesh/clara,1
+"terminal",cloveric/tarobird,1
+"terminal",DEEIX-AI/Winc,1
+"terminal",govijr/fix-storage,1
+"terminal",govijr/terminal-mac,2
+"terminal",hoangsvit/google-ai,2
+"terminal",jackson-cmd/zeus-options-terminal,2
+"terminal",microsoft/FreeHand,1
+"terminal",nishant-Tiwari24/cracked,1
+"terminal",TooonyChen/finallyshell,2
+"terminal",Verlintas/NOIR,1
+"browser",agentes-chat/agentes-chat,1
+"browser",aronhy/pibrowse,2
+"browser",fengyiqicoder/awesome-fable-5.2,1
+"browser",gelenmedya/rustyfiles,1
+"browser",hikaku-io/hikaku-extension,2
+"browser",op7418/guizang-game-skill,1
+"browser",Quill400/windows-image-viewer,1
+"browser",sol1560/Captae,1
+"browser",w01fb0ss/PiBot,1
+"browser",yetanotherbrowser/yab,2
+"macos",AlexSergey/fresher,2
+"macos",crafter-station/Muelle,1
+"macos",ersinkoc/phonebox,1
+"macos",expo/exact,1
+"macos",govijr/terminal-mac,2
+"macos",kido-sh/kido,2
+"macos",libracoder/kiri,1
+"macos",lishuangqiang/mixbar,2
+"macos",LNPANDY/HGhub-MacOS-iOS-Version,2
+"macos",Nwflower/Reims-Go,2
+"macos",renzyxx/WacOS,1
+"macos",Sxuan-Coder/open-apex-drama,1
+"game",Basil0879/steam-game-idler,2
+"game",dazacode/vilauncher,2
+"game",erkamyaman/rea-games,2
+"game",gokayfem/reference-to-game,2
+"game",nexu-io/opengame,2
+"game",olive527/steam-library-manager-windows,2
+"game",op7418/guizang-game-skill,2
+"game",solv4626/steam-achievement-manager-windows,2
+"game",tweak-for-me/impulse,2
+"game",ZSeven-W/dsh-game-studio,2
+"image generation",atuizz/posewear,2
+"image generation",Codelab781/windows-clipboard-sync-manager,0
+"image generation",gokayfem/image-to-sculpt,1
+"image generation",huawei-csl/MACaQ,1
+"image generation",lemomo-ai/lemo-animi,2
+"image generation",Lilpez/LPZ-Framegen,1
+"image generation",MiniMax-AI/MiniMax-H3-Image,2
+"image generation",Quill400/windows-image-viewer,0
+"image generation",Red2076-arch/waifu2x-image-upscaler-windows,1
+"image generation",VaneAi888/vane-gpt-image-skills,2
+"security",erkamyaman/safe-anything,2
+"security",failsafe-security/artex,2
+"security",N1nEmAn/sapper-v2,2
+"security",nukeratframework/nukerat,2
+"security",Re13orn/IPA-Decrypt,1
+"security",Root0ne/gguf-radar,2
+"security",sresarehumantoo/ARTEX-CC,2
+"security",ThreatDefence/agentic-attack-detections,2
+"security",Verlintas/NOIR,2
+"security",vulnix0x4/a-better-antivirus,2
+"voice",CapriChooms/CapriCore,1
+"voice",EricTechPro/jarvis,2
+"voice",inworld-ai/voice-isolator,2
+"voice",JosssphZhou/poki,1
+"voice",majorminorlabs/hermes-voice,2
+"voice",n4ze3m/tiny-voca,2
+"voice",Renakoni/VoiceBag,2
+"voice",simplexai-labs/linger,1
+"voice",VoxDance-Lab/VoxMel,2
+"voice",xuliang2024/video-watermark-remover,0

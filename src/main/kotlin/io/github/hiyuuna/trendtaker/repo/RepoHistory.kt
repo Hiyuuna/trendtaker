@@ -13,6 +13,7 @@ data class RepoHistoryResponse(
     val htmlUrl: String,
     val description: String?,
     val language: String?,
+    val points: List<HistoryPoint>,
 )
 
 data class HistoryPoint(val date: LocalDate, val stars: Int, val forks: Int)

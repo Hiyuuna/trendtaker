@@ -10,6 +10,7 @@ import {
   type TrendResponse,
   type TrendSort,
 } from './api'
+import RepoHistory from './RepoHistory'
 import Search from './Search'
 import './App.css'
 
@@ -52,6 +53,7 @@ function rankChange(item: TrendItem, compared: boolean) {
 
 function App() {
   const [view, setView] = useState<View>('day')
+  const [selected, setSelected] = useState<string | null>(null)
   const [sort, setSort] = useState<TrendSort>('gained')
   const [trend, setTrend] = useState<TrendResponse | null>(null)
   const [rising, setRising] = useState<RisingResponse | null>(null)
@@ -142,7 +144,7 @@ function App() {
         </nav>
       )}
 
-      {view === 'search' && <Search />}
+      {view === 'search' && <Search onShowHistory={setSelected} />}
 
       {view !== 'search' && (
         <>
@@ -174,6 +176,9 @@ function App() {
                     <a href={item.htmlUrl} target="_blank" rel="noreferrer">
                       {item.fullName}
                     </a>
+                    <button type="button" className="history-btn" onClick={() => setSelected(item.fullName)}>
+                      추이
+                    </button>
                   </td>
                   <td className="num">{numberFormat.format(item.stars)}</td>
                   <td className="num gained">+{numberFormat.format(item.gained)}</td>
@@ -207,6 +212,9 @@ function App() {
                     <a href={item.htmlUrl} target="_blank" rel="noreferrer">
                       {item.fullName}
                     </a>
+                    <button type="button" className="history-btn" onClick={() => setSelected(item.fullName)}>
+                      추이
+                    </button>
                   </td>
                   <td className="num">{numberFormat.format(item.stars)}</td>
                   <td className="num gained">+{numberFormat.format(item.gained)}</td>
@@ -219,6 +227,8 @@ function App() {
         )}
         </>
       )}
+
+      {selected && <RepoHistory fullName={selected} onClose={() => setSelected(null)} />}
 
       <footer className="footer">
         {lastCollect ? (

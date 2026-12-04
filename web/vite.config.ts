@@ -10,6 +10,7 @@ export default defineConfig({
       '/trending': api,
       '/search': api,
       '/status': api,
+      '/repos': api,
     },
   },
 })

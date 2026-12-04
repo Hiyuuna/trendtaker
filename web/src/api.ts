@@ -54,6 +54,20 @@ export type SearchResponse = {
   trend: boolean
 }
 
+export type HistoryPoint = {
+  date: string
+  stars: number
+  forks: number
+}
+
+export type RepoHistory = {
+  fullName: string
+  htmlUrl: string
+  description: string | null
+  language: string | null
+  points: HistoryPoint[]
+}
+
 export type LastCollect = {
   status: string
   startedAt: string
@@ -87,6 +101,11 @@ export function fetchRising(limit = 30) {
 export function fetchSearch(query: string, trend: boolean, limit = 10) {
   const params = new URLSearchParams({ q: query, trend: String(trend), limit: String(limit) })
   return get<SearchResponse>(`/search?${params}`)
+}
+
+export function fetchHistory(fullName: string) {
+  const [owner, name] = fullName.split('/')
+  return get<RepoHistory>(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/history`)
 }
 
 export function fetchStatus() {

@@ -7,6 +7,7 @@ data class TrendResponse(
     val from: LocalDate?,
     val to: LocalDate?,
     val items: List<TrendItem>,
+    val previousFrom: LocalDate? = null,
 )
 
 data class RepoStat(val stars: Int, val gained: Int)
@@ -17,4 +18,5 @@ data class TrendItem(
     val htmlUrl: String,
     val stars: Int,
     val gained: Int,
+    val previousRank: Int? = null,
 )

@@ -4,6 +4,7 @@ export type TrendItem = {
   htmlUrl: string
   stars: number
   gained: number
+  previousRank: number | null
 }
 
 export type TrendPeriod = 'day' | 'week' | 'month'
@@ -13,6 +14,7 @@ export type TrendResponse = {
   from: string | null
   to: string | null
   items: TrendItem[]
+  previousFrom: string | null
 }
 
 export type LastCollect = {

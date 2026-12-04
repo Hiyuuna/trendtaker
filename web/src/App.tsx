@@ -27,6 +27,15 @@ function growthRate(item: TrendItem) {
   return `${((item.gained / before) * 100).toFixed(1)}%`
 }
 
+function rankChange(item: TrendItem, compared: boolean) {
+  if (!compared) return null
+  if (item.previousRank == null) return <span className="change new">NEW</span>
+  const diff = item.previousRank - item.rank
+  if (diff > 0) return <span className="change up">▲{diff}</span>
+  if (diff < 0) return <span className="change down">▼{-diff}</span>
+  return <span className="change same">–</span>
+}
+
 function App() {
   const [period, setPeriod] = useState<TrendPeriod>('day')
   const [trend, setTrend] = useState<TrendResponse | null>(null)
@@ -99,6 +108,7 @@ function App() {
           <thead>
             <tr>
               <th className="num">#</th>
+              <th className="num">변동</th>
               <th>리포</th>
               <th className="num">별</th>
               <th className="num">증가</th>
@@ -109,6 +119,7 @@ function App() {
             {trend.items.map((item) => (
               <tr key={item.fullName}>
                 <td className="num rank">{item.rank}</td>
+                <td className="num">{rankChange(item, trend.previousFrom != null)}</td>
                 <td className="repo">
                   <a href={item.htmlUrl} target="_blank" rel="noreferrer">
                     {item.fullName}

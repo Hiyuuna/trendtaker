@@ -18,25 +18,31 @@ class TrendService(
         val from = baselineDay(to, period)
             ?: return TrendResponse(label, null, to, emptyList())
 
-        val latest = snapshotRepository.findByCapturedOn(to)
-        val starsBefore = if (latest.isEmpty()) {
-            emptyMap()
-        } else {
-            snapshotRepository.findLatestPerRepoAtOrBefore(latest.map { it.repoId }, from)
-                .associate { it.repoId to it.stars }
-        }
-        val gains = latest
-            .mapNotNull { now -> starsBefore[now.repoId]?.let { Gain(now.repoId, now.stars, now.stars - it) } }
-            .filter { it.gained > 0 }
-            .sortedWith(compareByDescending<Gain> { it.gained }.thenByDescending { it.stars }.thenBy { it.repoId })
-            .take(limit.coerceIn(1, MAX_LIMIT))
+        val gains = ranking(to, from).take(limit.coerceIn(1, MAX_LIMIT))
+        val previousFrom = baselineDay(from, period)
+        val previousRanks = previousFrom
+            ?.let { ranking(from, it) }
+            ?.mapIndexed { index, gain -> gain.repoId to index + 1 }
+            ?.toMap()
+            ?: emptyMap()
 
         val repos = repoRepository.findAllById(gains.map { it.repoId }).associateBy { it.id }
         val items = gains.mapIndexed { index, gain ->
             val repo = repos.getValue(gain.repoId)
-            TrendItem(index + 1, repo.fullName, repo.htmlUrl, gain.stars, gain.gained)
+            TrendItem(index + 1, repo.fullName, repo.htmlUrl, gain.stars, gain.gained, previousRanks[gain.repoId])
         }
-        return TrendResponse(label, from, to, items)
+        return TrendResponse(label, from, to, items, previousFrom)
+    }
+
+    private fun ranking(to: LocalDate, from: LocalDate): List<Gain> {
+        val latest = snapshotRepository.findByCapturedOn(to)
+        if (latest.isEmpty()) return emptyList()
+        val starsBefore = snapshotRepository.findLatestPerRepoAtOrBefore(latest.map { it.repoId }, from)
+            .associate { it.repoId to it.stars }
+        return latest
+            .mapNotNull { now -> starsBefore[now.repoId]?.let { Gain(now.repoId, now.stars, now.stars - it) } }
+            .filter { it.gained > 0 }
+            .sortedWith(compareByDescending<Gain> { it.gained }.thenByDescending { it.stars }.thenBy { it.repoId })
     }
 
     fun latestStats(): Map<Long, RepoStat> {

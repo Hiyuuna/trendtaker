@@ -59,6 +59,27 @@
   color: var(--muted);
 }
 
+.change {
+  font-size: 13px;
+}
+
+.change.up {
+  color: var(--up);
+}
+
+.change.down {
+  color: var(--down);
+}
+
+.change.new {
+  color: var(--link);
+  font-weight: 600;
+}
+
+.change.same {
+  color: var(--muted);
+}
+
 .repo {
   word-break: break-all;
 }

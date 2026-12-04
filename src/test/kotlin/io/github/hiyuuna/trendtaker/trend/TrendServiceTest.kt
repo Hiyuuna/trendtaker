@@ -223,4 +223,51 @@ class TrendServiceTest {
 
         assertEquals(listOf("octocat/hello-$first"), result.items.map { it.fullName })
     }
+
+    @Test
+    fun previousRankComesFromPreviousPeriod() {
+        snapshotRepository.deleteAllInBatch()
+        listOf(first, second).forEach { saveRepo(it) }
+        saveSnapshot(first, day1, 100)
+        saveSnapshot(second, day1, 100)
+        saveSnapshot(first, day2, 150)
+        saveSnapshot(second, day2, 110)
+        saveSnapshot(first, "2099-01-03", 170)
+        saveSnapshot(second, "2099-01-03", 210)
+
+        val result = trendService.trending(20)
+
+        assertEquals(LocalDate.parse(day1), result.previousFrom)
+        assertEquals(listOf("octocat/hello-$second", "octocat/hello-$first"), result.items.map { it.fullName })
+        assertEquals(listOf(2, 1), result.items.map { it.previousRank })
+    }
+
+    @Test
+    fun repoNotRankedInPreviousPeriodHasNoPreviousRank() {
+        snapshotRepository.deleteAllInBatch()
+        listOf(first, second).forEach { saveRepo(it) }
+        saveSnapshot(first, day1, 100)
+        saveSnapshot(second, day1, 100)
+        saveSnapshot(first, day2, 150)
+        saveSnapshot(second, day2, 100)
+        saveSnapshot(first, "2099-01-03", 160)
+        saveSnapshot(second, "2099-01-03", 200)
+
+        val result = trendService.trending(20)
+
+        assertEquals(listOf(null, 1), result.items.map { it.previousRank })
+    }
+
+    @Test
+    fun noPreviousPeriodWhenHistoryIsShort() {
+        snapshotRepository.deleteAllInBatch()
+        saveRepo(first)
+        saveSnapshot(first, day1, 100)
+        saveSnapshot(first, day2, 150)
+
+        val result = trendService.trending(20)
+
+        assertEquals(null, result.previousFrom)
+        assertEquals(null, result.items.single().previousRank)
+    }
 }

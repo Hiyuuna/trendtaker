@@ -8,6 +8,8 @@
   --row: #f6f8fa;
   --link: #0969da;
   --accent: #1a7f37;
+  --up: #cf222e;
+  --down: #0969da;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -19,6 +21,8 @@
     --row: #161b22;
     --link: #4493f8;
     --accent: #3fb950;
+    --up: #ff7b72;
+    --down: #4493f8;
   }
 }
 

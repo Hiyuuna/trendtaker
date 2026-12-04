@@ -3,6 +3,7 @@ package io.github.hiyuuna.trendtaker.search
 data class SearchResponse(
     val query: String,
     val items: List<SearchItem>,
+    val trend: Boolean = true,
 )
 
 data class SearchItem(
@@ -14,4 +15,5 @@ data class SearchItem(
     val stars: Int,
     val gained: Int,
     val score: Float,
+    val topics: List<String> = emptyList(),
 )

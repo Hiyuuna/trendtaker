@@ -72,6 +72,7 @@ class SearchIndex {
                 stars = doc.getField(STARS).numericValue().toInt(),
                 gained = doc.getField(GAINED_STORED).numericValue().toInt(),
                 score = hit.score,
+                topics = doc.getValues(TOPICS_STORED).toList(),
             )
         }
     }
@@ -93,6 +94,7 @@ class SearchIndex {
         add(StoredField(HTML_URL, repo.htmlUrl))
         repo.description?.let { add(TextField(DESCRIPTION, it, Field.Store.YES)) }
         add(TextField(TOPICS, repo.topics.joinToString(" ") { splitName(it) }, Field.Store.NO))
+        repo.topics.forEach { add(StoredField(TOPICS_STORED, it)) }
         repo.language?.let {
             add(StringField(LANGUAGE, it.lowercase(), Field.Store.NO))
             add(StoredField(LANGUAGE_DISPLAY, it))
@@ -112,6 +114,7 @@ class SearchIndex {
         private const val HTML_URL = "htmlUrl"
         private const val DESCRIPTION = "description"
         private const val TOPICS = "topics"
+        private const val TOPICS_STORED = "topicsStored"
         private const val LANGUAGE = "language"
         private const val LANGUAGE_DISPLAY = "languageDisplay"
         private const val STARS = "stars"

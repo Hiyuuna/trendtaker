@@ -51,4 +51,14 @@ class SearchControllerTest(@Autowired val mockMvc: MockMvc) {
             status { isBadRequest() }
         }
     }
+
+    @Test
+    fun trendFalseIsPassed() {
+        given(searchService.search("vector", 20, null, false)).willReturn(SearchResponse("vector", listOf(item), trend = false))
+
+        mockMvc.get("/search?q=vector&trend=false").andExpect {
+            status { isOk() }
+            jsonPath("$.trend") { value(false) }
+        }
+    }
 }

@@ -14,8 +14,9 @@ class SearchController(private val searchService: SearchService) {
         @RequestParam q: String,
         @RequestParam(defaultValue = "20") limit: Int,
         @RequestParam(required = false) language: String?,
+        @RequestParam(defaultValue = "true") trend: Boolean,
     ): SearchResponse {
         if (q.isBlank()) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "q is blank")
-        return searchService.search(q.trim(), limit, language)
+        return searchService.search(q.trim(), limit, language, trend)
     }
 }

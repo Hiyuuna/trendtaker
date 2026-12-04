@@ -36,6 +36,24 @@ export type RisingResponse = {
   items: RisingItem[]
 }
 
+export type SearchItem = {
+  rank: number
+  fullName: string
+  htmlUrl: string
+  description: string | null
+  language: string | null
+  stars: number
+  gained: number
+  score: number
+  topics: string[]
+}
+
+export type SearchResponse = {
+  query: string
+  items: SearchItem[]
+  trend: boolean
+}
+
 export type LastCollect = {
   status: string
   startedAt: string
@@ -64,6 +82,11 @@ export function fetchTrending(period: TrendPeriod = 'day', sort: TrendSort = 'ga
 
 export function fetchRising(limit = 30) {
   return get<RisingResponse>(`/trending/rising?limit=${limit}`)
+}
+
+export function fetchSearch(query: string, trend: boolean, limit = 10) {
+  const params = new URLSearchParams({ q: query, trend: String(trend), limit: String(limit) })
+  return get<SearchResponse>(`/search?${params}`)
 }
 
 export function fetchStatus() {

@@ -98,4 +98,13 @@ class SearchIndexTest {
     fun emptyIndexReturnsNothing() {
         assertTrue(SearchIndex().search("anything", 10).isEmpty())
     }
+
+    @Test
+    fun topicsAreReturned() {
+        val index = indexOf(doc(1, "a/alpha", description = "vector store", topics = listOf("vector-database", "rag")))
+
+        val result = index.search("vector", 10)
+
+        assertEquals(listOf("vector-database", "rag"), result.single().topics)
+    }
 }

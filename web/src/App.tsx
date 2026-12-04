@@ -10,15 +10,17 @@ import {
   type TrendResponse,
   type TrendSort,
 } from './api'
+import Search from './Search'
 import './App.css'
 
-type View = TrendPeriod | 'rising'
+type View = TrendPeriod | 'rising' | 'search'
 
 const VIEWS: { value: View; label: string; subtitle: string }[] = [
   { value: 'day', label: '일간', subtitle: '하루 동안 별이 많이 늘어난 GitHub 리포' },
   { value: 'week', label: '주간', subtitle: '7일 동안 별이 많이 늘어난 GitHub 리포' },
   { value: 'month', label: '월간', subtitle: '30일 동안 별이 많이 늘어난 GitHub 리포' },
   { value: 'rising', label: '급상승', subtitle: '평소보다 3배 이상 빠르게 별이 늘어난 GitHub 리포' },
+  { value: 'search', label: '검색', subtitle: '수집한 GitHub 리포를 Lucene으로 검색' },
 ]
 
 const SORTS: { value: TrendSort; label: string }[] = [
@@ -64,6 +66,7 @@ function App() {
   }, [])
 
   useEffect(() => {
+    if (view === 'search') return
     let cancelled = false
     const key = `${view}:${sort}`
     const load =
@@ -89,13 +92,13 @@ function App() {
   }, [view, sort])
 
   const current = VIEWS.find((v) => v.value === view) ?? VIEWS[0]
-  const loading = !error && loaded !== `${view}:${sort}`
-  const shown = view === 'rising' ? rising : trend
+  const loading = view !== 'search' && !error && loaded !== `${view}:${sort}`
+  const shown = view === 'rising' ? rising : view === 'search' ? null : trend
 
   const lastCollect = status?.lastCollect
 
   return (
-    <main className="page">
+    <main className={view === 'search' ? 'page wide' : 'page'}>
       <header className="header">
         <h1>trendtaker</h1>
         <p className="subtitle">{current.subtitle}</p>
@@ -120,7 +123,7 @@ function App() {
         ))}
       </nav>
 
-      {view !== 'rising' && (
+      {view !== 'rising' && view !== 'search' && (
         <nav className="sorts" aria-label="정렬">
           {SORTS.map((o) => (
             <button
@@ -136,76 +139,82 @@ function App() {
         </nav>
       )}
 
-      {error && <p className="message">불러오지 못했습니다 ({error})</p>}
-      {loading && <p className="message">불러오는 중</p>}
-      {!loading && shown && shown.items.length === 0 && (
-        <p className="message">
-          {view === 'rising' ? '지금은 급상승한 리포가 없습니다' : '아직 비교할 수집 기록이 없습니다'}
-        </p>
-      )}
+      {view === 'search' && <Search />}
 
-      {!loading && view === 'rising' && rising && rising.items.length > 0 && (
-        <table className="table">
-          <thead>
-            <tr>
-              <th className="num">#</th>
-              <th>리포</th>
-              <th className="num">별</th>
-              <th className="num">증가</th>
-              <th className="num">평소 하루</th>
-              <th className="num">배수</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rising.items.map((item) => (
-              <tr key={item.fullName}>
-                <td className="num rank">{item.rank}</td>
-                <td className="repo">
-                  <a href={item.htmlUrl} target="_blank" rel="noreferrer">
-                    {item.fullName}
-                  </a>
-                </td>
-                <td className="num">{numberFormat.format(item.stars)}</td>
-                <td className="num gained">+{numberFormat.format(item.gained)}</td>
-                <td className="num">{numberFormat.format(item.usualDaily)}</td>
-                <td className="num ratio">×{item.ratio.toFixed(1)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      {view !== 'search' && (
+        <>
+        {error && <p className="message">불러오지 못했습니다 ({error})</p>}
+        {loading && <p className="message">불러오는 중</p>}
+        {!loading && shown && shown.items.length === 0 && (
+          <p className="message">
+            {view === 'rising' ? '지금은 급상승한 리포가 없습니다' : '아직 비교할 수집 기록이 없습니다'}
+          </p>
+        )}
 
-      {!loading && view !== 'rising' && trend && trend.items.length > 0 && (
-        <table className="table">
-          <thead>
-            <tr>
-              <th className="num">#</th>
-              <th className="num">변동</th>
-              <th>리포</th>
-              <th className="num">별</th>
-              <th className="num">증가</th>
-              <th className="num">증가율</th>
-              <th className="num">포크 증가</th>
-            </tr>
-          </thead>
-          <tbody>
-            {trend.items.map((item) => (
-              <tr key={item.fullName}>
-                <td className="num rank">{item.rank}</td>
-                <td className="num">{rankChange(item, trend.previousFrom != null)}</td>
-                <td className="repo">
-                  <a href={item.htmlUrl} target="_blank" rel="noreferrer">
-                    {item.fullName}
-                  </a>
-                </td>
-                <td className="num">{numberFormat.format(item.stars)}</td>
-                <td className="num gained">+{numberFormat.format(item.gained)}</td>
-                <td className="num">{growthRate(item)}</td>
-                <td className="num">+{numberFormat.format(item.forksGained)}</td>
+        {!loading && view === 'rising' && rising && rising.items.length > 0 && (
+          <table className="table">
+            <thead>
+              <tr>
+                <th className="num">#</th>
+                <th>리포</th>
+                <th className="num">별</th>
+                <th className="num">증가</th>
+                <th className="num">평소 하루</th>
+                <th className="num">배수</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rising.items.map((item) => (
+                <tr key={item.fullName}>
+                  <td className="num rank">{item.rank}</td>
+                  <td className="repo">
+                    <a href={item.htmlUrl} target="_blank" rel="noreferrer">
+                      {item.fullName}
+                    </a>
+                  </td>
+                  <td className="num">{numberFormat.format(item.stars)}</td>
+                  <td className="num gained">+{numberFormat.format(item.gained)}</td>
+                  <td className="num">{numberFormat.format(item.usualDaily)}</td>
+                  <td className="num ratio">×{item.ratio.toFixed(1)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {!loading && view !== 'rising' && trend && trend.items.length > 0 && (
+          <table className="table">
+            <thead>
+              <tr>
+                <th className="num">#</th>
+                <th className="num">변동</th>
+                <th>리포</th>
+                <th className="num">별</th>
+                <th className="num">증가</th>
+                <th className="num">증가율</th>
+                <th className="num">포크 증가</th>
+              </tr>
+            </thead>
+            <tbody>
+              {trend.items.map((item) => (
+                <tr key={item.fullName}>
+                  <td className="num rank">{item.rank}</td>
+                  <td className="num">{rankChange(item, trend.previousFrom != null)}</td>
+                  <td className="repo">
+                    <a href={item.htmlUrl} target="_blank" rel="noreferrer">
+                      {item.fullName}
+                    </a>
+                  </td>
+                  <td className="num">{numberFormat.format(item.stars)}</td>
+                  <td className="num gained">+{numberFormat.format(item.gained)}</td>
+                  <td className="num">{growthRate(item)}</td>
+                  <td className="num">+{numberFormat.format(item.forksGained)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        </>
       )}
 
       <footer className="footer">

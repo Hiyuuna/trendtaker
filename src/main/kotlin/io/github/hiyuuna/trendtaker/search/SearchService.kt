@@ -41,9 +41,10 @@ class SearchService(
         }
     }
 
-    fun search(query: String, limit: Int, language: String?): SearchResponse {
-        val items = searchIndex.search(query, limit.coerceIn(1, MAX_LIMIT), language, trendWeight)
-        return SearchResponse(query, items)
+    fun search(query: String, limit: Int, language: String?, trend: Boolean = true): SearchResponse {
+        val weight = if (trend) trendWeight else 0f
+        val items = searchIndex.search(query, limit.coerceIn(1, MAX_LIMIT), language, weight)
+        return SearchResponse(query, items, trend)
     }
 
     companion object {

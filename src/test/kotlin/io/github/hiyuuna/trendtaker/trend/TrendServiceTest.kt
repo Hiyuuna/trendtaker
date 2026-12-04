@@ -51,13 +51,13 @@ class TrendServiceTest {
         )
     }
 
-    private fun saveSnapshot(id: Long, day: String, stars: Int) {
+    private fun saveSnapshot(id: Long, day: String, stars: Int, forks: Int = 0) {
         snapshotRepository.save(
             RepoSnapshot(
                 repoId = id,
                 capturedOn = LocalDate.parse(day),
                 stars = stars,
-                forks = 0,
+                forks = forks,
                 openIssues = 0,
                 capturedAt = now,
             ),
@@ -269,5 +269,37 @@ class TrendServiceTest {
 
         assertEquals(null, result.previousFrom)
         assertEquals(null, result.items.single().previousRank)
+    }
+
+    @Test
+    fun rateSortPutsFastGrowingRepoFirst() {
+        snapshotRepository.deleteAllInBatch()
+        listOf(first, second, third).forEach { saveRepo(it) }
+        saveSnapshot(first, day1, 10000)
+        saveSnapshot(second, day1, 100)
+        saveSnapshot(third, day1, 50)
+        saveSnapshot(first, day2, 10500)
+        saveSnapshot(second, day2, 150)
+        saveSnapshot(third, day2, 90)
+
+        val result = trendService.trending(20, sort = TrendSort.RATE)
+
+        assertEquals("rate", result.sort)
+        assertEquals(listOf("octocat/hello-$second", "octocat/hello-$first"), result.items.map { it.fullName })
+    }
+
+    @Test
+    fun forksSortRanksByForksGained() {
+        snapshotRepository.deleteAllInBatch()
+        listOf(first, second).forEach { saveRepo(it) }
+        saveSnapshot(first, day1, 100, forks = 10)
+        saveSnapshot(second, day1, 100, forks = 10)
+        saveSnapshot(first, day2, 300, forks = 12)
+        saveSnapshot(second, day2, 120, forks = 40)
+
+        val result = trendService.trending(20, sort = TrendSort.FORKS)
+
+        assertEquals(listOf("octocat/hello-$second", "octocat/hello-$first"), result.items.map { it.fullName })
+        assertEquals(listOf(30, 2), result.items.map { it.forksGained })
     }
 }

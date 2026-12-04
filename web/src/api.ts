@@ -5,9 +5,12 @@ export type TrendItem = {
   stars: number
   gained: number
   previousRank: number | null
+  forksGained: number
 }
 
 export type TrendPeriod = 'day' | 'week' | 'month'
+
+export type TrendSort = 'gained' | 'rate' | 'forks'
 
 export type TrendResponse = {
   period: TrendPeriod
@@ -15,6 +18,22 @@ export type TrendResponse = {
   to: string | null
   items: TrendItem[]
   previousFrom: string | null
+}
+
+export type RisingItem = {
+  rank: number
+  fullName: string
+  htmlUrl: string
+  stars: number
+  gained: number
+  usualDaily: number
+  ratio: number
+}
+
+export type RisingResponse = {
+  from: string | null
+  to: string | null
+  items: RisingItem[]
 }
 
 export type LastCollect = {
@@ -39,8 +58,12 @@ async function get<T>(path: string): Promise<T> {
   return response.json() as Promise<T>
 }
 
-export function fetchTrending(period: TrendPeriod = 'day', limit = 30) {
-  return get<TrendResponse>(`/trending?period=${period}&limit=${limit}`)
+export function fetchTrending(period: TrendPeriod = 'day', sort: TrendSort = 'gained', limit = 30) {
+  return get<TrendResponse>(`/trending?period=${period}&sort=${sort}&limit=${limit}`)
+}
+
+export function fetchRising(limit = 30) {
+  return get<RisingResponse>(`/trending/rising?limit=${limit}`)
 }
 
 export function fetchStatus() {

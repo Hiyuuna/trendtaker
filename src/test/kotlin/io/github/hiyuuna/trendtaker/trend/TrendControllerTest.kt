@@ -15,6 +15,9 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
     @MockitoBean
     lateinit var trendService: TrendService
 
+    @MockitoBean
+    lateinit var risingService: RisingService
+
     private val response = TrendResponse(
         period = "day",
         from = LocalDate.parse("2026-11-28"),
@@ -78,6 +81,41 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
     fun invalidPeriodReturnsBadRequest() {
         mockMvc.get("/trending?period=year").andExpect {
             status { isBadRequest() }
+        }
+    }
+
+    @Test
+    fun sortParameterIsPassedToService() {
+        given(trendService.trending(20, null, TrendPeriod.DAY, TrendSort.FORKS)).willReturn(response.copy(sort = "forks"))
+
+        mockMvc.get("/trending?sort=FORKS").andExpect {
+            status { isOk() }
+            jsonPath("$.sort") { value("forks") }
+        }
+    }
+
+    @Test
+    fun invalidSortReturnsBadRequest() {
+        mockMvc.get("/trending?sort=score").andExpect {
+            status { isBadRequest() }
+        }
+    }
+
+    @Test
+    fun risingReturnsItems() {
+        given(risingService.rising(20)).willReturn(
+            RisingResponse(
+                from = LocalDate.parse("2026-11-28"),
+                to = LocalDate.parse("2026-11-29"),
+                items = listOf(RisingItem(1, "octocat/hello", "https://github.com/octocat/hello", 900, 300, 12.5, 24.0)),
+            ),
+        )
+
+        mockMvc.get("/trending/rising").andExpect {
+            status { isOk() }
+            jsonPath("$.items[0].fullName") { value("octocat/hello") }
+            jsonPath("$.items[0].usualDaily") { value(12.5) }
+            jsonPath("$.items[0].ratio") { value(24.0) }
         }
     }
 }

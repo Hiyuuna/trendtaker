@@ -80,6 +80,11 @@
   color: var(--muted);
 }
 
+.ratio {
+  color: var(--up);
+  font-weight: 600;
+}
+
 .repo {
   word-break: break-all;
 }
@@ -118,5 +123,27 @@
 .tab.active {
   border-color: var(--accent);
   color: var(--accent);
+  font-weight: 600;
+}
+
+.sorts {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.sort {
+  padding: 4px 10px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.sort.active {
+  background: var(--row);
+  color: inherit;
   font-weight: 600;
 }

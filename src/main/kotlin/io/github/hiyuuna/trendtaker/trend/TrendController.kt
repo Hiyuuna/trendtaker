@@ -9,16 +9,25 @@ import org.springframework.web.server.ResponseStatusException
 import java.time.LocalDate
 
 @RestController
-class TrendController(private val trendService: TrendService) {
+class TrendController(
+    private val trendService: TrendService,
+    private val risingService: RisingService,
+) {
 
     @GetMapping("/trending")
     fun trending(
         @RequestParam(defaultValue = "20") limit: Int,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) date: LocalDate?,
         @RequestParam(defaultValue = "day") period: String,
+        @RequestParam(defaultValue = "gained") sort: String,
     ): TrendResponse {
         val trendPeriod = TrendPeriod.from(period)
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "period must be day, week or month")
-        return trendService.trending(limit, date, trendPeriod)
+        val trendSort = TrendSort.from(sort)
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "sort must be gained, rate or forks")
+        return trendService.trending(limit, date, trendPeriod, trendSort)
     }
+
+    @GetMapping("/trending/rising")
+    fun rising(@RequestParam(defaultValue = "20") limit: Int): RisingResponse = risingService.rising(limit)
 }

@@ -11,17 +11,23 @@ class TrendService(
     private val repoRepository: RepoRepository,
 ) {
 
-    fun trending(limit: Int, date: LocalDate? = null, period: TrendPeriod = TrendPeriod.DAY): TrendResponse {
+    fun trending(
+        limit: Int,
+        date: LocalDate? = null,
+        period: TrendPeriod = TrendPeriod.DAY,
+        sort: TrendSort = TrendSort.GAINED,
+    ): TrendResponse {
         val label = period.name.lowercase()
+        val sortLabel = sort.name.lowercase()
         val to = latestDayUpTo(date)
-            ?: return TrendResponse(label, null, null, emptyList())
+            ?: return TrendResponse(label, null, null, emptyList(), sort = sortLabel)
         val from = baselineDay(to, period)
-            ?: return TrendResponse(label, null, to, emptyList())
+            ?: return TrendResponse(label, null, to, emptyList(), sort = sortLabel)
 
-        val gains = ranking(to, from).take(limit.coerceIn(1, MAX_LIMIT))
+        val gains = ranking(to, from, sort).take(limit.coerceIn(1, MAX_LIMIT))
         val previousFrom = baselineDay(from, period)
         val previousRanks = previousFrom
-            ?.let { ranking(from, it) }
+            ?.let { ranking(from, it, sort) }
             ?.mapIndexed { index, gain -> gain.repoId to index + 1 }
             ?.toMap()
             ?: emptyMap()
@@ -29,20 +35,33 @@ class TrendService(
         val repos = repoRepository.findAllById(gains.map { it.repoId }).associateBy { it.id }
         val items = gains.mapIndexed { index, gain ->
             val repo = repos.getValue(gain.repoId)
-            TrendItem(index + 1, repo.fullName, repo.htmlUrl, gain.stars, gain.gained, previousRanks[gain.repoId])
+            TrendItem(
+                index + 1, repo.fullName, repo.htmlUrl, gain.stars, gain.gained,
+                previousRanks[gain.repoId], gain.forksGained,
+            )
         }
-        return TrendResponse(label, from, to, items, previousFrom)
+        return TrendResponse(label, from, to, items, previousFrom, sortLabel)
     }
 
-    private fun ranking(to: LocalDate, from: LocalDate): List<Gain> {
+    private fun ranking(to: LocalDate, from: LocalDate, sort: TrendSort): List<Gain> {
         val latest = snapshotRepository.findByCapturedOn(to)
         if (latest.isEmpty()) return emptyList()
-        val starsBefore = snapshotRepository.findLatestPerRepoAtOrBefore(latest.map { it.repoId }, from)
-            .associate { it.repoId to it.stars }
-        return latest
-            .mapNotNull { now -> starsBefore[now.repoId]?.let { Gain(now.repoId, now.stars, now.stars - it) } }
-            .filter { it.gained > 0 }
-            .sortedWith(compareByDescending<Gain> { it.gained }.thenByDescending { it.stars }.thenBy { it.repoId })
+        val before = snapshotRepository.findLatestPerRepoAtOrBefore(latest.map { it.repoId }, from)
+            .associateBy { it.repoId }
+        val gains = latest.mapNotNull { now ->
+            before[now.repoId]?.let { Gain(now.repoId, now.stars, now.stars - it.stars, now.forks - it.forks) }
+        }
+        return when (sort) {
+            TrendSort.GAINED -> gains
+                .filter { it.gained > 0 }
+                .sortedWith(compareByDescending<Gain> { it.gained }.thenByDescending { it.stars }.thenBy { it.repoId })
+            TrendSort.RATE -> gains
+                .filter { it.gained > 0 && it.stars - it.gained >= MIN_RATE_BASE }
+                .sortedWith(compareByDescending<Gain> { it.rate }.thenByDescending { it.gained }.thenBy { it.repoId })
+            TrendSort.FORKS -> gains
+                .filter { it.forksGained > 0 }
+                .sortedWith(compareByDescending<Gain> { it.forksGained }.thenByDescending { it.gained }.thenBy { it.repoId })
+        }
     }
 
     fun latestStats(): Map<Long, RepoStat> {
@@ -65,9 +84,12 @@ class TrendService(
             ?: snapshotRepository.findEarliestCapturedOn()?.takeIf { it < to }
     }
 
-    private data class Gain(val repoId: Long, val stars: Int, val gained: Int)
+    private data class Gain(val repoId: Long, val stars: Int, val gained: Int, val forksGained: Int) {
+        val rate: Double get() = gained.toDouble() / (stars - gained)
+    }
 
     companion object {
         const val MAX_LIMIT = 100
+        const val MIN_RATE_BASE = 100
     }
 }

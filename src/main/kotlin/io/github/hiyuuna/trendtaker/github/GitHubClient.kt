@@ -40,8 +40,8 @@ class GitHubClient(
                     .retrieve()
                     .body(GitHubRepo::class.java)
             }
-        } catch (e: HttpClientErrorException.NotFound) {
-            null
+        } catch (e: HttpClientErrorException) {
+            if (isUnavailable(e)) null else throw e
         }
     }
 
@@ -59,6 +59,14 @@ class GitHubClient(
                 if (remaining == "0" && reset != null) throw GitHubRateLimitException(Instant.ofEpochSecond(reset))
             }
             throw e
+        }
+    }
+
+    companion object {
+        fun isUnavailable(e: HttpClientErrorException): Boolean {
+            val status = e.statusCode.value()
+            return status == 404 || status == 451 ||
+                (status == 403 && e.responseBodyAsString.contains("Repository access blocked"))
         }
     }
 }

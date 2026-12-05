@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "io.github.hiyuuna"
-version = "0.0.1-SNAPSHOT"
+version = "0.5.0"
 
 java {
 	toolchain {
@@ -44,6 +44,14 @@ tasks.processResources {
 	from("web/dist") {
 		into("static")
 	}
+}
+
+springBoot {
+	buildInfo()
+}
+
+tasks.bootJar {
+	archiveFileName = "trendtaker.jar"
 }
 
 tasks.withType<Test> {

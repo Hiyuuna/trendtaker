@@ -3,6 +3,7 @@ package io.github.hiyuuna.trendtaker
 import io.github.hiyuuna.trendtaker.collect.CollectRun
 import io.github.hiyuuna.trendtaker.collect.CollectRunRepository
 import io.github.hiyuuna.trendtaker.collect.CollectStatus
+import org.springframework.boot.info.BuildProperties
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
 import java.time.Instant
@@ -24,13 +25,16 @@ data class LastCollect(
 )
 
 @RestController
-class StatusController(private val collectRunRepository: CollectRunRepository) {
+class StatusController(
+    private val collectRunRepository: CollectRunRepository,
+    private val buildProperties: BuildProperties?,
+) {
 
     @GetMapping("/status")
     fun status(): StatusResponse =
         StatusResponse(
             name = "trendtaker",
-            version = "0.1.0",
+            version = buildProperties?.version ?: "unknown",
             time = Instant.now(),
             lastCollect = collectRunRepository.findTopByOrderByStartedAtDesc()?.toLastCollect(),
         )

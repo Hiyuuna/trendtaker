@@ -6,24 +6,36 @@ import io.github.hiyuuna.trendtaker.collect.CollectStatus
 import org.junit.jupiter.api.Test
 import org.mockito.BDDMockito.given
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.info.BuildProperties
+import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Import
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import java.time.Instant
+import java.util.Properties
 
 @WebMvcTest(StatusController::class)
+@Import(StatusControllerTest.BuildInfo::class)
 class StatusControllerTest(@Autowired val mockMvc: MockMvc) {
+
+    @TestConfiguration
+    class BuildInfo {
+        @Bean
+        fun buildProperties() = BuildProperties(Properties().apply { setProperty("version", "9.9.9") })
+    }
 
     @MockitoBean
     lateinit var collectRunRepository: CollectRunRepository
 
     @Test
-    fun statusReturnsNameAndVersion() {
+    fun statusReturnsNameAndBuildVersion() {
         mockMvc.get("/status").andExpect {
             status { isOk() }
             jsonPath("$.name") { value("trendtaker") }
-            jsonPath("$.version") { value("0.1.0") }
+            jsonPath("$.version") { value("9.9.9") }
         }
     }
 

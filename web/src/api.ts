@@ -10,7 +10,7 @@ export type TrendItem = {
 
 export type TrendPeriod = 'day' | 'week' | 'month'
 
-export type TrendSort = 'gained' | 'rate' | 'forks'
+export type TrendSort = 'gained' | 'hot' | 'rate' | 'forks'
 
 export type TrendResponse = {
   period: TrendPeriod

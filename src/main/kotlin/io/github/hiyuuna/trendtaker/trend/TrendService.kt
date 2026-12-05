@@ -26,10 +26,10 @@ class TrendService(
         val from = baselineDay(to, period)
             ?: return TrendResponse(label, null, to, emptyList(), sort = sortLabel)
 
-        val gains = ranking(to, from, sort).take(limit.coerceIn(1, MAX_LIMIT))
+        val gains = ranking(to, from, sort).top(limit.coerceIn(1, MAX_LIMIT))
         val previousFrom = baselineDay(from, period)
         val previousRanks = previousFrom
-            ?.let { ranking(from, it, sort) }
+            ?.let { ranking(from, it, sort).all() }
             ?.mapIndexed { index, gain -> gain.repoId to index + 1 }
             ?.toMap()
             ?: emptyMap()
@@ -45,9 +45,9 @@ class TrendService(
         return TrendResponse(label, from, to, items, previousFrom, sortLabel)
     }
 
-    private fun ranking(to: LocalDate, from: LocalDate, sort: TrendSort): List<Gain> {
+    private fun ranking(to: LocalDate, from: LocalDate, sort: TrendSort): Ranking {
         val latest = snapshotRepository.findByCapturedOn(to)
-        if (latest.isEmpty()) return emptyList()
+        if (latest.isEmpty()) return Ranking(emptyList(), compareBy<Gain> { it.repoId })
         val before = snapshotRepository.findLatestPerRepoAtOrBefore(latest.map { it.repoId }, from)
             .associateBy { it.repoId }
         val candidates = latest.mapNotNull { now ->
@@ -55,19 +55,23 @@ class TrendService(
         }
         val gains = recentlyPushed(candidates, to)
         return when (sort) {
-            TrendSort.GAINED -> gains
-                .filter { it.gained > 0 }
-                .sortedWith(compareByDescending<Gain> { it.gained }.thenByDescending { it.stars }.thenBy { it.repoId })
-            TrendSort.RATE -> gains
-                .filter { it.gained > 0 && it.stars - it.gained >= MIN_RATE_BASE }
-                .sortedWith(compareByDescending<Gain> { it.rate }.thenByDescending { it.gained }.thenBy { it.repoId })
-            TrendSort.FORKS -> gains
-                .filter { it.forksGained > 0 }
-                .sortedWith(compareByDescending<Gain> { it.forksGained }.thenByDescending { it.gained }.thenBy { it.repoId })
+            TrendSort.GAINED -> Ranking(
+                gains.filter { it.gained > 0 },
+                compareByDescending<Gain> { it.gained }.thenByDescending { it.stars }.thenBy { it.repoId },
+            )
+            TrendSort.RATE -> Ranking(
+                gains.filter { it.gained > 0 && it.stars - it.gained >= MIN_RATE_BASE },
+                compareByDescending<Gain> { it.rate }.thenByDescending { it.gained }.thenBy { it.repoId },
+            )
+            TrendSort.FORKS -> Ranking(
+                gains.filter { it.forksGained > 0 },
+                compareByDescending<Gain> { it.forksGained }.thenByDescending { it.gained }.thenBy { it.repoId },
+            )
             TrendSort.HOT -> {
                 val positive = gains.filter { it.gained > 0 }
                 val scores = hotScores(positive.map { it.repoId }, from, to, before.mapValues { it.value.stars })
-                positive.sortedWith(
+                Ranking(
+                    positive,
                     compareByDescending<Gain> { scores.getValue(it.repoId) }
                         .thenByDescending { it.gained }
                         .thenBy { it.repoId },
@@ -122,6 +126,12 @@ class TrendService(
         if (period == TrendPeriod.DAY) return snapshotRepository.findLatestCapturedOnBefore(to)
         return snapshotRepository.findLatestCapturedOnAtOrBefore(to.minusDays(period.days))
             ?: snapshotRepository.findEarliestCapturedOn()?.takeIf { it < to }
+    }
+
+    private class Ranking(private val gains: List<Gain>, private val order: Comparator<Gain>) {
+        fun top(k: Int): List<Gain> = gains.topK(k, order)
+
+        fun all(): List<Gain> = gains.sortedWith(order)
     }
 
     private data class Gain(val repoId: Long, val stars: Int, val gained: Int, val forksGained: Int) {

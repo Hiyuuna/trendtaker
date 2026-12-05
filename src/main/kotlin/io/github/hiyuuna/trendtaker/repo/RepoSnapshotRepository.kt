@@ -16,6 +16,8 @@ interface RepoSnapshotRepository : JpaRepository<RepoSnapshot, Long> {
 
     fun findByRepoIdOrderByCapturedOnAsc(repoId: Long): List<RepoSnapshot>
 
+    fun findByRepoIdInAndCapturedOnBetween(repoIds: Collection<Long>, start: LocalDate, end: LocalDate): List<RepoSnapshot>
+
     @Query("select max(s.capturedOn) from RepoSnapshot s")
     fun findLatestCapturedOn(): LocalDate?
 

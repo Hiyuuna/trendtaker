@@ -24,7 +24,7 @@ class TrendController(
         val trendPeriod = TrendPeriod.from(period)
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "period must be day, week or month")
         val trendSort = TrendSort.from(sort)
-            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "sort must be gained, rate or forks")
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "sort must be gained, rate, forks or hot")
         return trendService.trending(limit, date, trendPeriod, trendSort)
     }
 

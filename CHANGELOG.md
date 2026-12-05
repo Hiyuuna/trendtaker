@@ -1,7 +1,5 @@
 # Changelog
 
-Entries before v0.4.0 were reconstructed from the commit history.
-
 ## v0.5.0 (2026-12-04)
 
 ### Features

@@ -33,7 +33,7 @@ class TrendServiceTest {
     private val second = 910002L
     private val third = 910003L
 
-    private fun saveRepo(id: Long) {
+    private fun saveRepo(id: Long, pushedAt: Instant? = null) {
         repoRepository.save(
             Repo(
                 id = id,
@@ -45,6 +45,7 @@ class TrendServiceTest {
                 fork = false,
                 archived = false,
                 createdAt = now,
+                pushedAt = pushedAt,
                 firstSeenAt = now,
                 updatedAt = now,
             ),
@@ -301,5 +302,69 @@ class TrendServiceTest {
 
         assertEquals(listOf("octocat/hello-$second", "octocat/hello-$first"), result.items.map { it.fullName })
         assertEquals(listOf(30, 2), result.items.map { it.forksGained })
+    }
+
+    @Test
+    fun repoNotPushedFor90DaysIsExcluded() {
+        snapshotRepository.deleteAllInBatch()
+        saveRepo(first, pushedAt = Instant.parse("2098-09-01T00:00:00Z"))
+        saveRepo(second, pushedAt = Instant.parse("2098-12-20T00:00:00Z"))
+        saveRepo(third)
+        listOf(first, second, third).forEach { saveSnapshot(it, day1, 100) }
+        saveSnapshot(first, day2, 500)
+        saveSnapshot(second, day2, 200)
+        saveSnapshot(third, day2, 150)
+
+        val result = trendService.trending(20)
+
+        assertEquals(listOf("octocat/hello-$second", "octocat/hello-$third"), result.items.map { it.fullName })
+    }
+
+    @Test
+    fun hotSortWeightsRecentDaysMore() {
+        snapshotRepository.deleteAllInBatch()
+        listOf(first, second).forEach { saveRepo(it) }
+        listOf(first, second).forEach { saveSnapshot(it, "2099-01-01", 100) }
+        saveSnapshot(first, "2099-01-02", 160)
+        saveSnapshot(second, "2099-01-02", 100)
+        saveSnapshot(first, "2099-01-08", 160)
+        saveSnapshot(second, "2099-01-08", 140)
+
+        val gained = trendService.trending(20, period = TrendPeriod.WEEK)
+        val hot = trendService.trending(20, period = TrendPeriod.WEEK, sort = TrendSort.HOT)
+
+        assertEquals(listOf("octocat/hello-$first", "octocat/hello-$second"), gained.items.map { it.fullName })
+        assertEquals("hot", hot.sort)
+        assertEquals(listOf("octocat/hello-$second", "octocat/hello-$first"), hot.items.map { it.fullName })
+        assertEquals(listOf(40, 60), hot.items.map { it.gained })
+    }
+
+    @Test
+    fun hotSortHandlesMissingDays() {
+        snapshotRepository.deleteAllInBatch()
+        listOf(first, second).forEach { saveRepo(it) }
+        listOf(first, second).forEach { saveSnapshot(it, "2099-01-01", 100) }
+        saveSnapshot(second, "2099-01-02", 200)
+        saveSnapshot(first, "2099-01-08", 170)
+        saveSnapshot(second, "2099-01-08", 200)
+
+        val result = trendService.trending(20, period = TrendPeriod.WEEK, sort = TrendSort.HOT)
+
+        assertEquals(listOf("octocat/hello-$first", "octocat/hello-$second"), result.items.map { it.fullName })
+    }
+
+    @Test
+    fun hotSortOnDayKeepsGainedOrder() {
+        snapshotRepository.deleteAllInBatch()
+        listOf(first, second, third).forEach { saveRepo(it) }
+        listOf(first, second, third).forEach { saveSnapshot(it, day1, 100) }
+        saveSnapshot(first, day2, 120)
+        saveSnapshot(second, day2, 180)
+        saveSnapshot(third, day2, 150)
+
+        val gained = trendService.trending(20)
+        val hot = trendService.trending(20, sort = TrendSort.HOT)
+
+        assertEquals(gained.items.map { it.fullName }, hot.items.map { it.fullName })
     }
 }

@@ -4,6 +4,8 @@ import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import org.springframework.stereotype.Service
 import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 
 @Service
 class TrendService(
@@ -48,9 +50,10 @@ class TrendService(
         if (latest.isEmpty()) return emptyList()
         val before = snapshotRepository.findLatestPerRepoAtOrBefore(latest.map { it.repoId }, from)
             .associateBy { it.repoId }
-        val gains = latest.mapNotNull { now ->
+        val candidates = latest.mapNotNull { now ->
             before[now.repoId]?.let { Gain(now.repoId, now.stars, now.stars - it.stars, now.forks - it.forks) }
         }
+        val gains = recentlyPushed(candidates, to)
         return when (sort) {
             TrendSort.GAINED -> gains
                 .filter { it.gained > 0 }
@@ -61,6 +64,43 @@ class TrendService(
             TrendSort.FORKS -> gains
                 .filter { it.forksGained > 0 }
                 .sortedWith(compareByDescending<Gain> { it.forksGained }.thenByDescending { it.gained }.thenBy { it.repoId })
+            TrendSort.HOT -> {
+                val positive = gains.filter { it.gained > 0 }
+                val scores = hotScores(positive.map { it.repoId }, from, to, before.mapValues { it.value.stars })
+                positive.sortedWith(
+                    compareByDescending<Gain> { scores.getValue(it.repoId) }
+                        .thenByDescending { it.gained }
+                        .thenBy { it.repoId },
+                )
+            }
+        }
+    }
+
+    private fun recentlyPushed(gains: List<Gain>, to: LocalDate): List<Gain> {
+        if (gains.isEmpty()) return gains
+        val cutoff = to.minusDays(PUSH_WINDOW_DAYS).atStartOfDay().toInstant(ZoneOffset.UTC)
+        val pushedAt = repoRepository.findAllById(gains.map { it.repoId }).associate { it.id to it.pushedAt }
+        return gains.filter { gain -> pushedAt[gain.repoId]?.let { it >= cutoff } ?: true }
+    }
+
+    private fun hotScores(
+        repoIds: List<Long>,
+        from: LocalDate,
+        to: LocalDate,
+        baseStars: Map<Long, Int>,
+    ): Map<Long, Double> {
+        if (repoIds.isEmpty()) return emptyMap()
+        val span = ChronoUnit.DAYS.between(from, to).toDouble()
+        val byRepo = snapshotRepository.findByRepoIdInAndCapturedOnBetween(repoIds, from.plusDays(1), to)
+            .groupBy { it.repoId }
+        return repoIds.associateWith { id ->
+            var previous = baseStars.getValue(id)
+            byRepo[id].orEmpty().sortedBy { it.capturedOn }.sumOf { snapshot ->
+                val gained = snapshot.stars - previous
+                previous = snapshot.stars
+                val day = ChronoUnit.DAYS.between(from, snapshot.capturedOn)
+                gained * (HOT_MIN_WEIGHT + (HOT_MAX_WEIGHT - HOT_MIN_WEIGHT) * day / span)
+            }
         }
     }
 
@@ -91,5 +131,8 @@ class TrendService(
     companion object {
         const val MAX_LIMIT = 100
         const val MIN_RATE_BASE = 100
+        const val PUSH_WINDOW_DAYS = 90L
+        const val HOT_MIN_WEIGHT = 2.0
+        const val HOT_MAX_WEIGHT = 5.0
     }
 }

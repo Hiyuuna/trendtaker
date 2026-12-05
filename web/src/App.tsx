@@ -26,6 +26,7 @@ const VIEWS: { value: View; label: string; subtitle: string }[] = [
 
 const SORTS: { value: TrendSort; label: string }[] = [
   { value: 'gained', label: '증가량' },
+  { value: 'hot', label: '지금 뜨는' },
   { value: 'rate', label: '증가율' },
   { value: 'forks', label: '포크 증가' },
 ]
@@ -54,7 +55,9 @@ function rankChange(item: TrendItem, compared: boolean) {
 function App() {
   const [view, setView] = useState<View>('day')
   const [selected, setSelected] = useState<string | null>(null)
-  const [sort, setSort] = useState<TrendSort>('gained')
+  const [chosenSort, setSort] = useState<TrendSort>('gained')
+  const sort: TrendSort = view === 'day' && chosenSort === 'hot' ? 'gained' : chosenSort
+  const sorts = SORTS.filter((o) => o.value !== 'hot' || view !== 'day')
   const [trend, setTrend] = useState<TrendResponse | null>(null)
   const [rising, setRising] = useState<RisingResponse | null>(null)
   const [loaded, setLoaded] = useState<string | null>(null)
@@ -130,7 +133,7 @@ function App() {
 
       {view !== 'rising' && view !== 'search' && (
         <nav className="sorts" aria-label="정렬">
-          {SORTS.map((o) => (
+          {sorts.map((o) => (
             <button
               key={o.value}
               type="button"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_DIR=/home/azureuser/trendtaker
+APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 BACKUP_DIR=/var/backups/trendtaker
 KEEP_DAYS=7
 REMOTE_ENV="$APP_DIR/.env.backup"

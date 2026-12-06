@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_DIR=/home/azureuser/trendtaker
+APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGE=ghcr.io/hiyuuna/trendtaker:latest
 PREVIOUS=trendtaker-app:previous
 FAILED_FILE=/var/lib/trendtaker-deploy/failed-image
@@ -39,7 +39,7 @@ log "new image $after"
 if [[ "$before" != none ]]; then
     docker tag "$before" "$PREVIOUS"
 fi
-sudo -u azureuser git -C "$APP_DIR" pull --ff-only -q || log "git pull failed, continuing with current compose file"
+sudo -u "$(stat -c %U "$APP_DIR")" git -C "$APP_DIR" pull --ff-only -q || log "git pull failed, continuing with current compose file"
 
 "${COMPOSE[@]}" up -d app
 

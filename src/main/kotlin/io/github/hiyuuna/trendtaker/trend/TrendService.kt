@@ -45,6 +45,12 @@ class TrendService(
         return TrendResponse(label, from, to, items, previousFrom, sortLabel)
     }
 
+    fun topRepoIds(limit: Int, period: TrendPeriod): TopRepos {
+        val to = latestDayUpTo(null) ?: return TopRepos(null, null, emptyList())
+        val from = baselineDay(to, period) ?: return TopRepos(null, to, emptyList())
+        return TopRepos(from, to, ranking(to, from, TrendSort.GAINED).top(limit).map { it.repoId })
+    }
+
     private fun ranking(to: LocalDate, from: LocalDate, sort: TrendSort): Ranking {
         val latest = snapshotRepository.findByCapturedOn(to)
         if (latest.isEmpty()) return Ranking(emptyList(), compareBy<Gain> { it.repoId })
@@ -127,6 +133,8 @@ class TrendService(
         return snapshotRepository.findLatestCapturedOnAtOrBefore(to.minusDays(period.days))
             ?: snapshotRepository.findEarliestCapturedOn()?.takeIf { it < to }
     }
+
+    data class TopRepos(val from: LocalDate?, val to: LocalDate?, val repoIds: List<Long>)
 
     private class Ranking(private val gains: List<Gain>, private val order: Comparator<Gain>) {
         fun top(k: Int): List<Gain> = gains.topK(k, order)

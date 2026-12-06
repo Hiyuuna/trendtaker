@@ -12,15 +12,17 @@ import {
 } from './api'
 import RepoHistory from './RepoHistory'
 import Search from './Search'
+import Topics from './Topics'
 import './App.css'
 
-type View = TrendPeriod | 'rising' | 'search'
+type View = TrendPeriod | 'rising' | 'topics' | 'search'
 
 const VIEWS: { value: View; label: string; subtitle: string }[] = [
   { value: 'day', label: '일간', subtitle: '하루 동안 별이 많이 늘어난 GitHub 리포' },
   { value: 'week', label: '주간', subtitle: '7일 동안 별이 많이 늘어난 GitHub 리포' },
   { value: 'month', label: '월간', subtitle: '30일 동안 별이 많이 늘어난 GitHub 리포' },
   { value: 'rising', label: '급상승', subtitle: '평소보다 3배 이상 빠르게 별이 늘어난 GitHub 리포' },
+  { value: 'topics', label: '트렌딩 분야', subtitle: '이번 주 상위 100개 리포 중 토픽을 2개 이상 공유하는 리포 묶음' },
   { value: 'search', label: '검색', subtitle: '수집한 GitHub 리포를 Lucene으로 검색' },
 ]
 
@@ -71,7 +73,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (view === 'search') return
+    if (view === 'search' || view === 'topics') return
     let cancelled = false
     const key = `${view}:${sort}`
     const load =
@@ -97,8 +99,9 @@ function App() {
   }, [view, sort])
 
   const current = VIEWS.find((v) => v.value === view) ?? VIEWS[0]
-  const loading = view !== 'search' && !error && loaded !== `${view}:${sort}`
-  const shown = view === 'rising' ? rising : view === 'search' ? null : trend
+  const standalone = view === 'search' || view === 'topics'
+  const loading = !standalone && !error && loaded !== `${view}:${sort}`
+  const shown = view === 'rising' ? rising : standalone ? null : trend
 
   const lastCollect = status?.lastCollect
 
@@ -131,7 +134,7 @@ function App() {
         ))}
       </nav>
 
-      {view !== 'rising' && view !== 'search' && (
+      {view !== 'rising' && !standalone && (
         <nav className="sorts" aria-label="정렬">
           {sorts.map((o) => (
             <button
@@ -149,7 +152,9 @@ function App() {
 
       {view === 'search' && <Search onShowHistory={setSelected} />}
 
-      {view !== 'search' && (
+      {view === 'topics' && <Topics onShowHistory={setSelected} />}
+
+      {!standalone && (
         <>
         {error && <p className="message">불러오지 못했습니다 ({error})</p>}
         {loading && <p className="message">불러오는 중</p>}

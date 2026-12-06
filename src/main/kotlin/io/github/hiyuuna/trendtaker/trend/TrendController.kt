@@ -12,6 +12,7 @@ import java.time.LocalDate
 class TrendController(
     private val trendService: TrendService,
     private val risingService: RisingService,
+    private val topicGroupService: TopicGroupService,
 ) {
 
     @GetMapping("/trending")
@@ -27,6 +28,9 @@ class TrendController(
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "sort must be gained, rate, forks or hot")
         return trendService.trending(limit, date, trendPeriod, trendSort)
     }
+
+    @GetMapping("/trending/topics")
+    fun topics(): TopicGroupResponse = topicGroupService.weekly()
 
     @GetMapping("/trending/rising")
     fun rising(@RequestParam(defaultValue = "20") limit: Int): RisingResponse = risingService.rising(limit)

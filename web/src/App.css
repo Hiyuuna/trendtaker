@@ -379,3 +379,37 @@
 .history-chart .dot {
   fill: var(--accent);
 }
+
+.topics .period {
+  margin-top: 12px;
+}
+
+.topic-count {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.topic-tags {
+  margin-left: 0;
+}
+
+.topic-repos {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.topic-repos li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.topic-repos a {
+  word-break: break-all;
+}

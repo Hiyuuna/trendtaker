@@ -1,0 +1,74 @@
+import { useEffect, useState } from 'react'
+import { fetchTopics, type TopicGroupResponse } from './api'
+
+type Props = {
+  onShowHistory: (fullName: string) => void
+}
+
+function Topics({ onShowHistory }: Props) {
+  const [data, setData] = useState<TopicGroupResponse | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchTopics()
+      .then((result) => {
+        if (!cancelled) setData(result)
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setError(e.message)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  if (error) return <p className="message">불러오지 못했습니다 ({error})</p>
+  if (!data) return <p className="message">불러오는 중</p>
+
+  return (
+    <section className="topics">
+      {data.from && data.to && (
+        <p className="period">
+          {data.from} → {data.to}
+        </p>
+      )}
+      {data.groups.length === 0 ? (
+        <p className="message">이번 주에는 함께 묶이는 분야가 없습니다</p>
+      ) : (
+        <ul className="cards">
+          {data.groups.map((group) => (
+            <li key={group.name + group.repos[0].fullName} className="card">
+              <div className="card-head">
+                <span className="card-name">{group.name}</span>
+                <span className="topic-count">리포 {group.repos.length}개</span>
+              </div>
+              <div className="card-meta topic-tags">
+                {group.topics.map((t) => (
+                  <span key={t} className="tag">
+                    {t}
+                  </span>
+                ))}
+              </div>
+              <ul className="topic-repos">
+                {group.repos.map((repo) => (
+                  <li key={repo.fullName}>
+                    <span className="card-rank">{repo.rank}</span>
+                    <a href={repo.htmlUrl} target="_blank" rel="noreferrer">
+                      {repo.fullName}
+                    </a>
+                    <button type="button" className="history-btn" onClick={() => onShowHistory(repo.fullName)}>
+                      추이
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+export default Topics

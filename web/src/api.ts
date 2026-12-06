@@ -36,6 +36,24 @@ export type RisingResponse = {
   items: RisingItem[]
 }
 
+export type TopicGroupRepo = {
+  rank: number
+  fullName: string
+  htmlUrl: string
+}
+
+export type TopicGroup = {
+  name: string
+  topics: string[]
+  repos: TopicGroupRepo[]
+}
+
+export type TopicGroupResponse = {
+  from: string | null
+  to: string | null
+  groups: TopicGroup[]
+}
+
 export type SearchItem = {
   rank: number
   fullName: string
@@ -96,6 +114,10 @@ export function fetchTrending(period: TrendPeriod = 'day', sort: TrendSort = 'ga
 
 export function fetchRising(limit = 30) {
   return get<RisingResponse>(`/trending/rising?limit=${limit}`)
+}
+
+export function fetchTopics() {
+  return get<TopicGroupResponse>('/trending/topics')
 }
 
 export function fetchSearch(query: string, trend: boolean, limit = 10) {

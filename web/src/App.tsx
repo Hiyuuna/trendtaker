@@ -29,14 +29,21 @@ const VIEWS: { value: View; label: string; subtitle: string }[] = [
 const SORTS: { value: TrendSort; label: string }[] = [
   { value: 'gained', label: '증가량' },
   { value: 'hot', label: '지금 뜨는' },
+  { value: 'interest', label: '관심도' },
   { value: 'rate', label: '증가율' },
   { value: 'forks', label: '포크 증가' },
+  { value: 'issues', label: '이슈 증가' },
 ]
 
 const numberFormat = new Intl.NumberFormat('ko-KR')
 
 function formatTime(value: string) {
   return new Date(value).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+function signed(value: number | null) {
+  if (value == null) return '-'
+  return value > 0 ? `+${numberFormat.format(value)}` : numberFormat.format(value)
 }
 
 function growthRate(item: TrendItem) {
@@ -117,6 +124,9 @@ function App() {
           <p className="period">
             {shown.from} → {shown.to}
           </p>
+        )}
+        {!loading && view !== 'rising' && view !== 'search' && sort === 'interest' && trend?.watcherWeight != null && trend.watcherWeight > 0 && (
+          <p className="period">Watch 1명을 별 {trend.watcherWeight.toFixed(1)}개로 계산</p>
         )}
       </header>
 
@@ -209,6 +219,8 @@ function App() {
                 <th className="num">증가</th>
                 <th className="num">증가율</th>
                 <th className="num">포크 증가</th>
+                {sort === 'interest' && <th className="num">Watch 증가</th>}
+                {sort === 'issues' && <th className="num">이슈 증가</th>}
               </tr>
             </thead>
             <tbody>
@@ -228,6 +240,8 @@ function App() {
                   <td className="num gained">+{numberFormat.format(item.gained)}</td>
                   <td className="num">{growthRate(item)}</td>
                   <td className="num">+{numberFormat.format(item.forksGained)}</td>
+                  {sort === 'interest' && <td className="num">{signed(item.watchersGained)}</td>}
+                  {sort === 'issues' && <td className="num">{signed(item.issuesGained)}</td>}
                 </tr>
               ))}
             </tbody>

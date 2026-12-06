@@ -6,11 +6,13 @@ export type TrendItem = {
   gained: number
   previousRank: number | null
   forksGained: number
+  issuesGained: number
+  watchersGained: number | null
 }
 
 export type TrendPeriod = 'day' | 'week' | 'month'
 
-export type TrendSort = 'gained' | 'hot' | 'rate' | 'forks'
+export type TrendSort = 'gained' | 'hot' | 'interest' | 'rate' | 'forks' | 'issues'
 
 export type TrendResponse = {
   period: TrendPeriod
@@ -18,6 +20,7 @@ export type TrendResponse = {
   to: string | null
   items: TrendItem[]
   previousFrom: string | null
+  watcherWeight: number | null
 }
 
 export type RisingItem = {

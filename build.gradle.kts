@@ -31,7 +31,7 @@ dependencies {
 	runtimeOnly("com.mysql:mysql-connector-j")
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
 	implementation("org.flywaydb:flyway-mysql")
-	implementation("org.apache.lucene:lucene-core:10.5.1")
+	implementation("org.apache.lucene:lucene-core:10.6.0")
 }
 
 kotlin {

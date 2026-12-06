@@ -17,6 +17,13 @@ class SearchController(private val searchService: SearchService) {
         @RequestParam(defaultValue = "true") trend: Boolean,
     ): SearchResponse {
         if (q.isBlank()) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "q is blank")
+        if (q.length > MAX_QUERY_LENGTH) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "q is longer than $MAX_QUERY_LENGTH characters")
+        }
         return searchService.search(q.trim(), limit, language, trend)
+    }
+
+    companion object {
+        const val MAX_QUERY_LENGTH = 100
     }
 }

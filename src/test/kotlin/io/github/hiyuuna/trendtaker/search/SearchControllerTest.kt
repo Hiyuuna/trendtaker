@@ -46,6 +46,13 @@ class SearchControllerTest(@Autowired val mockMvc: MockMvc) {
     }
 
     @Test
+    fun tooLongQueryReturnsBadRequest() {
+        mockMvc.get("/search") { param("q", "a ".repeat(51)) }.andExpect {
+            status { isBadRequest() }
+        }
+    }
+
+    @Test
     fun missingQueryReturnsBadRequest() {
         mockMvc.get("/search").andExpect {
             status { isBadRequest() }

@@ -33,13 +33,13 @@ class TrendServiceTest {
     private val second = 910002L
     private val third = 910003L
 
-    private fun saveRepo(id: Long, pushedAt: Instant? = null) {
+    private fun saveRepo(id: Long, pushedAt: Instant? = null, language: String? = "Kotlin") {
         repoRepository.save(
             Repo(
                 id = id,
                 fullName = "octocat/hello-$id",
                 description = null,
-                language = "Kotlin",
+                language = language,
                 htmlUrl = "https://github.com/octocat/hello-$id",
                 topics = emptyList(),
                 fork = false,
@@ -383,6 +383,52 @@ class TrendServiceTest {
 
         assertEquals(null, result.watcherWeight)
         assertEquals(listOf(1), result.items.map { it.watchersGained })
+    }
+
+    @Test
+    fun languageFilterKeepsOnlyThatLanguageIgnoringCase() {
+        snapshotRepository.deleteAllInBatch()
+        saveRepo(first, language = "Kotlin")
+        saveRepo(second, language = "Python")
+        saveRepo(third, language = null)
+        listOf(first, second, third).forEach { saveSnapshot(it, day1, 100) }
+        saveSnapshot(first, day2, 150)
+        saveSnapshot(second, day2, 300)
+        saveSnapshot(third, day2, 400)
+
+        val result = trendService.trending(20, language = "python")
+
+        assertEquals(listOf("octocat/hello-$second"), result.items.map { it.fullName })
+        assertEquals("python", result.language)
+    }
+
+    @Test
+    fun previousRankIsCountedWithinTheSameLanguage() {
+        snapshotRepository.deleteAllInBatch()
+        saveRepo(first, language = "Kotlin")
+        saveRepo(second, language = "Python")
+        listOf(first, second).forEach { saveSnapshot(it, "2099-01-01", 100) }
+        saveSnapshot(first, "2099-01-02", 200)
+        saveSnapshot(second, "2099-01-02", 300)
+        saveSnapshot(first, "2099-01-03", 250)
+        saveSnapshot(second, "2099-01-03", 310)
+
+        val result = trendService.trending(20, LocalDate.parse("2099-01-03"), language = "Kotlin")
+
+        assertEquals(listOf(1), result.items.map { it.previousRank })
+    }
+
+    @Test
+    fun languagesAreCountedOnLatestDay() {
+        snapshotRepository.deleteAllInBatch()
+        saveRepo(first, language = "Kotlin")
+        saveRepo(second, language = "Python")
+        saveRepo(third, language = "Python")
+        listOf(first, second, third).forEach { saveSnapshot(it, day2, 100) }
+
+        val result = trendService.languages(10)
+
+        assertEquals(listOf(LanguageCount("Python", 2), LanguageCount("Kotlin", 1)), result)
     }
 
     @Test

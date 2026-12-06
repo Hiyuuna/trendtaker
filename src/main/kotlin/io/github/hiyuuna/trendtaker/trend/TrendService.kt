@@ -18,19 +18,20 @@ class TrendService(
         date: LocalDate? = null,
         period: TrendPeriod = TrendPeriod.DAY,
         sort: TrendSort = TrendSort.GAINED,
+        language: String? = null,
     ): TrendResponse {
         val label = period.name.lowercase()
         val sortLabel = sort.name.lowercase()
         val to = latestDayUpTo(date)
-            ?: return TrendResponse(label, null, null, emptyList(), sort = sortLabel)
+            ?: return TrendResponse(label, null, null, emptyList(), sort = sortLabel, language = language)
         val from = baselineDay(to, period)
-            ?: return TrendResponse(label, null, to, emptyList(), sort = sortLabel)
+            ?: return TrendResponse(label, null, to, emptyList(), sort = sortLabel, language = language)
 
-        val current = ranking(to, from, sort)
+        val current = ranking(to, from, sort, language)
         val gains = current.top(limit.coerceIn(1, MAX_LIMIT))
         val previousFrom = baselineDay(from, period)
         val previousRanks = previousFrom
-            ?.let { ranking(from, it, sort).all() }
+            ?.let { ranking(from, it, sort, language).all() }
             ?.mapIndexed { index, gain -> gain.repoId to index + 1 }
             ?.toMap()
             ?: emptyMap()
@@ -43,7 +44,7 @@ class TrendService(
                 previousRanks[gain.repoId], gain.forksGained, gain.issuesGained, gain.watchersGained,
             )
         }
-        return TrendResponse(label, from, to, items, previousFrom, sortLabel, current.watcherWeight)
+        return TrendResponse(label, from, to, items, previousFrom, sortLabel, current.watcherWeight, language)
     }
 
     fun topRepoIds(limit: Int, period: TrendPeriod): TopRepos {
@@ -52,7 +53,19 @@ class TrendService(
         return TopRepos(from, to, ranking(to, from, TrendSort.GAINED).top(limit).map { it.repoId })
     }
 
-    private fun ranking(to: LocalDate, from: LocalDate, sort: TrendSort): Ranking {
+    fun languages(limit: Int): List<LanguageCount> {
+        val to = snapshotRepository.findLatestCapturedOn() ?: return emptyList()
+        val repoIds = snapshotRepository.findByCapturedOn(to).map { it.repoId }
+        return repoRepository.findAllById(repoIds)
+            .mapNotNull { it.language }
+            .groupingBy { it }
+            .eachCount()
+            .map { (language, count) -> LanguageCount(language, count) }
+            .sortedWith(compareByDescending<LanguageCount> { it.count }.thenBy { it.language })
+            .take(limit)
+    }
+
+    private fun ranking(to: LocalDate, from: LocalDate, sort: TrendSort, language: String? = null): Ranking {
         val latest = snapshotRepository.findByCapturedOn(to)
         if (latest.isEmpty()) return Ranking(emptyList(), compareBy<Gain> { it.repoId })
         val before = snapshotRepository.findLatestPerRepoAtOrBefore(latest.map { it.repoId }, from)
@@ -65,7 +78,7 @@ class TrendService(
                 )
             }
         }
-        val gains = recentlyPushed(candidates, to)
+        val gains = eligible(candidates, to, language)
         return when (sort) {
             TrendSort.GAINED -> Ranking(
                 gains.filter { it.gained > 0 },
@@ -122,11 +135,16 @@ class TrendService(
         return withWatchers.sumOf { it.stars.toLong() }.toDouble() / watchers
     }
 
-    private fun recentlyPushed(gains: List<Gain>, to: LocalDate): List<Gain> {
+    private fun eligible(gains: List<Gain>, to: LocalDate, language: String?): List<Gain> {
         if (gains.isEmpty()) return gains
         val cutoff = to.minusDays(PUSH_WINDOW_DAYS).atStartOfDay().toInstant(ZoneOffset.UTC)
-        val pushedAt = repoRepository.findAllById(gains.map { it.repoId }).associate { it.id to it.pushedAt }
-        return gains.filter { gain -> pushedAt[gain.repoId]?.let { it >= cutoff } ?: true }
+        val repos = repoRepository.findAllById(gains.map { it.repoId }).associateBy { it.id }
+        return gains.filter { gain ->
+            val repo = repos[gain.repoId]
+            val pushed = repo?.pushedAt?.let { it >= cutoff } ?: true
+            val matches = language == null || repo?.language.equals(language, ignoreCase = true)
+            pushed && matches
+        }
     }
 
     private fun hotScores(

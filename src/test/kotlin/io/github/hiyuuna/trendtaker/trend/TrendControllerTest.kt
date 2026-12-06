@@ -98,6 +98,35 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
     }
 
     @Test
+    fun languageParameterIsPassedToService() {
+        given(trendService.trending(20, null, TrendPeriod.DAY, TrendSort.GAINED, "Kotlin"))
+            .willReturn(response.copy(language = "Kotlin"))
+
+        mockMvc.get("/trending?language=Kotlin").andExpect {
+            status { isOk() }
+            jsonPath("$.language") { value("Kotlin") }
+        }
+    }
+
+    @Test
+    fun tooLongLanguageReturnsBadRequest() {
+        mockMvc.get("/trending?language=${"a".repeat(51)}").andExpect {
+            status { isBadRequest() }
+        }
+    }
+
+    @Test
+    fun languagesReturnsCounts() {
+        given(trendService.languages(12)).willReturn(listOf(LanguageCount("Python", 2)))
+
+        mockMvc.get("/trending/languages").andExpect {
+            status { isOk() }
+            jsonPath("$[0].language") { value("Python") }
+            jsonPath("$[0].count") { value(2) }
+        }
+    }
+
+    @Test
     fun invalidSortReturnsBadRequest() {
         mockMvc.get("/trending?sort=score").andExpect {
             status { isBadRequest() }

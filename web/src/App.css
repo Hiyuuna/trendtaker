@@ -136,6 +136,8 @@
 
 .sorts {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
   margin-top: 12px;
   font-size: 13px;
@@ -148,6 +150,16 @@
   background: none;
   color: var(--muted);
   cursor: pointer;
+}
+
+.language {
+  margin-left: auto;
+  padding: 4px 8px;
+  border: 1px solid var(--row);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
 }
 
 .sort.active {

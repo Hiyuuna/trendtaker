@@ -21,6 +21,12 @@ export type TrendResponse = {
   items: TrendItem[]
   previousFrom: string | null
   watcherWeight: number | null
+  language: string | null
+}
+
+export type LanguageCount = {
+  language: string
+  count: number
 }
 
 export type RisingItem = {
@@ -111,8 +117,14 @@ async function get<T>(path: string): Promise<T> {
   return response.json() as Promise<T>
 }
 
-export function fetchTrending(period: TrendPeriod = 'day', sort: TrendSort = 'gained', limit = 30) {
-  return get<TrendResponse>(`/trending?period=${period}&sort=${sort}&limit=${limit}`)
+export function fetchTrending(period: TrendPeriod = 'day', sort: TrendSort = 'gained', language = '', limit = 30) {
+  const params = new URLSearchParams({ period, sort, limit: String(limit) })
+  if (language) params.set('language', language)
+  return get<TrendResponse>(`/trending?${params}`)
+}
+
+export function fetchLanguages() {
+  return get<LanguageCount[]>('/trending/languages')
 }
 
 export function fetchRising(limit = 30) {

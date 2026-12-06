@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import {
+  fetchLanguages,
   fetchRising,
   fetchStatus,
   fetchTrending,
+  type LanguageCount,
   type RisingResponse,
   type StatusResponse,
   type TrendItem,
@@ -65,6 +67,8 @@ function App() {
   const [view, setView] = useState<View>('day')
   const [selected, setSelected] = useState<string | null>(null)
   const [chosenSort, setSort] = useState<TrendSort>('gained')
+  const [language, setLanguage] = useState('')
+  const [languages, setLanguages] = useState<LanguageCount[]>([])
   const sort: TrendSort = view === 'day' && chosenSort === 'hot' ? 'gained' : chosenSort
   const sorts = SORTS.filter((o) => o.value !== 'hot' || view !== 'day')
   const [trend, setTrend] = useState<TrendResponse | null>(null)
@@ -77,18 +81,21 @@ function App() {
     fetchStatus()
       .then(setStatus)
       .catch(() => setStatus(null))
+    fetchLanguages()
+      .then(setLanguages)
+      .catch(() => setLanguages([]))
   }, [])
 
   useEffect(() => {
     if (view === 'search' || view === 'topics') return
     let cancelled = false
-    const key = `${view}:${sort}`
+    const key = `${view}:${sort}:${language}`
     const load =
       view === 'rising'
         ? fetchRising().then((result) => {
             if (!cancelled) setRising(result)
           })
-        : fetchTrending(view, sort).then((result) => {
+        : fetchTrending(view, sort, language).then((result) => {
             if (!cancelled) setTrend(result)
           })
     load
@@ -103,11 +110,11 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [view, sort])
+  }, [view, sort, language])
 
   const current = VIEWS.find((v) => v.value === view) ?? VIEWS[0]
   const standalone = view === 'search' || view === 'topics'
-  const loading = !standalone && !error && loaded !== `${view}:${sort}`
+  const loading = !standalone && !error && loaded !== `${view}:${sort}:${language}`
   const shown = view === 'rising' ? rising : standalone ? null : trend
 
   const lastCollect = status?.lastCollect
@@ -125,7 +132,7 @@ function App() {
             {shown.from} → {shown.to}
           </p>
         )}
-        {!loading && view !== 'rising' && view !== 'search' && sort === 'interest' && trend?.watcherWeight != null && trend.watcherWeight > 0 && (
+        {!loading && view !== 'rising' && !standalone && sort === 'interest' && trend?.watcherWeight != null && trend.watcherWeight > 0 && (
           <p className="period">Watch 1명을 별 {trend.watcherWeight.toFixed(1)}개로 계산</p>
         )}
       </header>
@@ -157,6 +164,21 @@ function App() {
               {o.label}
             </button>
           ))}
+          {languages.length > 0 && (
+            <select
+              className="language"
+              aria-label="언어"
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+            >
+              <option value="">모든 언어</option>
+              {languages.map((l) => (
+                <option key={l.language} value={l.language}>
+                  {l.language}
+                </option>
+              ))}
+            </select>
+          )}
         </nav>
       )}
 
@@ -170,7 +192,11 @@ function App() {
         {loading && <p className="message">불러오는 중</p>}
         {!loading && shown && shown.items.length === 0 && (
           <p className="message">
-            {view === 'rising' ? '지금은 급상승한 리포가 없습니다' : '아직 비교할 수집 기록이 없습니다'}
+            {view === 'rising'
+              ? '지금은 급상승한 리포가 없습니다'
+              : language
+                ? `${language} 리포 중 순위에 오른 리포가 없습니다`
+                : '아직 비교할 수집 기록이 없습니다'}
           </p>
         )}
 

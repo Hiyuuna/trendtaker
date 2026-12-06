@@ -10,7 +10,10 @@ data class TrendResponse(
     val previousFrom: LocalDate? = null,
     val sort: String = "gained",
     val watcherWeight: Double? = null,
+    val language: String? = null,
 )
+
+data class LanguageCount(val language: String, val count: Int)
 
 data class RepoStat(val stars: Int, val gained: Int)
 

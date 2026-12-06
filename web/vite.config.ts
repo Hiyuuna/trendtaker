@@ -11,6 +11,7 @@ export default defineConfig({
       '/search': api,
       '/status': api,
       '/repos': api,
+      '/feed.xml': api,
     },
   },
 })

@@ -288,9 +288,14 @@ function App() {
         ) : (
           <span>수집 기록 없음</span>
         )}
-        <a href="https://github.com/Hiyuuna/trendtaker" target="_blank" rel="noreferrer">
-          GitHub
-        </a>
+        <span className="footer-links">
+          <a href={language ? `/feed.xml?language=${encodeURIComponent(language)}` : '/feed.xml'}>
+            {language ? `${language} RSS` : 'RSS'}
+          </a>
+          <a href="https://github.com/Hiyuuna/trendtaker" target="_blank" rel="noreferrer">
+            GitHub
+          </a>
+        </span>
       </footer>
     </main>
   )

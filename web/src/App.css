@@ -425,3 +425,8 @@
 .topic-repos a {
   word-break: break-all;
 }
+
+.footer-links {
+  display: flex;
+  gap: 12px;
+}

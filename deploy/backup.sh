@@ -4,6 +4,7 @@ set -euo pipefail
 APP_DIR=/home/azureuser/trendtaker
 BACKUP_DIR=/var/backups/trendtaker
 KEEP_DAYS=7
+REMOTE_ENV="$APP_DIR/.env.backup"
 TABLES=(repositories repo_snapshots collect_runs collect_failures)
 COMPOSE=(docker compose -f "$APP_DIR/compose.prod.yaml")
 
@@ -16,7 +17,9 @@ umask 077
 mkdir -p "$BACKUP_DIR"
 cd "$APP_DIR"
 
-name="trendtaker-$(date -u +%Y%m%d-%H%M).sql.gz"
+stamp="trendtaker-$(date -u +%Y%m%d-%H%M)"
+name="$stamp.sql.gz"
+counts="$stamp.counts"
 tmp="$BACKUP_DIR/.$name.tmp"
 trap 'rm -f "$tmp"' EXIT
 
@@ -37,6 +40,24 @@ for table in "${TABLES[@]}"; do
     fi
 done
 
+query=""
+for table in "${TABLES[@]}"; do
+    query+="SELECT '$table', COUNT(1) FROM $table; "
+done
+"${COMPOSE[@]}" exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -N -e "$1" "$MYSQL_DATABASE"' sh "$query" > "$BACKUP_DIR/$counts"
+
 mv "$tmp" "$BACKUP_DIR/$name"
-find "$BACKUP_DIR" -name 'trendtaker-*.sql.gz' -mtime +"$KEEP_DAYS" -delete
+find "$BACKUP_DIR" \( -name 'trendtaker-*.sql.gz' -o -name 'trendtaker-*.counts' \) -mtime +"$KEEP_DAYS" -delete
 log "backup $name $(du -h "$BACKUP_DIR/$name" | cut -f1)"
+
+if [[ -f "$REMOTE_ENV" ]]; then
+    set -a
+    source "$REMOTE_ENV"
+    set +a
+fi
+
+if [[ -n "${BACKUP_REMOTE:-}" ]]; then
+    rclone -q copyto "$BACKUP_DIR/$name" "$BACKUP_REMOTE/$name"
+    rclone -q copyto "$BACKUP_DIR/$counts" "$BACKUP_REMOTE/$counts"
+    log "uploaded $stamp to $BACKUP_REMOTE"
+fi

@@ -18,6 +18,9 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
     @MockitoBean
     lateinit var risingService: RisingService
 
+    @MockitoBean
+    lateinit var topicGroupService: TopicGroupService
+
     private val response = TrendResponse(
         period = "day",
         from = LocalDate.parse("2026-11-28"),
@@ -116,6 +119,30 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
             jsonPath("$.items[0].fullName") { value("octocat/hello") }
             jsonPath("$.items[0].usualDaily") { value(12.5) }
             jsonPath("$.items[0].ratio") { value(24.0) }
+        }
+    }
+
+    @Test
+    fun topicsReturnsGroups() {
+        given(topicGroupService.weekly()).willReturn(
+            TopicGroupResponse(
+                from = LocalDate.parse("2026-11-22"),
+                to = LocalDate.parse("2026-11-29"),
+                groups = listOf(
+                    TopicGroup(
+                        name = "mcp",
+                        topics = listOf("mcp", "llm"),
+                        repos = listOf(TopicGroupRepo(3, "octocat/hello", "https://github.com/octocat/hello")),
+                    ),
+                ),
+            ),
+        )
+
+        mockMvc.get("/trending/topics").andExpect {
+            status { isOk() }
+            jsonPath("$.groups[0].name") { value("mcp") }
+            jsonPath("$.groups[0].topics[1]") { value("llm") }
+            jsonPath("$.groups[0].repos[0].rank") { value(3) }
         }
     }
 }

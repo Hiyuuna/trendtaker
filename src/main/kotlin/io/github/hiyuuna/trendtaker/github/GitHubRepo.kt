@@ -27,6 +27,7 @@ data class GitHubRepo(
     val topics: List<String> = emptyList(),
     val fork: Boolean,
     val archived: Boolean,
+    val subscribersCount: Int? = null,
 
     )
 

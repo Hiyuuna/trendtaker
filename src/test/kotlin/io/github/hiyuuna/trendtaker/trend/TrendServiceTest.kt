@@ -52,15 +52,23 @@ class TrendServiceTest {
         )
     }
 
-    private fun saveSnapshot(id: Long, day: String, stars: Int, forks: Int = 0) {
+    private fun saveSnapshot(
+        id: Long,
+        day: String,
+        stars: Int,
+        forks: Int = 0,
+        issues: Int = 0,
+        watchers: Int? = null,
+    ) {
         snapshotRepository.save(
             RepoSnapshot(
                 repoId = id,
                 capturedOn = LocalDate.parse(day),
                 stars = stars,
                 forks = forks,
-                openIssues = 0,
+                openIssues = issues,
                 capturedAt = now,
+                watchers = watchers,
             ),
         )
     }
@@ -302,6 +310,79 @@ class TrendServiceTest {
 
         assertEquals(listOf("octocat/hello-$second", "octocat/hello-$first"), result.items.map { it.fullName })
         assertEquals(listOf(30, 2), result.items.map { it.forksGained })
+    }
+
+    @Test
+    fun issuesSortRanksByIssuesGained() {
+        snapshotRepository.deleteAllInBatch()
+        listOf(first, second).forEach { saveRepo(it) }
+        saveSnapshot(first, day1, 100, issues = 5)
+        saveSnapshot(second, day1, 100, issues = 5)
+        saveSnapshot(first, day2, 300, issues = 6)
+        saveSnapshot(second, day2, 110, issues = 25)
+
+        val result = trendService.trending(20, sort = TrendSort.ISSUES)
+
+        assertEquals(listOf("octocat/hello-$second", "octocat/hello-$first"), result.items.map { it.fullName })
+        assertEquals(listOf(20, 1), result.items.map { it.issuesGained })
+    }
+
+    @Test
+    fun interestSortWeightsWatchersByStarToWatcherRatio() {
+        snapshotRepository.deleteAllInBatch()
+        listOf(first, second).forEach { saveRepo(it) }
+        saveSnapshot(first, day1, 1000, watchers = 10)
+        saveSnapshot(second, day1, 1000, watchers = 10)
+        saveSnapshot(first, day2, 1100, watchers = 10)
+        saveSnapshot(second, day2, 1080, watchers = 13)
+
+        val result = trendService.trending(20, sort = TrendSort.INTEREST)
+
+        assertEquals(listOf("octocat/hello-$second", "octocat/hello-$first"), result.items.map { it.fullName })
+        assertEquals(listOf(3, 0), result.items.map { it.watchersGained })
+        assertEquals(2180.0 / 23, result.watcherWeight!!, 0.0001)
+    }
+
+    @Test
+    fun watcherBonusIsCappedAtStarsGained() {
+        snapshotRepository.deleteAllInBatch()
+        listOf(first, second).forEach { saveRepo(it) }
+        saveSnapshot(first, day1, 1000, watchers = 10)
+        saveSnapshot(second, day1, 50, watchers = 1)
+        saveSnapshot(first, day2, 1150, watchers = 10)
+        saveSnapshot(second, day2, 53, watchers = 3)
+
+        val result = trendService.trending(20, sort = TrendSort.INTEREST)
+
+        assertEquals(listOf("octocat/hello-$first", "octocat/hello-$second"), result.items.map { it.fullName })
+    }
+
+    @Test
+    fun interestSortFallsBackToStarsWithoutWatcherHistory() {
+        snapshotRepository.deleteAllInBatch()
+        listOf(first, second).forEach { saveRepo(it) }
+        saveSnapshot(first, day1, 100)
+        saveSnapshot(second, day1, 100)
+        saveSnapshot(first, day2, 150, watchers = 5)
+        saveSnapshot(second, day2, 300, watchers = 1)
+
+        val result = trendService.trending(20, sort = TrendSort.INTEREST)
+
+        assertEquals(listOf("octocat/hello-$second", "octocat/hello-$first"), result.items.map { it.fullName })
+        assertEquals(listOf(null, null), result.items.map { it.watchersGained })
+    }
+
+    @Test
+    fun otherSortsHaveNoWatcherWeight() {
+        snapshotRepository.deleteAllInBatch()
+        saveRepo(first)
+        saveSnapshot(first, day1, 100, watchers = 1)
+        saveSnapshot(first, day2, 150, watchers = 2)
+
+        val result = trendService.trending(20)
+
+        assertEquals(null, result.watcherWeight)
+        assertEquals(listOf(1), result.items.map { it.watchersGained })
     }
 
     @Test

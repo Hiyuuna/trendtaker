@@ -58,7 +58,12 @@ class CollectServiceTest {
     private val day1 = Instant.parse("2026-11-23T01:00:00Z")
     private val day2 = Instant.parse("2026-11-24T01:00:00Z")
 
-    private fun repo(id: Long = repoId, stars: Int = 100, pushedAt: Instant? = null) = GitHubRepo(
+    private fun repo(
+        id: Long = repoId,
+        stars: Int = 100,
+        pushedAt: Instant? = null,
+        subscribers: Int? = null,
+    ) = GitHubRepo(
         id = id,
         fullName = "octocat/hello-$id",
         description = null,
@@ -72,6 +77,7 @@ class CollectServiceTest {
         topics = listOf("kotlin"),
         fork = false,
         archived = false,
+        subscribersCount = subscribers,
     )
 
     private fun searchReturns(vararg repos: GitHubRepo) {
@@ -87,6 +93,16 @@ class CollectServiceTest {
 
     private fun starsOn(id: Long, day: String) =
         snapshotRepository.findByRepoIdAndCapturedOn(id, LocalDate.parse(day))?.stars
+
+    @Test
+    fun watchersAreSavedFromSubscribersCount() {
+        searchReturns(repo())
+        given(gitHubClient.getRepository(repoId)).willReturn(repo(subscribers = 42))
+
+        collectService.collect(day1)
+
+        assertEquals(42, snapshotRepository.findByRepoIdAndCapturedOn(repoId, LocalDate.parse("2026-11-23"))?.watchers)
+    }
 
     @Test
     fun collectingTwiceOnSameDayKeepsOneSnapshot() {

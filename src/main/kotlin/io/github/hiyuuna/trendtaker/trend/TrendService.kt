@@ -26,7 +26,8 @@ class TrendService(
         val from = baselineDay(to, period)
             ?: return TrendResponse(label, null, to, emptyList(), sort = sortLabel)
 
-        val gains = ranking(to, from, sort).top(limit.coerceIn(1, MAX_LIMIT))
+        val current = ranking(to, from, sort)
+        val gains = current.top(limit.coerceIn(1, MAX_LIMIT))
         val previousFrom = baselineDay(from, period)
         val previousRanks = previousFrom
             ?.let { ranking(from, it, sort).all() }
@@ -39,10 +40,10 @@ class TrendService(
             val repo = repos.getValue(gain.repoId)
             TrendItem(
                 index + 1, repo.fullName, repo.htmlUrl, gain.stars, gain.gained,
-                previousRanks[gain.repoId], gain.forksGained,
+                previousRanks[gain.repoId], gain.forksGained, gain.issuesGained, gain.watchersGained,
             )
         }
-        return TrendResponse(label, from, to, items, previousFrom, sortLabel)
+        return TrendResponse(label, from, to, items, previousFrom, sortLabel, current.watcherWeight)
     }
 
     fun topRepoIds(limit: Int, period: TrendPeriod): TopRepos {
@@ -57,7 +58,12 @@ class TrendService(
         val before = snapshotRepository.findLatestPerRepoAtOrBefore(latest.map { it.repoId }, from)
             .associateBy { it.repoId }
         val candidates = latest.mapNotNull { now ->
-            before[now.repoId]?.let { Gain(now.repoId, now.stars, now.stars - it.stars, now.forks - it.forks) }
+            before[now.repoId]?.let { then ->
+                Gain(
+                    now.repoId, now.stars, now.stars - then.stars, now.forks - then.forks,
+                    now.openIssues - then.openIssues, now.watchers, watchersGained(now.watchers, then.watchers),
+                )
+            }
         }
         val gains = recentlyPushed(candidates, to)
         return when (sort) {
@@ -73,6 +79,21 @@ class TrendService(
                 gains.filter { it.forksGained > 0 },
                 compareByDescending<Gain> { it.forksGained }.thenByDescending { it.gained }.thenBy { it.repoId },
             )
+            TrendSort.ISSUES -> Ranking(
+                gains.filter { it.issuesGained > 0 },
+                compareByDescending<Gain> { it.issuesGained }.thenByDescending { it.gained }.thenBy { it.repoId },
+            )
+            TrendSort.INTEREST -> {
+                val weight = watcherWeight(gains)
+                val scores = gains.associate { it.repoId to it.gained + watcherBonus(it, weight) }
+                Ranking(
+                    gains.filter { scores.getValue(it.repoId) > 0 },
+                    compareByDescending<Gain> { scores.getValue(it.repoId) }
+                        .thenByDescending { it.gained }
+                        .thenBy { it.repoId },
+                    weight,
+                )
+            }
             TrendSort.HOT -> {
                 val positive = gains.filter { it.gained > 0 }
                 val scores = hotScores(positive.map { it.repoId }, from, to, before.mapValues { it.value.stars })
@@ -84,6 +105,21 @@ class TrendService(
                 )
             }
         }
+    }
+
+    private fun watchersGained(now: Int?, then: Int?): Int? =
+        if (now == null || then == null) null else now - then
+
+    private fun watcherBonus(gain: Gain, weight: Double): Double {
+        val watchers = (gain.watchersGained ?: 0).coerceAtLeast(0)
+        return minOf(weight * watchers, gain.gained.coerceAtLeast(0).toDouble())
+    }
+
+    private fun watcherWeight(gains: List<Gain>): Double {
+        val withWatchers = gains.filter { (it.watchers ?: 0) > 0 }
+        val watchers = withWatchers.sumOf { it.watchers!!.toLong() }
+        if (watchers == 0L) return 0.0
+        return withWatchers.sumOf { it.stars.toLong() }.toDouble() / watchers
     }
 
     private fun recentlyPushed(gains: List<Gain>, to: LocalDate): List<Gain> {
@@ -136,13 +172,25 @@ class TrendService(
 
     data class TopRepos(val from: LocalDate?, val to: LocalDate?, val repoIds: List<Long>)
 
-    private class Ranking(private val gains: List<Gain>, private val order: Comparator<Gain>) {
+    private class Ranking(
+        private val gains: List<Gain>,
+        private val order: Comparator<Gain>,
+        val watcherWeight: Double? = null,
+    ) {
         fun top(k: Int): List<Gain> = gains.topK(k, order)
 
         fun all(): List<Gain> = gains.sortedWith(order)
     }
 
-    private data class Gain(val repoId: Long, val stars: Int, val gained: Int, val forksGained: Int) {
+    private data class Gain(
+        val repoId: Long,
+        val stars: Int,
+        val gained: Int,
+        val forksGained: Int,
+        val issuesGained: Int = 0,
+        val watchers: Int? = null,
+        val watchersGained: Int? = null,
+    ) {
         val rate: Double get() = gained.toDouble() / (stars - gained)
     }
 

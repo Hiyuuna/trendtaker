@@ -9,6 +9,7 @@ data class TrendResponse(
     val items: List<TrendItem>,
     val previousFrom: LocalDate? = null,
     val sort: String = "gained",
+    val watcherWeight: Double? = null,
 )
 
 data class RepoStat(val stars: Int, val gained: Int)
@@ -21,4 +22,6 @@ data class TrendItem(
     val gained: Int,
     val previousRank: Int? = null,
     val forksGained: Int = 0,
+    val issuesGained: Int = 0,
+    val watchersGained: Int? = null,
 )

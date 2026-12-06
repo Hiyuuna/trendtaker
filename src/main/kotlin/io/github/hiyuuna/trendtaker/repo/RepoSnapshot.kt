@@ -17,6 +17,7 @@ class RepoSnapshot(
     var forks: Int,
     var openIssues: Int,
     var capturedAt: Instant,
+    var watchers: Int? = null,
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long? = null,

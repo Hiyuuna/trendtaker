@@ -140,6 +140,7 @@ class CollectService(
                         forks = item.forksCount,
                         openIssues = item.openIssuesCount,
                         capturedAt = now,
+                        watchers = item.subscribersCount,
                     )
                 )
                 result.tracked++

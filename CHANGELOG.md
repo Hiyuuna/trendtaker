@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.6.0 (2026-12-06)
+
+### Features
+
+- Added this week's trending topics (`/trending/topics`) and a tab for them in the web UI. Repositories in the weekly top 100 that share at least 2 topics are grouped with Union-Find, and each group is named after its most shared topic.
+- Watch counts (`subscribers_count`) are now collected. GitHub's `watchers_count` equals the star count, so it is not used. The `V6` migration adds a nullable `watchers` column, so older snapshots have no value.
+- Added two sort options: issues gained (`sort=issues`) and interest (`sort=interest`). Interest adds a watch bonus to stars gained. The bonus is the watch gain times the ratio of stars to watches across ranked repositories, capped at the stars gained.
+- Added a language filter (`/trending?language=`) and a language list (`/trending/languages`). Rank changes are compared with the previous period's ranking in the same language.
+- Added an Atom feed of the weekly ranking (`/feed.xml`), linked from the web UI footer and discoverable from the page header.
+
+### Improvements
+
+- Search queries longer than 100 characters are rejected with 400.
+
+### Fixes
+
+- Restored the executable bit of `deploy/backup.sh` and `scripts/restore-test.sh`. Cron runs the backup script directly, so the next backup would have failed.
+
+### Operations
+
+- Added an Nginx reverse proxy configuration (`deploy/nginx/trendtaker.conf`): HTTPS with HSTS, 10 requests per second per IP (burst 20, then 429), and `/collect` blocked from outside.
+- Backups are also uploaded to Cloudflare R2 with rclone when `.env.backup` sets `BACKUP_REMOTE`. Each backup now has a `.counts` file with the row count of each table.
+- Added a restore rehearsal (`scripts/restore-test.sh`). It downloads the latest backup from R2, restores it into a temporary MySQL 8.4 container and compares the row counts with the `.counts` file.
+- Added Dependabot for Gradle, npm, Docker and GitHub Actions, checked monthly. Kotlin 2.4.30 and later is ignored until CodeQL supports it.
+
+### Other
+
+- Updated Gradle dependencies (#24).
+
+### Known limitations
+
+- The Nginx configuration is not deployed yet. HTTPS needs the DNS record and a certificate first.
+- The rclone package in Ubuntu 24.04 (1.60.1) gets 501 from R2 on its check after each upload. Use the official rclone release (tested with 1.76.0).
+
 ## v0.5.0 (2026-12-04)
 
 ### Features

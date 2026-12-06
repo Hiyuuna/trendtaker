@@ -9,9 +9,12 @@
 - Added two sort options: issues gained (`sort=issues`) and interest (`sort=interest`). Interest adds a watch bonus to stars gained. The bonus is the watch gain times the ratio of stars to watches across ranked repositories, capped at the stars gained.
 - Added a language filter (`/trending?language=`) and a language list (`/trending/languages`). Rank changes are compared with the previous period's ranking in the same language.
 - Added an Atom feed of the weekly ranking (`/feed.xml`), linked from the web UI footer and discoverable from the page header.
+- Added a hot sort (`sort=hot`). Each day's star gain in the period is weighted from 2 on the first day to 5 on the last, so recent gains count more. (#18)
+- Repositories with no push in the last 90 days are left out of the ranking. Repositories without a push time are kept. (#18)
 
 ### Improvements
 
+- The ranking keeps only the top entries with a Top-K heap instead of sorting every repository. (#19)
 - Search queries longer than 100 characters are rejected with 400.
 
 ### Fixes
@@ -23,11 +26,11 @@
 - Added an Nginx reverse proxy configuration (`deploy/nginx/trendtaker.conf`): HTTPS with HSTS, 10 requests per second per IP (burst 20, then 429), and `/collect` blocked from outside.
 - Backups are also uploaded to Cloudflare R2 with rclone when `.env.backup` sets `BACKUP_REMOTE`. Each backup now has a `.counts` file with the row count of each table.
 - Added a restore rehearsal (`scripts/restore-test.sh`). It downloads the latest backup from R2, restores it into a temporary MySQL 8.4 container and compares the row counts with the `.counts` file.
-- Added Dependabot for Gradle, npm, Docker and GitHub Actions, checked monthly. Kotlin 2.4.30 and later is ignored until CodeQL supports it.
+- Added Dependabot for Gradle, npm, Docker and GitHub Actions, checked monthly. Kotlin 2.4.30 and later is ignored until CodeQL supports it. (#20)
 
 ### Other
 
-- Updated Gradle dependencies (#24).
+- Updated GitHub Actions (actions/setup-node 6 to 7, #21) and Gradle dependencies (#24).
 
 ### Known limitations
 

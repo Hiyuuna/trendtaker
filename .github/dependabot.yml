@@ -1,0 +1,59 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directories:
+      - "/"
+      - "/cli"
+    schedule:
+      interval: monthly
+      timezone: Asia/Seoul
+    labels:
+      - dependencies
+    groups:
+      gradle:
+        update-types:
+          - minor
+          - patch
+      gradle-major:
+        update-types:
+          - major
+
+  - package-ecosystem: npm
+    directory: "/web"
+    schedule:
+      interval: monthly
+      timezone: Asia/Seoul
+    labels:
+      - dependencies
+    groups:
+      npm:
+        update-types:
+          - minor
+          - patch
+      npm-major:
+        update-types:
+          - major
+
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: monthly
+      timezone: Asia/Seoul
+    labels:
+      - dependencies
+    ignore:
+      - dependency-name: eclipse-temurin
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+      timezone: Asia/Seoul
+    labels:
+      - dependencies
+    groups:
+      actions:
+        patterns:
+          - "*"

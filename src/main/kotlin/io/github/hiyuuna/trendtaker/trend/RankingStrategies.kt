@@ -98,7 +98,7 @@ class HotRanking(
         if (repoIds.isEmpty()) return emptyMap()
         val (from, to, baseStars) = context
         val span = ChronoUnit.DAYS.between(from, to).toDouble()
-        val byRepo = snapshotRepository.findByRepoIdInAndCapturedOnBetween(repoIds, from.plusDays(1), to)
+        val byRepo = snapshotRepository.findStarPoints(repoIds, from.plusDays(1), to)
             .groupBy { it.repoId }
         return repoIds.associateWith { id ->
             var previous = baseStars.getValue(id)

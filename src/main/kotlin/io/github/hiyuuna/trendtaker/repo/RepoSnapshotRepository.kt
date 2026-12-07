@@ -16,7 +16,18 @@ interface RepoSnapshotRepository : JpaRepository<RepoSnapshot, Long> {
 
     fun findByRepoIdOrderByCapturedOnAsc(repoId: Long): List<RepoSnapshot>
 
-    fun findByRepoIdInAndCapturedOnBetween(repoIds: Collection<Long>, start: LocalDate, end: LocalDate): List<RepoSnapshot>
+    @Query(
+        """
+        select new io.github.hiyuuna.trendtaker.repo.StarPoint(s.repoId, s.capturedOn, s.stars)
+        from RepoSnapshot s
+        where s.repoId in :repoIds and s.capturedOn between :start and :end
+        """,
+    )
+    fun findStarPoints(
+        @Param("repoIds") repoIds: Collection<Long>,
+        @Param("start") start: LocalDate,
+        @Param("end") end: LocalDate,
+    ): List<StarPoint>
 
     @Query("select max(s.capturedOn) from RepoSnapshot s")
     fun findLatestCapturedOn(): LocalDate?

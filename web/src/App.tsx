@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import {
   fetchLanguages,
+  fetchPicks,
   fetchRising,
   fetchStatus,
   fetchTrending,
   type LanguageCount,
+  type PickItem,
   type RisingResponse,
   type StatusResponse,
   type TrendItem,
@@ -14,17 +16,20 @@ import {
 } from './api'
 import { LANGS, useT, type Key } from './i18n'
 import RepoHistory from './RepoHistory'
+import Pick from './Pick'
+import { markPickOpened, openedPick } from './pickUtil'
 import Search from './Search'
 import Topics from './Topics'
 import './App.css'
 
-type View = TrendPeriod | 'rising' | 'topics' | 'search'
+type View = TrendPeriod | 'rising' | 'pick' | 'topics' | 'search'
 
 const VIEWS: { value: View; label: Key; subtitle: Key }[] = [
   { value: 'day', label: 'view.day', subtitle: 'sub.day' },
   { value: 'week', label: 'view.week', subtitle: 'sub.week' },
   { value: 'month', label: 'view.month', subtitle: 'sub.month' },
   { value: 'rising', label: 'view.rising', subtitle: 'sub.rising' },
+  { value: 'pick', label: 'view.pick', subtitle: 'sub.pick' },
   { value: 'topics', label: 'view.topics', subtitle: 'sub.topics' },
   { value: 'search', label: 'view.search', subtitle: 'sub.search' },
 ]
@@ -78,6 +83,9 @@ function App() {
   const [loaded, setLoaded] = useState<string | null>(null)
   const [status, setStatus] = useState<StatusResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [picks, setPicks] = useState<PickItem[] | null>(null)
+  const [picksError, setPicksError] = useState<string | null>(null)
+  const [opened, setOpened] = useState<string | null>(openedPick)
 
   useEffect(() => {
     fetchStatus()
@@ -86,10 +94,13 @@ function App() {
     fetchLanguages()
       .then(setLanguages)
       .catch(() => setLanguages([]))
+    fetchPicks()
+      .then(setPicks)
+      .catch((e: Error) => setPicksError(e.message))
   }, [])
 
   useEffect(() => {
-    if (view === 'search' || view === 'topics') return
+    if (view === 'search' || view === 'topics' || view === 'pick') return
     let cancelled = false
     const key = `${view}:${sort}:${language}`
     const load =
@@ -115,11 +126,21 @@ function App() {
   }, [view, sort, language])
 
   const current = VIEWS.find((v) => v.value === view) ?? VIEWS[0]
-  const standalone = view === 'search' || view === 'topics'
+  const standalone = view === 'search' || view === 'topics' || view === 'pick'
   const loading = !standalone && !error && loaded !== `${view}:${sort}:${language}`
   const shown = view === 'rising' ? rising : standalone ? null : trend
 
   const lastCollect = status?.lastCollect
+  const latestPick = picks?.[0] ?? null
+  const showPickBadge = latestPick != null && opened !== latestPick.pickedOn && view !== 'pick'
+
+  function openPick() {
+    setView('pick')
+    if (latestPick) {
+      markPickOpened(latestPick.pickedOn)
+      setOpened(latestPick.pickedOn)
+    }
+  }
 
   return (
     <main className={view === 'search' ? 'page wide' : 'page'}>
@@ -153,7 +174,17 @@ function App() {
       </header>
 
       <nav className="tabs" aria-label={t('aria.period')}>
-        {VIEWS.map((v) => (
+        <button
+          type="button"
+          className={view === 'pick' ? 'tab pick-tab active' : 'tab pick-tab'}
+          aria-pressed={view === 'pick'}
+          onClick={openPick}
+        >
+          {t('view.pick')}
+          {showPickBadge && <span className="pick-tab-badge">click!</span>}
+        </button>
+        <span className="tabs-divider" aria-hidden="true" />
+        {VIEWS.filter((v) => v.value !== 'pick').map((v) => (
           <button
             key={v.value}
             type="button"
@@ -165,6 +196,15 @@ function App() {
           </button>
         ))}
       </nav>
+
+      {latestPick && view !== 'pick' && (
+        <button type="button" className="pick-teaser" onClick={openPick}>
+          ↑ {t('pick.today')} <span className="pick-teaser-name">{latestPick.fullName}</span> ·{' '}
+          {latestPick.source === 'rising' && latestPick.ratio != null
+            ? t('pick.risingTeaser', { ratio: latestPick.ratio.toFixed(1) })
+            : t('pick.dailyTeaser', { rank: latestPick.sourceRank })}
+        </button>
+      )}
 
       {view !== 'rising' && !standalone && (
         <nav className="sorts" aria-label={t('aria.sort')}>
@@ -200,6 +240,8 @@ function App() {
       {view === 'search' && <Search onShowHistory={setSelected} />}
 
       {view === 'topics' && <Topics onShowHistory={setSelected} />}
+
+      {view === 'pick' && <Pick picks={picks} error={picksError} onShowHistory={setSelected} />}
 
       {!standalone && (
         <>

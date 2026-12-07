@@ -125,6 +125,28 @@ export type RepoDetail = {
   rankedDays: number
 }
 
+export type PickItem = {
+  pickedOn: string
+  fullName: string
+  description: string | null
+  descriptionKo: string | null
+  language: string | null
+  topics: string[]
+  createdAt: string
+  source: 'rising' | 'daily'
+  sourceRank: number
+  stars: number
+  gained: number
+  usualDaily: number | null
+  ratio: number | null
+  gained7d: number | null
+  forksGained: number | null
+  forksGained7d: number | null
+  openPrs: number | null
+  openIssues: number | null
+  sponsors: number | null
+}
+
 export type LastCollect = {
   status: string
   startedAt: string
@@ -159,6 +181,10 @@ export function fetchLanguages() {
 
 export function fetchRising(limit = 30) {
   return get<RisingResponse>(`/trending/rising?limit=${limit}`)
+}
+
+export function fetchPicks(limit = 30) {
+  return get<PickItem[]>(`/picks?limit=${limit}`)
 }
 
 export function fetchTopics() {

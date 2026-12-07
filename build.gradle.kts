@@ -7,7 +7,12 @@ plugins {
 }
 
 group = "io.github.hiyuuna"
-version = "0.5.0"
+version = runCatching {
+	providers.exec {
+		commandLine("git", "describe", "--tags", "--always")
+		isIgnoreExitValue = true
+	}.standardOutput.asText.get().trim()
+}.getOrDefault("").removePrefix("v").ifEmpty { "0.0.0-dev" }
 
 java {
 	toolchain {

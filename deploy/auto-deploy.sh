@@ -9,6 +9,7 @@ FAILED_FILE=/var/lib/trendtaker-deploy/failed-image
 COMPOSE=(docker compose -f "$APP_DIR/compose.prod.yaml")
 
 log() { echo "$(date -u +%FT%TZ) $*"; }
+source "$APP_DIR/deploy/notify.sh"
 
 exec 9>/tmp/trendtaker-deploy.lock
 flock -n 9 || exit 0
@@ -48,6 +49,8 @@ sudo -u "$(stat -c %U "$APP_DIR")" git -C "$APP_DIR" pull --ff-only -q || log "g
 for _ in $(seq 1 30); do
     if curl -fs http://localhost:8080/status > /dev/null; then
         log "deployed $after"
+        version=$(curl -fs http://localhost:8080/status | grep -o '"version":"[^"]*"' | cut -d'"' -f4 || true)
+        notify "배포 완료 ${version:-$after}"
         rm -f "$FAILED_FILE"
         docker image prune -f > /dev/null
         exit 0
@@ -62,4 +65,5 @@ if [[ "$before" != none ]]; then
     "${COMPOSE[@]}" up -d app
     log "rolled back to $before"
 fi
+notify "배포 롤백: 새 버전이 150초 안에 응답하지 않아 이전 버전으로 되돌림"
 exit 1

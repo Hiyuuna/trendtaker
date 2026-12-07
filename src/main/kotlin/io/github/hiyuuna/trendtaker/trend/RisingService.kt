@@ -1,5 +1,6 @@
 package io.github.hiyuuna.trendtaker.trend
 
+import org.springframework.cache.annotation.Cacheable
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import org.springframework.stereotype.Service
@@ -13,6 +14,7 @@ class RisingService(
     private val repoRepository: RepoRepository,
 ) {
 
+    @Cacheable(TrendCache.RISING)
     fun rising(limit: Int): RisingResponse {
         val to = snapshotRepository.findLatestCapturedOn()
             ?: return RisingResponse(null, null, emptyList())

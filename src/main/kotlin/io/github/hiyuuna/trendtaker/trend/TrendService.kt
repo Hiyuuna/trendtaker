@@ -2,6 +2,7 @@ package io.github.hiyuuna.trendtaker.trend
 
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -19,6 +20,7 @@ class TrendService(
         check(missing.isEmpty()) { "no ranking strategy for $missing" }
     }
 
+    @Cacheable(TrendCache.TRENDING)
     fun trending(
         limit: Int,
         date: LocalDate? = null,
@@ -88,6 +90,7 @@ class TrendService(
         return Standing(if (index < MAX_LIMIT) index + 1 else null, ordered[index].gained)
     }
 
+    @Cacheable(TrendCache.LANGUAGES)
     fun languages(limit: Int): List<LanguageCount> {
         val to = snapshotRepository.findLatestCapturedOn() ?: return emptyList()
         val repoIds = snapshotRepository.findByCapturedOn(to).map { it.repoId }

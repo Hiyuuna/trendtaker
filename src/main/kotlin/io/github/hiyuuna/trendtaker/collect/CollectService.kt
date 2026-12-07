@@ -7,6 +7,7 @@ import io.github.hiyuuna.trendtaker.repo.Repo
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshot
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
+import io.github.hiyuuna.trendtaker.trend.TrendCache
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
@@ -34,6 +35,7 @@ class CollectService(
     private val rateLimitWaiter: RateLimitWaiter,
     private val collectRunRepository: CollectRunRepository,
     private val collectFailureRepository: CollectFailureRepository,
+    private val trendCache: TrendCache,
     @Value("\${collect.discover-pages:5}") private val discoverPages: Int,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -61,6 +63,7 @@ class CollectService(
             collectRunRepository.save(run)
             throw e
         } finally {
+            trendCache.evictAll()
             running.set(false)
         }
     }

@@ -1,5 +1,6 @@
 package io.github.hiyuuna.trendtaker.trend
 
+import org.springframework.cache.annotation.Cacheable
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import org.springframework.stereotype.Service
 
@@ -9,6 +10,7 @@ class TopicGroupService(
     private val repoRepository: RepoRepository,
 ) {
 
+    @Cacheable(TrendCache.TOPICS)
     fun weekly(): TopicGroupResponse {
         val top = trendService.topRepoIds(TrendService.MAX_LIMIT, TrendPeriod.WEEK)
         val repos = repoRepository.findAllById(top.repoIds).associateBy { it.id }

@@ -7,7 +7,7 @@ services:
       DB_HOST: mysql
       JAVA_TOOL_OPTIONS: -Xmx300m -XX:+UseSerialGC
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       mysql:
         condition: service_healthy

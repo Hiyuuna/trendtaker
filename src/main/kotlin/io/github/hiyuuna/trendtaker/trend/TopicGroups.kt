@@ -6,12 +6,16 @@ data class TopicGroupResponse(
     val from: LocalDate?,
     val to: LocalDate?,
     val groups: List<TopicGroup>,
+    val previousFrom: LocalDate? = null,
+    val previousTo: LocalDate? = null,
 )
 
 data class TopicGroup(
     val name: String,
     val topics: List<String>,
     val repos: List<TopicGroupRepo>,
+    val topicRepos: Int = 0,
+    val previousTopicRepos: Int? = null,
 )
 
 data class TopicGroupRepo(

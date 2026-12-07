@@ -5,6 +5,15 @@ type Props = {
   onShowHistory: (fullName: string) => void
 }
 
+function TopicChange({ current, previous }: { current: number; previous: number | null }) {
+  if (previous === null) return null
+  const diff = current - previous
+  const label = `상위 100개 중 이 토픽 리포: 지난주 ${previous}개, 이번 주 ${current}개`
+  if (diff > 0) return <span className="change up" title={label}> ▲{diff}</span>
+  if (diff < 0) return <span className="change down" title={label}> ▼{-diff}</span>
+  return <span className="change same" title={label}> -</span>
+}
+
 function Topics({ onShowHistory }: Props) {
   const [data, setData] = useState<TopicGroupResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -41,7 +50,10 @@ function Topics({ onShowHistory }: Props) {
             <li key={group.name + group.repos[0].fullName} className="card">
               <div className="card-head">
                 <span className="card-name">{group.name}</span>
-                <span className="topic-count">리포 {group.repos.length}개</span>
+                <span className="topic-count">
+                  리포 {group.repos.length}개
+                  <TopicChange current={group.topicRepos} previous={group.previousTopicRepos} />
+                </span>
               </div>
               <div className="card-meta topic-tags">
                 {group.topics.map((t) => (
@@ -58,7 +70,7 @@ function Topics({ onShowHistory }: Props) {
                       {repo.fullName}
                     </a>
                     <button type="button" className="history-btn" onClick={() => onShowHistory(repo.fullName)}>
-                      추이
+                      상세
                     </button>
                   </li>
                 ))}

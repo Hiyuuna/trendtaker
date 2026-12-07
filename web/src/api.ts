@@ -55,12 +55,16 @@ export type TopicGroup = {
   name: string
   topics: string[]
   repos: TopicGroupRepo[]
+  topicRepos: number
+  previousTopicRepos: number | null
 }
 
 export type TopicGroupResponse = {
   from: string | null
   to: string | null
   groups: TopicGroup[]
+  previousFrom: string | null
+  previousTo: string | null
 }
 
 export type SearchItem = {
@@ -93,6 +97,32 @@ export type RepoHistory = {
   description: string | null
   language: string | null
   points: HistoryPoint[]
+}
+
+export type Standing = {
+  rank: number | null
+  gained: number | null
+}
+
+export type DailyRank = {
+  date: string
+  rank: number | null
+}
+
+export type RepoDetail = {
+  fullName: string
+  htmlUrl: string
+  description: string | null
+  language: string | null
+  topics: string[]
+  stars: number | null
+  day: Standing
+  week: Standing
+  month: Standing
+  points: HistoryPoint[]
+  ranks: DailyRank[]
+  bestRank: number | null
+  rankedDays: number
 }
 
 export type LastCollect = {
@@ -143,6 +173,11 @@ export function fetchSearch(query: string, trend: boolean, limit = 10) {
 export function fetchHistory(fullName: string) {
   const [owner, name] = fullName.split('/')
   return get<RepoHistory>(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/history`)
+}
+
+export function fetchDetail(fullName: string) {
+  const [owner, name] = fullName.split('/')
+  return get<RepoDetail>(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`)
 }
 
 export function fetchStatus() {

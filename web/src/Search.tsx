@@ -34,7 +34,7 @@ function Card({
         </a>
         {mark}
         <button type="button" className="history-btn" onClick={() => onShowHistory(item.fullName)}>
-          추이
+          상세
         </button>
       </div>
       {item.description && <p className="card-desc">{item.description}</p>}

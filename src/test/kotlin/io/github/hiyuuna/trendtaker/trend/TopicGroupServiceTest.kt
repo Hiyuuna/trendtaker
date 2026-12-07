@@ -27,7 +27,7 @@ class TopicGroupServiceTest {
 
     private val now = Instant.parse("2099-01-09T01:00:00Z")
 
-    private fun save(id: Long, topics: List<String>, before: Int, after: Int) {
+    private fun save(id: Long, topics: List<String>, before: Int, after: Int, earlier: Int? = null) {
         repoRepository.save(
             Repo(
                 id = id,
@@ -43,7 +43,9 @@ class TopicGroupServiceTest {
                 updatedAt = now,
             ),
         )
-        listOf("2099-01-01" to before, "2099-01-09" to after).forEach { (day, stars) ->
+        val days = listOf("2099-01-01" to before, "2099-01-09" to after) +
+            listOfNotNull(earlier?.let { "2098-12-25" to it })
+        days.forEach { (day, stars) ->
             snapshotRepository.save(
                 RepoSnapshot(
                     repoId = id,
@@ -75,5 +77,22 @@ class TopicGroupServiceTest {
             listOf("octocat/topic-920001", "octocat/topic-920003"),
             result.groups.single().repos.map { it.fullName },
         )
+    }
+
+    @Test
+    fun topicCountIsComparedWithPreviousWeek() {
+        snapshotRepository.deleteAllInBatch()
+        save(920011, listOf("mcp", "llm"), 110, 400, earlier = 100)
+        save(920012, listOf("mcp", "llm", "agent"), 100, 200, earlier = 100)
+        save(920013, listOf("rust", "cli"), 200, 250, earlier = 100)
+
+        val result = topicGroupService.weekly()
+
+        assertEquals(LocalDate.parse("2098-12-25"), result.previousFrom)
+        assertEquals(LocalDate.parse("2099-01-01"), result.previousTo)
+        val group = result.groups.single()
+        assertEquals("llm", group.name)
+        assertEquals(2, group.topicRepos)
+        assertEquals(1, group.previousTopicRepos)
     }
 }

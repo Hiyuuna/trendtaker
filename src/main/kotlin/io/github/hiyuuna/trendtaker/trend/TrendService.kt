@@ -59,6 +59,35 @@ class TrendService(
         return TopRepos(from, to, ranking(to, from, TrendSort.GAINED).top(limit).map { it.repoId })
     }
 
+    fun topRepoIdsBefore(limit: Int, period: TrendPeriod, to: LocalDate): TopRepos {
+        val from = baselineDay(to, period) ?: return TopRepos(null, to, emptyList())
+        return TopRepos(from, to, ranking(to, from, TrendSort.GAINED).top(limit).map { it.repoId })
+    }
+
+    fun standing(repoId: Long, period: TrendPeriod): Standing {
+        val to = latestDayUpTo(null) ?: return Standing(null, null)
+        val from = baselineDay(to, period) ?: return Standing(null, null)
+        return standingAt(repoId, to, from)
+    }
+
+    fun dailyRanks(repoId: Long, days: Int): List<DailyRank> {
+        val ranks = mutableListOf<DailyRank>()
+        var to = snapshotRepository.findLatestCapturedOn() ?: return ranks
+        repeat(days) {
+            val from = snapshotRepository.findLatestCapturedOnBefore(to) ?: return ranks.reversed()
+            ranks += DailyRank(to, standingAt(repoId, to, from).rank)
+            to = from
+        }
+        return ranks.reversed()
+    }
+
+    private fun standingAt(repoId: Long, to: LocalDate, from: LocalDate): Standing {
+        val ordered = ranking(to, from, TrendSort.GAINED).all()
+        val index = ordered.indexOfFirst { it.repoId == repoId }
+        if (index < 0) return Standing(null, null)
+        return Standing(if (index < MAX_LIMIT) index + 1 else null, ordered[index].gained)
+    }
+
     fun languages(limit: Int): List<LanguageCount> {
         val to = snapshotRepository.findLatestCapturedOn() ?: return emptyList()
         val repoIds = snapshotRepository.findByCapturedOn(to).map { it.repoId }

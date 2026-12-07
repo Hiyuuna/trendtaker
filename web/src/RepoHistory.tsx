@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchHistory, type RepoHistory as History } from './api'
+import { fetchDetail, type HistoryPoint, type RepoDetail, type Standing } from './api'
 
 const W = 640
 const H = 240
@@ -7,8 +7,7 @@ const PAD = { top: 16, right: 16, bottom: 28, left: 56 }
 
 const numberFormat = new Intl.NumberFormat('ko-KR')
 
-function Chart({ history }: { history: History }) {
-  const points = history.points
+function Chart({ fullName, points }: { fullName: string; points: HistoryPoint[] }) {
   if (points.length < 2) {
     return <p className="message">아직 그래프를 그릴 만큼 수집된 날이 없습니다</p>
   }
@@ -29,7 +28,7 @@ function Chart({ history }: { history: History }) {
         {points[0].date} → {points[points.length - 1].date} · {points.length}일 수집 · 별{' '}
         <span className="gained">+{numberFormat.format(gained)}</span>
       </p>
-      <svg className="history-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${history.fullName} 날짜별 별 개수`}>
+      <svg className="history-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${fullName} 날짜별 별 개수`}>
         <line x1={PAD.left} y1={PAD.top + innerH} x2={W - PAD.right} y2={PAD.top + innerH} className="axis" />
         <text x={PAD.left - 8} y={y(max) + 4} textAnchor="end" className="tick">
           {numberFormat.format(max)}
@@ -56,15 +55,50 @@ function Chart({ history }: { history: History }) {
   )
 }
 
+function StandingCell({ label, standing }: { label: string; standing: Standing }) {
+  return (
+    <div className="detail-standing">
+      <span className="detail-label">{label}</span>
+      <strong>{standing.rank ? `${standing.rank}위` : '100위 밖'}</strong>
+      {standing.gained !== null && (
+        <span className="gained">
+          {standing.gained >= 0 ? '+' : ''}
+          {numberFormat.format(standing.gained)}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function RankHistory({ detail }: { detail: RepoDetail }) {
+  if (detail.ranks.length === 0) return null
+  return (
+    <section className="detail-ranks">
+      <p className="history-summary">
+        최근 {detail.ranks.length}일 중 {detail.rankedDays}일 일간 100위 안
+        {detail.bestRank && ` · 최고 ${detail.bestRank}위`}
+      </p>
+      <ol className="rank-days">
+        {detail.ranks.map((r) => (
+          <li key={r.date} className={r.rank ? 'ranked' : undefined} title={r.date}>
+            <span className="rank-date">{r.date.slice(5)}</span>
+            <span>{r.rank ? `${r.rank}위` : '-'}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 function RepoHistory({ fullName, onClose }: { fullName: string; onClose: () => void }) {
-  const [history, setHistory] = useState<History | null>(null)
+  const [detail, setDetail] = useState<RepoDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    fetchHistory(fullName)
+    fetchDetail(fullName)
       .then((result) => {
-        if (!cancelled) setHistory(result)
+        if (!cancelled) setDetail(result)
       })
       .catch((e: Error) => {
         if (!cancelled) setError(e.message)
@@ -84,19 +118,42 @@ function RepoHistory({ fullName, onClose }: { fullName: string; onClose: () => v
 
   return (
     <div className="overlay" onClick={onClose}>
-      <section className="history" role="dialog" aria-label={`${fullName} 별 추이`} onClick={(e) => e.stopPropagation()}>
+      <section className="history" role="dialog" aria-label={`${fullName} 상세`} onClick={(e) => e.stopPropagation()}>
         <header className="history-head">
           <a href={`https://github.com/${fullName}`} target="_blank" rel="noreferrer" className="card-name">
             {fullName}
           </a>
+          {detail?.stars !== null && detail?.stars !== undefined && (
+            <span className="card-stars">★ {numberFormat.format(detail.stars)}</span>
+          )}
           <button type="button" className="close" aria-label="닫기" onClick={onClose}>
             ×
           </button>
         </header>
-        {history?.description && <p className="card-desc history-desc">{history.description}</p>}
+        {detail?.description && <p className="card-desc history-desc">{detail.description}</p>}
+        {detail && (detail.language || detail.topics.length > 0) && (
+          <div className="card-meta detail-meta">
+            {detail.language && <span className="tag lang">{detail.language}</span>}
+            {detail.topics.map((t) => (
+              <span key={t} className="tag">
+                {t}
+              </span>
+            ))}
+          </div>
+        )}
         {error && <p className="message">불러오지 못했습니다 ({error})</p>}
-        {!error && !history && <p className="message">불러오는 중</p>}
-        {history && <Chart history={history} />}
+        {!error && !detail && <p className="message">불러오는 중</p>}
+        {detail && (
+          <>
+            <div className="detail-standings">
+              <StandingCell label="오늘" standing={detail.day} />
+              <StandingCell label="이번 주" standing={detail.week} />
+              <StandingCell label="이번 달" standing={detail.month} />
+            </div>
+            <Chart fullName={detail.fullName} points={detail.points} />
+            <RankHistory detail={detail} />
+          </>
+        )}
       </section>
     </div>
   )

@@ -15,6 +15,23 @@ class TopicGroupService(
         val ranked = top.repoIds.mapIndexedNotNull { index, id ->
             repos[id]?.let { RankedRepo(index + 1, it.fullName, it.htmlUrl, it.topics) }
         }
-        return TopicGroupResponse(top.from, top.to, TopicGroups.group(ranked))
+        val previous = top.from?.let { trendService.topRepoIdsBefore(TrendService.MAX_LIMIT, TrendPeriod.WEEK, it) }
+            ?.takeIf { it.from != null }
+        val currentCounts = topicCounts(ranked.map { it.topics })
+        val previousCounts = previous?.let { p ->
+            topicCounts(repoRepository.findAllById(p.repoIds).map { it.topics })
+        }
+        val groups = TopicGroups.group(ranked).map { group ->
+            group.copy(
+                topicRepos = currentCounts[group.name] ?: 0,
+                previousTopicRepos = previousCounts?.let { it[group.name] ?: 0 },
+            )
+        }
+        return TopicGroupResponse(top.from, top.to, groups, previous?.from, previous?.to)
     }
+
+    private fun topicCounts(topicLists: List<List<String>>): Map<String, Int> =
+        topicLists.flatMap { topics -> topics.map { it.lowercase() }.distinct() }
+            .groupingBy { it }
+            .eachCount()
 }

@@ -221,7 +221,7 @@ function App() {
                       {item.fullName}
                     </a>
                     <button type="button" className="history-btn" onClick={() => setSelected(item.fullName)}>
-                      추이
+                      상세
                     </button>
                   </td>
                   <td className="num">{numberFormat.format(item.stars)}</td>
@@ -259,7 +259,7 @@ function App() {
                       {item.fullName}
                     </a>
                     <button type="button" className="history-btn" onClick={() => setSelected(item.fullName)}>
-                      추이
+                      상세
                     </button>
                   </td>
                   <td className="num">{numberFormat.format(item.stars)}</td>

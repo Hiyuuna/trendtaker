@@ -1,5 +1,6 @@
 package io.github.hiyuuna.trendtaker.collect
 
+import io.github.hiyuuna.trendtaker.alert.SlackNotifier
 import io.github.hiyuuna.trendtaker.github.GitHubClient
 import io.github.hiyuuna.trendtaker.github.GitHubRateLimitException
 import io.github.hiyuuna.trendtaker.github.GitHubRepo
@@ -36,6 +37,7 @@ class CollectService(
     private val collectRunRepository: CollectRunRepository,
     private val collectFailureRepository: CollectFailureRepository,
     private val trendCache: TrendCache,
+    private val slackNotifier: SlackNotifier,
     @Value("\${collect.discover-pages:5}") private val discoverPages: Int,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -55,12 +57,14 @@ class CollectService(
                 track.inactive,
             )
             finish(run, result)
+            report(result)
             return result
         } catch (e: Exception) {
             run.status = CollectStatus.FAILED
             run.finishedAt = Instant.now()
             run.error = shorten(e.message ?: e.javaClass.simpleName)
             collectRunRepository.save(run)
+            slackNotifier.send("수집 실패: ${run.error}")
             throw e
         } finally {
             trendCache.evictAll()
@@ -188,6 +192,19 @@ class CollectService(
         run.stoppedByRateLimit = result.stoppedByRateLimit
         run.error = result.discoverError?.let { shorten("discover: $it") }
         collectRunRepository.save(run)
+    }
+
+    private fun report(result: CollectResult) {
+        val summary = "추적 ${result.tracked}개, 새로 발견 ${result.discovered}개, 실패 ${result.failed}개"
+        val problems = listOfNotNull(
+            result.discoverError?.let { "탐색 오류" },
+            "API 한도로 중단".takeIf { result.stoppedByRateLimit },
+        )
+        if (result.failed == 0 && problems.isEmpty()) {
+            slackNotifier.send("수집 완료: $summary")
+        } else {
+            slackNotifier.send("수집 일부 실패: $summary ${problems.joinToString(prefix = "(", postfix = ")")}".trim())
+        }
     }
 
     private fun recordFailure(runId: Long, stage: CollectStage, repoId: Long?, e: Exception) {

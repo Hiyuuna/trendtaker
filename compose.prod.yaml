@@ -2,7 +2,10 @@ services:
   app:
     image: ghcr.io/hiyuuna/trendtaker:latest
     restart: unless-stopped
-    env_file: .env
+    env_file:
+      - .env
+      - path: .env.alert
+        required: false
     environment:
       DB_HOST: mysql
       JAVA_TOOL_OPTIONS: -Xmx300m -XX:+UseSerialGC

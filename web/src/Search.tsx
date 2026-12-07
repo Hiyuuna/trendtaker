@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { fetchSearch, type SearchItem, type SearchResponse } from './api'
+import { useT } from './i18n'
 
 const EXAMPLES = ['agent', 'llm', 'rust', 'vector database']
 
@@ -25,6 +26,7 @@ function Card({
   mark?: React.ReactNode
   onShowHistory: (fullName: string) => void
 }) {
+  const { t } = useT()
   return (
     <li className="card">
       <div className="card-head">
@@ -34,7 +36,7 @@ function Card({
         </a>
         {mark}
         <button type="button" className="history-btn" onClick={() => onShowHistory(item.fullName)}>
-          상세
+          {t('detail')}
         </button>
       </div>
       {item.description && <p className="card-desc">{item.description}</p>}
@@ -55,6 +57,7 @@ function Card({
 }
 
 function Search({ onShowHistory }: { onShowHistory: (fullName: string) => void }) {
+  const { t } = useT()
   const [input, setInput] = useState('')
   const [compare, setCompare] = useState(false)
   const [results, setResults] = useState<Results | null>(null)
@@ -98,12 +101,12 @@ function Search({ onShowHistory }: { onShowHistory: (fullName: string) => void }
           className="search-input"
           type="search"
           value={input}
-          placeholder="리포 이름, 설명, 토픽으로 검색"
-          aria-label="검색어"
+          placeholder={t('search.placeholder')}
+          aria-label={t('search.aria')}
           onChange={(e) => setInput(e.target.value)}
         />
         <button type="submit" className="search-button">
-          검색
+          {t('search.button')}
         </button>
       </form>
 
@@ -117,14 +120,14 @@ function Search({ onShowHistory }: { onShowHistory: (fullName: string) => void }
         </div>
         <label className="compare-toggle">
           <input type="checkbox" checked={compare} onChange={toggleCompare} />
-          랭킹 비교
+          {t('search.compare')}
         </label>
       </div>
 
-      {error && <p className="message">검색하지 못했습니다 ({error})</p>}
-      {loading && <p className="message">검색 중</p>}
+      {error && <p className="message">{t('search.failed', { error })}</p>}
+      {loading && <p className="message">{t('search.loading')}</p>}
       {!loading && results && results.trend.items.length === 0 && (
-        <p className="message">"{results.trend.query}"에 맞는 리포가 없습니다</p>
+        <p className="message">{t('search.empty', { query: results.trend.query })}</p>
       )}
 
       {!loading && results && results.trend.items.length > 0 && !results.plain && (
@@ -138,8 +141,8 @@ function Search({ onShowHistory }: { onShowHistory: (fullName: string) => void }
       {!loading && results && results.trend.items.length > 0 && results.plain && (
         <div className="compare">
           <div>
-            <h2 className="compare-title">BM25만</h2>
-            <p className="compare-desc">이름·토픽·설명의 글자 일치로만 순위를 매깁니다</p>
+            <h2 className="compare-title">{t('compare.plain')}</h2>
+            <p className="compare-desc">{t('compare.plainDesc')}</p>
             <ul className="cards">
               {results.plain.items.map((item) => (
                 <Card key={item.fullName} item={item} onShowHistory={onShowHistory} />
@@ -147,8 +150,8 @@ function Search({ onShowHistory }: { onShowHistory: (fullName: string) => void }
             </ul>
           </div>
           <div>
-            <h2 className="compare-title">BM25 + 별 증가량</h2>
-            <p className="compare-desc">글자 일치에 최근 별 증가량을 더해 순위를 매깁니다</p>
+            <h2 className="compare-title">{t('compare.trend')}</h2>
+            <p className="compare-desc">{t('compare.trendDesc')}</p>
             <ul className="cards">
               {results.trend.items.map((item) => (
                 <Card

@@ -17,6 +17,30 @@
   height: 32px;
 }
 
+.lang-switch {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.lang-option {
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lang-option.active {
+  border-color: var(--border);
+  color: inherit;
+  font-weight: 600;
+}
+
 .subtitle {
   margin: 4px 0 0;
   color: var(--muted);
@@ -113,6 +137,7 @@
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 20px;
 }

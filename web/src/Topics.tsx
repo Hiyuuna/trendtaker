@@ -1,20 +1,23 @@
 import { useEffect, useState } from 'react'
 import { fetchTopics, type TopicGroupResponse } from './api'
+import { useT } from './i18n'
 
 type Props = {
   onShowHistory: (fullName: string) => void
 }
 
 function TopicChange({ current, previous }: { current: number; previous: number | null }) {
+  const { t } = useT()
   if (previous === null) return null
   const diff = current - previous
-  const label = `상위 100개 중 이 토픽 리포: 지난주 ${previous}개, 이번 주 ${current}개`
+  const label = t('topics.change', { previous, current })
   if (diff > 0) return <span className="change up" title={label}> ▲{diff}</span>
   if (diff < 0) return <span className="change down" title={label}> ▼{-diff}</span>
   return <span className="change same" title={label}> -</span>
 }
 
 function Topics({ onShowHistory }: Props) {
+  const { t } = useT()
   const [data, setData] = useState<TopicGroupResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -32,8 +35,8 @@ function Topics({ onShowHistory }: Props) {
     }
   }, [])
 
-  if (error) return <p className="message">불러오지 못했습니다 ({error})</p>
-  if (!data) return <p className="message">불러오는 중</p>
+  if (error) return <p className="message">{t('loadFailed', { error })}</p>
+  if (!data) return <p className="message">{t('loading')}</p>
 
   return (
     <section className="topics">
@@ -43,7 +46,7 @@ function Topics({ onShowHistory }: Props) {
         </p>
       )}
       {data.groups.length === 0 ? (
-        <p className="message">이번 주에는 함께 묶이는 분야가 없습니다</p>
+        <p className="message">{t('topics.empty')}</p>
       ) : (
         <ul className="cards">
           {data.groups.map((group) => (
@@ -51,7 +54,7 @@ function Topics({ onShowHistory }: Props) {
               <div className="card-head">
                 <span className="card-name">{group.name}</span>
                 <span className="topic-count">
-                  리포 {group.repos.length}개
+                  {t('topics.repos', { count: group.repos.length })}
                   <TopicChange current={group.topicRepos} previous={group.previousTopicRepos} />
                 </span>
               </div>
@@ -70,7 +73,7 @@ function Topics({ onShowHistory }: Props) {
                       {repo.fullName}
                     </a>
                     <button type="button" className="history-btn" onClick={() => onShowHistory(repo.fullName)}>
-                      상세
+                      {t('detail')}
                     </button>
                   </li>
                 ))}

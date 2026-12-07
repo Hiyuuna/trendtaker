@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchDetail, type HistoryPoint, type RepoDetail, type Standing } from './api'
+import { useT, type Key } from './i18n'
 
 const W = 640
 const H = 240
@@ -8,8 +9,9 @@ const PAD = { top: 16, right: 16, bottom: 28, left: 56 }
 const numberFormat = new Intl.NumberFormat('ko-KR')
 
 function Chart({ fullName, points }: { fullName: string; points: HistoryPoint[] }) {
+  const { t } = useT()
   if (points.length < 2) {
-    return <p className="message">아직 그래프를 그릴 만큼 수집된 날이 없습니다</p>
+    return <p className="message">{t('chart.notEnough')}</p>
   }
   const stars = points.map((p) => p.stars)
   const min = Math.min(...stars)
@@ -25,10 +27,10 @@ function Chart({ fullName, points }: { fullName: string; points: HistoryPoint[] 
   return (
     <>
       <p className="history-summary">
-        {points[0].date} → {points[points.length - 1].date} · {points.length}일 수집 · 별{' '}
+        {points[0].date} → {points[points.length - 1].date} · {t('chart.days', { days: points.length })}{' '}
         <span className="gained">+{numberFormat.format(gained)}</span>
       </p>
-      <svg className="history-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${fullName} 날짜별 별 개수`}>
+      <svg className="history-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('chart.aria', { name: fullName })}>
         <line x1={PAD.left} y1={PAD.top + innerH} x2={W - PAD.right} y2={PAD.top + innerH} className="axis" />
         <text x={PAD.left - 8} y={y(max) + 4} textAnchor="end" className="tick">
           {numberFormat.format(max)}
@@ -46,7 +48,7 @@ function Chart({ fullName, points }: { fullName: string; points: HistoryPoint[] 
         {points.map((p, i) => (
           <circle key={p.date} cx={x(i)} cy={y(p.stars)} r={3} className="dot">
             <title>
-              {p.date} · 별 {numberFormat.format(p.stars)} · 포크 {numberFormat.format(p.forks)}
+              {t('chart.point', { date: p.date, stars: numberFormat.format(p.stars), forks: numberFormat.format(p.forks) })}
             </title>
           </circle>
         ))}
@@ -55,11 +57,12 @@ function Chart({ fullName, points }: { fullName: string; points: HistoryPoint[] 
   )
 }
 
-function StandingCell({ label, standing }: { label: string; standing: Standing }) {
+function StandingCell({ label, standing }: { label: Key; standing: Standing }) {
+  const { t } = useT()
   return (
     <div className="detail-standing">
-      <span className="detail-label">{label}</span>
-      <strong>{standing.rank ? `${standing.rank}위` : '100위 밖'}</strong>
+      <span className="detail-label">{t(label)}</span>
+      <strong>{standing.rank ? t('rank', { rank: standing.rank }) : t('rank.out')}</strong>
       {standing.gained !== null && (
         <span className="gained">
           {standing.gained >= 0 ? '+' : ''}
@@ -71,18 +74,19 @@ function StandingCell({ label, standing }: { label: string; standing: Standing }
 }
 
 function RankHistory({ detail }: { detail: RepoDetail }) {
+  const { t } = useT()
   if (detail.ranks.length === 0) return null
   return (
     <section className="detail-ranks">
       <p className="history-summary">
-        최근 {detail.ranks.length}일 중 {detail.rankedDays}일 일간 100위 안
-        {detail.bestRank && ` · 최고 ${detail.bestRank}위`}
+        {t('ranks.summary', { days: detail.ranks.length, ranked: detail.rankedDays })}
+        {detail.bestRank && ` · ${t('ranks.best', { rank: detail.bestRank })}`}
       </p>
       <ol className="rank-days">
         {detail.ranks.map((r) => (
           <li key={r.date} className={r.rank ? 'ranked' : undefined} title={r.date}>
             <span className="rank-date">{r.date.slice(5)}</span>
-            <span>{r.rank ? `${r.rank}위` : '-'}</span>
+            <span>{r.rank ? t('rank', { rank: r.rank }) : '-'}</span>
           </li>
         ))}
       </ol>
@@ -91,6 +95,7 @@ function RankHistory({ detail }: { detail: RepoDetail }) {
 }
 
 function RepoHistory({ fullName, onClose }: { fullName: string; onClose: () => void }) {
+  const { t } = useT()
   const [detail, setDetail] = useState<RepoDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -118,7 +123,7 @@ function RepoHistory({ fullName, onClose }: { fullName: string; onClose: () => v
 
   return (
     <div className="overlay" onClick={onClose}>
-      <section className="history" role="dialog" aria-label={`${fullName} 상세`} onClick={(e) => e.stopPropagation()}>
+      <section className="history" role="dialog" aria-label={t('detail.aria', { name: fullName })} onClick={(e) => e.stopPropagation()}>
         <header className="history-head">
           <a href={`https://github.com/${fullName}`} target="_blank" rel="noreferrer" className="card-name">
             {fullName}
@@ -126,7 +131,7 @@ function RepoHistory({ fullName, onClose }: { fullName: string; onClose: () => v
           {detail?.stars !== null && detail?.stars !== undefined && (
             <span className="card-stars">★ {numberFormat.format(detail.stars)}</span>
           )}
-          <button type="button" className="close" aria-label="닫기" onClick={onClose}>
+          <button type="button" className="close" aria-label={t('close')} onClick={onClose}>
             ×
           </button>
         </header>
@@ -141,14 +146,14 @@ function RepoHistory({ fullName, onClose }: { fullName: string; onClose: () => v
             ))}
           </div>
         )}
-        {error && <p className="message">불러오지 못했습니다 ({error})</p>}
-        {!error && !detail && <p className="message">불러오는 중</p>}
+        {error && <p className="message">{t('loadFailed', { error })}</p>}
+        {!error && !detail && <p className="message">{t('loading')}</p>}
         {detail && (
           <>
             <div className="detail-standings">
-              <StandingCell label="오늘" standing={detail.day} />
-              <StandingCell label="이번 주" standing={detail.week} />
-              <StandingCell label="이번 달" standing={detail.month} />
+              <StandingCell label="standing.day" standing={detail.day} />
+              <StandingCell label="standing.week" standing={detail.week} />
+              <StandingCell label="standing.month" standing={detail.month} />
             </div>
             <Chart fullName={detail.fullName} points={detail.points} />
             <RankHistory detail={detail} />

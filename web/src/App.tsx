@@ -12,6 +12,7 @@ import {
   type TrendResponse,
   type TrendSort,
 } from './api'
+import { LANGS, useT, type Key } from './i18n'
 import RepoHistory from './RepoHistory'
 import Search from './Search'
 import Topics from './Topics'
@@ -19,28 +20,28 @@ import './App.css'
 
 type View = TrendPeriod | 'rising' | 'topics' | 'search'
 
-const VIEWS: { value: View; label: string; subtitle: string }[] = [
-  { value: 'day', label: '일간', subtitle: '하루 동안 별이 많이 늘어난 GitHub 리포' },
-  { value: 'week', label: '주간', subtitle: '7일 동안 별이 많이 늘어난 GitHub 리포' },
-  { value: 'month', label: '월간', subtitle: '30일 동안 별이 많이 늘어난 GitHub 리포' },
-  { value: 'rising', label: '급상승', subtitle: '평소보다 3배 이상 빠르게 별이 늘어난 GitHub 리포' },
-  { value: 'topics', label: '트렌딩 분야', subtitle: '이번 주 상위 100개 리포 중 토픽을 2개 이상 공유하는 리포 묶음' },
-  { value: 'search', label: '검색', subtitle: '수집한 GitHub 리포를 Lucene으로 검색' },
+const VIEWS: { value: View; label: Key; subtitle: Key }[] = [
+  { value: 'day', label: 'view.day', subtitle: 'sub.day' },
+  { value: 'week', label: 'view.week', subtitle: 'sub.week' },
+  { value: 'month', label: 'view.month', subtitle: 'sub.month' },
+  { value: 'rising', label: 'view.rising', subtitle: 'sub.rising' },
+  { value: 'topics', label: 'view.topics', subtitle: 'sub.topics' },
+  { value: 'search', label: 'view.search', subtitle: 'sub.search' },
 ]
 
-const SORTS: { value: TrendSort; label: string }[] = [
-  { value: 'gained', label: '증가량' },
-  { value: 'hot', label: '지금 뜨는' },
-  { value: 'interest', label: '관심도' },
-  { value: 'rate', label: '증가율' },
-  { value: 'forks', label: '포크 증가' },
-  { value: 'issues', label: '이슈 증가' },
+const SORTS: { value: TrendSort; label: Key }[] = [
+  { value: 'gained', label: 'sort.gained' },
+  { value: 'hot', label: 'sort.hot' },
+  { value: 'interest', label: 'sort.interest' },
+  { value: 'rate', label: 'sort.rate' },
+  { value: 'forks', label: 'sort.forks' },
+  { value: 'issues', label: 'sort.issues' },
 ]
 
 const numberFormat = new Intl.NumberFormat('ko-KR')
 
-function formatTime(value: string) {
-  return new Date(value).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
+function formatTime(value: string, locale: string) {
+  return new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 function signed(value: number | null) {
@@ -64,6 +65,7 @@ function rankChange(item: TrendItem, compared: boolean) {
 }
 
 function App() {
+  const { lang, setLang, locale, t } = useT()
   const [view, setView] = useState<View>('day')
   const [selected, setSelected] = useState<string | null>(null)
   const [chosenSort, setSort] = useState<TrendSort>('gained')
@@ -125,19 +127,32 @@ function App() {
         <h1>
           <img src="/favicon.svg" alt="" className="logo" />
           trendtaker
+          <span className="lang-switch" role="group" aria-label={t('aria.displayLang')}>
+            {LANGS.map((l) => (
+              <button
+                key={l.value}
+                type="button"
+                className={l.value === lang ? 'lang-option active' : 'lang-option'}
+                aria-pressed={l.value === lang}
+                onClick={() => setLang(l.value)}
+              >
+                {l.label}
+              </button>
+            ))}
+          </span>
         </h1>
-        <p className="subtitle">{current.subtitle}</p>
+        <p className="subtitle">{t(current.subtitle)}</p>
         {!loading && shown?.from && shown.to && (
           <p className="period">
             {shown.from} → {shown.to}
           </p>
         )}
         {!loading && view !== 'rising' && !standalone && sort === 'interest' && trend?.watcherWeight != null && trend.watcherWeight > 0 && (
-          <p className="period">Watch 1명을 별 {trend.watcherWeight.toFixed(1)}개로 계산</p>
+          <p className="period">{t('watchWeight', { weight: trend.watcherWeight.toFixed(1) })}</p>
         )}
       </header>
 
-      <nav className="tabs" aria-label="기간">
+      <nav className="tabs" aria-label={t('aria.period')}>
         {VIEWS.map((v) => (
           <button
             key={v.value}
@@ -146,13 +161,13 @@ function App() {
             aria-pressed={v.value === view}
             onClick={() => setView(v.value)}
           >
-            {v.label}
+            {t(v.label)}
           </button>
         ))}
       </nav>
 
       {view !== 'rising' && !standalone && (
-        <nav className="sorts" aria-label="정렬">
+        <nav className="sorts" aria-label={t('aria.sort')}>
           {sorts.map((o) => (
             <button
               key={o.value}
@@ -161,17 +176,17 @@ function App() {
               aria-pressed={o.value === sort}
               onClick={() => setSort(o.value)}
             >
-              {o.label}
+              {t(o.label)}
             </button>
           ))}
           {languages.length > 0 && (
             <select
               className="language"
-              aria-label="언어"
+              aria-label={t('aria.language')}
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
             >
-              <option value="">모든 언어</option>
+              <option value="">{t('allLanguages')}</option>
               {languages.map((l) => (
                 <option key={l.language} value={l.language}>
                   {l.language}
@@ -188,15 +203,15 @@ function App() {
 
       {!standalone && (
         <>
-        {error && <p className="message">불러오지 못했습니다 ({error})</p>}
-        {loading && <p className="message">불러오는 중</p>}
+        {error && <p className="message">{t('loadFailed', { error })}</p>}
+        {loading && <p className="message">{t('loading')}</p>}
         {!loading && shown && shown.items.length === 0 && (
           <p className="message">
             {view === 'rising'
-              ? '지금은 급상승한 리포가 없습니다'
+              ? t('empty.rising')
               : language
-                ? `${language} 리포 중 순위에 오른 리포가 없습니다`
-                : '아직 비교할 수집 기록이 없습니다'}
+                ? t('empty.language', { language })
+                : t('empty.noData')}
           </p>
         )}
 
@@ -205,11 +220,11 @@ function App() {
             <thead>
               <tr>
                 <th className="num">#</th>
-                <th>리포</th>
-                <th className="num">별</th>
-                <th className="num">증가</th>
-                <th className="num">평소 하루</th>
-                <th className="num">배수</th>
+                <th>{t('col.repo')}</th>
+                <th className="num">{t('col.stars')}</th>
+                <th className="num">{t('col.gained')}</th>
+                <th className="num">{t('col.usual')}</th>
+                <th className="num">{t('col.ratio')}</th>
               </tr>
             </thead>
             <tbody>
@@ -221,7 +236,7 @@ function App() {
                       {item.fullName}
                     </a>
                     <button type="button" className="history-btn" onClick={() => setSelected(item.fullName)}>
-                      상세
+                      {t('detail')}
                     </button>
                   </td>
                   <td className="num">{numberFormat.format(item.stars)}</td>
@@ -239,14 +254,14 @@ function App() {
             <thead>
               <tr>
                 <th className="num">#</th>
-                <th className="num">변동</th>
-                <th>리포</th>
-                <th className="num">별</th>
-                <th className="num">증가</th>
-                <th className="num">증가율</th>
-                <th className="num">포크 증가</th>
-                {sort === 'interest' && <th className="num">Watch 증가</th>}
-                {sort === 'issues' && <th className="num">이슈 증가</th>}
+                <th className="num">{t('col.change')}</th>
+                <th>{t('col.repo')}</th>
+                <th className="num">{t('col.stars')}</th>
+                <th className="num">{t('col.gained')}</th>
+                <th className="num">{t('col.rate')}</th>
+                <th className="num">{t('col.forks')}</th>
+                {sort === 'interest' && <th className="num">{t('col.watchers')}</th>}
+                {sort === 'issues' && <th className="num">{t('col.issues')}</th>}
               </tr>
             </thead>
             <tbody>
@@ -259,7 +274,7 @@ function App() {
                       {item.fullName}
                     </a>
                     <button type="button" className="history-btn" onClick={() => setSelected(item.fullName)}>
-                      상세
+                      {t('detail')}
                     </button>
                   </td>
                   <td className="num">{numberFormat.format(item.stars)}</td>
@@ -281,12 +296,12 @@ function App() {
       <footer className="footer">
         {lastCollect ? (
           <span>
-            마지막 수집 {formatTime(lastCollect.finishedAt ?? lastCollect.startedAt)} ·{' '}
+            {t('footer.last', { time: formatTime(lastCollect.finishedAt ?? lastCollect.startedAt, locale) })} ·{' '}
             {lastCollect.status}
-            {lastCollect.tracked != null && ` · 추적 ${numberFormat.format(lastCollect.tracked)}개`}
+            {lastCollect.tracked != null && ` · ${t('footer.tracked', { count: numberFormat.format(lastCollect.tracked) })}`}
           </span>
         ) : (
-          <span>수집 기록 없음</span>
+          <span>{t('footer.none')}</span>
         )}
         <span className="footer-links">
           <a href={language ? `/feed.xml?language=${encodeURIComponent(language)}` : '/feed.xml'}>

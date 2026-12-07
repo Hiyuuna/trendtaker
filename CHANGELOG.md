@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- Added a repository detail view (`/repos/{owner}/{name}`): today's, this week's and this month's rank, a star chart and daily ranks for the last 30 days.
+- Trending topics now show how many top 100 repositories had each topic last week compared with this week.
+- Added a display language switch (KO, EN, KO/EN) to the web UI. The choice is saved in the browser.
+
+### Improvements
+
+- Ranking results are cached in memory and cleared after each collection.
+- The hot sort reads only the columns it needs instead of whole snapshot rows.
+- Each ranking sort is now a separate strategy class.
+- The build version comes from git tags, so `/status` shows the deployed commit.
+
+### Operations
+
+- The site is served over HTTPS.
+- Backups, deploys and collections send Slack notifications.
+
 ## v0.6.0 (2026-12-06)
 
 ### Features
@@ -34,7 +54,6 @@
 
 ### Known limitations
 
-- The Nginx configuration is not deployed yet. HTTPS needs the DNS record and a certificate first.
 - Older rclone versions fail R2's check after each upload. Use a recent official rclone release.
 
 ## v0.5.0 (2026-12-04)

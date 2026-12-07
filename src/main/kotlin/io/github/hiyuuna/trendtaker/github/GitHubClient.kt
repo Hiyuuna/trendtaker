@@ -11,8 +11,10 @@ class GitHubRateLimitException(val resetAt: Instant) :
 
 @Component
 class GitHubClient(
-    @Value("\${github.token:}") token: String,
+    @Value("\${github.token:}") private val token: String,
 ) {
+    private val log = org.slf4j.LoggerFactory.getLogger(javaClass)
+
     private val restClient = RestClient.builder()
         .baseUrl("https://api.github.com")
         .defaultHeader("Accept", "application/vnd.github+json")
@@ -45,6 +47,37 @@ class GitHubClient(
         }
     }
 
+    /**
+     * 하루 한 번 고른 리포의 열린 PR·이슈 수와 주인의 후원자 수를 GraphQL로 가져온다.
+     * GraphQL은 토큰이 있어야 하므로, 없거나 실패하면 null.
+     */
+    fun repoExtras(fullName: String): RepoExtras? {
+        if (token.isBlank()) return null
+        val parts = fullName.split("/")
+        if (parts.size != 2) return null
+        return try {
+            val body = mapOf(
+                "query" to EXTRAS_QUERY,
+                "variables" to mapOf("owner" to parts[0], "name" to parts[1]),
+            )
+            val node = restClient.post()
+                .uri("/graphql")
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(GraphQlResponse::class.java)
+                ?.data?.repository ?: return null
+            RepoExtras(
+                openPrs = node.pullRequests?.totalCount,
+                openIssues = node.issues?.totalCount,
+                sponsors = node.owner?.sponsorshipsAsMaintainer?.totalCount,
+            )
+        } catch (e: Exception) {
+            log.warn("repo extras failed for {}: {}", fullName, e.message)
+            null
+        }
+    }
+
     private fun <T> call(request: () -> T): T {
         try {
             return request()
@@ -63,6 +96,19 @@ class GitHubClient(
     }
 
     companion object {
+        private val EXTRAS_QUERY = """
+            query(${'$'}owner: String!, ${'$'}name: String!) {
+              repository(owner: ${'$'}owner, name: ${'$'}name) {
+                pullRequests(states: OPEN) { totalCount }
+                issues(states: OPEN) { totalCount }
+                owner {
+                  ... on User { sponsorshipsAsMaintainer(first: 1) { totalCount } }
+                  ... on Organization { sponsorshipsAsMaintainer(first: 1) { totalCount } }
+                }
+              }
+            }
+        """.trimIndent()
+
         fun isUnavailable(e: HttpClientErrorException): Boolean {
             val status = e.statusCode.value()
             return status == 404 || status == 451 ||
@@ -70,3 +116,19 @@ class GitHubClient(
         }
     }
 }
+
+data class RepoExtras(val openPrs: Int?, val openIssues: Int?, val sponsors: Int?)
+
+data class GraphQlResponse(val data: GraphQlData? = null)
+
+data class GraphQlData(val repository: GraphQlRepository? = null)
+
+data class GraphQlRepository(
+    val pullRequests: GraphQlCount? = null,
+    val issues: GraphQlCount? = null,
+    val owner: GraphQlOwner? = null,
+)
+
+data class GraphQlOwner(val sponsorshipsAsMaintainer: GraphQlCount? = null)
+
+data class GraphQlCount(val totalCount: Int? = null)

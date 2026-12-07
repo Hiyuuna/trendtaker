@@ -21,5 +21,6 @@ class TrendCache(private val cacheManager: CacheManager) {
         const val RISING = "rising"
         const val TOPICS = "topics"
         const val LANGUAGES = "languages"
+        const val PICKS = "picks"
     }
 }

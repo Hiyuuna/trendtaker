@@ -1,0 +1,123 @@
+package io.github.hiyuuna.trendtaker.pick
+
+import io.github.hiyuuna.trendtaker.github.GitHubClient
+import io.github.hiyuuna.trendtaker.repo.RepoRepository
+import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
+import io.github.hiyuuna.trendtaker.trend.RisingService
+import io.github.hiyuuna.trendtaker.trend.TrendCache
+import io.github.hiyuuna.trendtaker.trend.TrendPeriod
+import io.github.hiyuuna.trendtaker.trend.TrendService
+import org.slf4j.LoggerFactory
+import org.springframework.cache.annotation.Cacheable
+import org.springframework.data.domain.PageRequest
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
+import java.time.LocalDate
+
+@Service
+class DailyPickService(
+    private val pickRepository: DailyPickRepository,
+    private val risingService: RisingService,
+    private val trendService: TrendService,
+    private val snapshotRepository: RepoSnapshotRepository,
+    private val repoRepository: RepoRepository,
+    private val translator: CloudflareTranslator,
+    private val gitHubClient: GitHubClient,
+) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    /** 최신 수집일 몫을 아직 안 골랐으면 하나 고른다. 실패해도 예외를 밖으로 던지지 않는다. */
+    fun pickSafely(now: Instant = Instant.now()): DailyPick? =
+        try {
+            pickLatest(now)
+        } catch (e: Exception) {
+            log.warn("daily pick failed", e)
+            null
+        }
+
+    @Transactional
+    fun pickLatest(now: Instant = Instant.now()): DailyPick? {
+        val day = snapshotRepository.findLatestCapturedOn() ?: return null
+        if (pickRepository.existsByPickedOn(day)) return null
+        val picked = pickRepository.findAllRepoIds().toSet()
+
+        val rising = risingService.candidates(TrendService.MAX_LIMIT)
+        if (rising.to == day) {
+            rising.items.withIndex().firstOrNull { it.value.repoId !in picked }?.let { (index, c) ->
+                return save(day, c.repoId, PickSource.RISING, index + 1, c.stars, c.gained, c.usualDaily, c.ratio, now)
+            }
+        }
+
+        val daily = trendService.topRepoIds(TrendService.MAX_LIMIT, TrendPeriod.DAY)
+        val from = daily.from ?: return null
+        if (daily.to != day) return null
+        val index = daily.repoIds.indexOfFirst { it !in picked }
+        if (index < 0) return null
+        val repoId = daily.repoIds[index]
+        val stars = starsAt(repoId, day) ?: return null
+        val before = starsAt(repoId, from) ?: return null
+        return save(day, repoId, PickSource.DAILY, index + 1, stars, stars - before, null, null, now)
+    }
+
+    @Cacheable(TrendCache.PICKS)
+    fun recent(limit: Int): List<PickItem> {
+        val picks = pickRepository.findAllByOrderByPickedOnDesc(PageRequest.of(0, limit.coerceIn(1, MAX_LIMIT)))
+        val repos = repoRepository.findAllById(picks.map { it.repoId }).associateBy { it.id }
+        return picks.mapNotNull { pick ->
+            val repo = repos[pick.repoId] ?: return@mapNotNull null
+            PickItem(
+                pick.pickedOn, repo.fullName, repo.description, pick.descriptionKo, repo.language, repo.topics, repo.createdAt,
+                pick.source.name.lowercase(), pick.sourceRank, pick.stars, pick.gained,
+                pick.usualDaily, pick.ratio, pick.gained7d,
+                pick.forksGained, pick.forksGained7d, pick.openPrs, pick.openIssues, pick.sponsors,
+            )
+        }
+    }
+
+    private fun save(
+        day: LocalDate, repoId: Long, source: PickSource, rank: Int,
+        stars: Int, gained: Int, usualDaily: Double?, ratio: Double?, now: Instant,
+    ): DailyPick {
+        val weekAgo = starsAt(repoId, day.minusDays(WEEK_DAYS))
+        val repo = repoRepository.findById(repoId).orElse(null)
+        val pick = pickRepository.save(
+            DailyPick(
+                pickedOn = day,
+                repoId = repoId,
+                source = source,
+                sourceRank = rank,
+                stars = stars,
+                gained = gained,
+                usualDaily = usualDaily,
+                ratio = ratio,
+                gained7d = weekAgo?.let { stars - it },
+                createdAt = now,
+            ),
+        )
+        pick.descriptionKo = repo?.description?.let { translator.toKorean(it) }
+        val forksNow = forksAt(repoId, day)
+        if (forksNow != null) {
+            val dayBefore = snapshotRepository.findLatestCapturedOnBefore(day)
+            pick.forksGained = dayBefore?.let { forksAt(repoId, it) }?.let { forksNow - it }
+            pick.forksGained7d = forksAt(repoId, day.minusDays(WEEK_DAYS))?.let { forksNow - it }
+        }
+        repo?.fullName?.let { gitHubClient.repoExtras(it) }?.let { extras ->
+            pick.openPrs = extras.openPrs
+            pick.openIssues = extras.openIssues
+            pick.sponsors = extras.sponsors
+        }
+        return pick
+    }
+
+    private fun forksAt(repoId: Long, day: LocalDate): Int? =
+        snapshotRepository.findTopByRepoIdAndCapturedOnLessThanEqualOrderByCapturedOnDesc(repoId, day)?.forks
+
+    private fun starsAt(repoId: Long, day: LocalDate): Int? =
+        snapshotRepository.findTopByRepoIdAndCapturedOnLessThanEqualOrderByCapturedOnDesc(repoId, day)?.stars
+
+    companion object {
+        const val MAX_LIMIT = 60
+        private const val WEEK_DAYS = 7L
+    }
+}

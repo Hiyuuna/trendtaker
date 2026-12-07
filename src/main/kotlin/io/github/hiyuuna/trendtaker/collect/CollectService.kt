@@ -4,6 +4,7 @@ import io.github.hiyuuna.trendtaker.alert.SlackNotifier
 import io.github.hiyuuna.trendtaker.github.GitHubClient
 import io.github.hiyuuna.trendtaker.github.GitHubRateLimitException
 import io.github.hiyuuna.trendtaker.github.GitHubRepo
+import io.github.hiyuuna.trendtaker.pick.DailyPickService
 import io.github.hiyuuna.trendtaker.repo.Repo
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshot
@@ -38,6 +39,7 @@ class CollectService(
     private val collectFailureRepository: CollectFailureRepository,
     private val trendCache: TrendCache,
     private val slackNotifier: SlackNotifier,
+    private val dailyPickService: DailyPickService,
     @Value("\${collect.discover-pages:5}") private val discoverPages: Int,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -58,6 +60,7 @@ class CollectService(
             )
             finish(run, result)
             report(result)
+            dailyPickService.pickSafely(now)
             return result
         } catch (e: Exception) {
             run.status = CollectStatus.FAILED

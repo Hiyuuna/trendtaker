@@ -44,7 +44,35 @@ data class SearchItem(
     val score: Float,
 )
 
+@Serializable
+data class PickItem(
+    val pickedOn: String,
+    val fullName: String,
+    val description: String? = null,
+    val descriptionKo: String? = null,
+    val language: String? = null,
+    val topics: List<String> = emptyList(),
+    val createdAt: String? = null,
+    val source: String = "daily",
+    val sourceRank: Int = 0,
+    val stars: Int = 0,
+    val gained: Int = 0,
+    val ratio: Double? = null,
+    val gained7d: Int? = null,
+    val forksGained: Int? = null,
+    val forksGained7d: Int? = null,
+    val openPrs: Int? = null,
+    val openIssues: Int? = null,
+    val sponsors: Int? = null,
+)
+
 class TrendClient(private val server: String) {
+
+    suspend fun picks(limit: Int): List<PickItem> = request { client ->
+        client.get("${server.trimEnd('/')}/picks") {
+            parameter("limit", limit)
+        }.body()
+    }
 
     suspend fun trending(limit: Int, date: String? = null): TrendResponse = request { client ->
         client.get("${server.trimEnd('/')}/trending") {

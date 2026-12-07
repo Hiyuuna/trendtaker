@@ -71,4 +71,26 @@ class Search : CliktCommand(name = "search") {
     }
 }
 
-fun main(args: Array<String>) = Trendtaker().subcommands(Trending(), Search()).main(args)
+class Today : CliktCommand(name = "today") {
+
+    private val server by option("--server", envvar = "TRENDTAKER_SERVER", help = "trendtaker 서버 주소")
+        .default("http://localhost:8080")
+
+    override fun run() {
+        val picks = try {
+            runBlocking { TrendClient(server).picks(1) }
+        } catch (e: Exception) {
+            throw CliktError("서버에서 오늘의 리포를 가져오지 못했습니다: $server (${e.message})")
+        }
+
+        val terminal = Terminal()
+        val today = picks.firstOrNull()
+        if (today == null) {
+            terminal.println(dimColor("아직 고른 리포가 없습니다."))
+            return
+        }
+        terminal.println(pickCard(today, terminal.size.width))
+    }
+}
+
+fun main(args: Array<String>) = Trendtaker().subcommands(Trending(), Search(), Today()).main(args)

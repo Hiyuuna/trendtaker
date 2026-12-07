@@ -19,12 +19,12 @@
 
 ### Fixes
 
-- Restored the executable bit of `deploy/backup.sh` and `scripts/restore-test.sh`. Cron runs the backup script directly, so the next backup would have failed.
+- Restored the executable bit of `deploy/backup.sh` and `scripts/restore-test.sh`, which had been lost in an earlier commit.
 
 ### Operations
 
-- Added an Nginx reverse proxy configuration (`deploy/nginx/trendtaker.conf`): HTTPS with HSTS, 10 requests per second per IP (burst 20, then 429), and `/collect` blocked from outside.
-- Backups are also uploaded to Cloudflare R2 with rclone when `.env.backup` sets `BACKUP_REMOTE`. Each backup now has a `.counts` file with the row count of each table.
+- Added an Nginx reverse proxy configuration (`deploy/nginx/trendtaker.conf`): HTTPS, HSTS and per-IP rate limiting.
+- Backups are also uploaded to Cloudflare R2 with rclone. Each backup now has a `.counts` file with the row count of each table.
 - Added a restore rehearsal (`scripts/restore-test.sh`). It downloads the latest backup from R2, restores it into a temporary MySQL 8.4 container and compares the row counts with the `.counts` file.
 - Added Dependabot for Gradle, npm, Docker and GitHub Actions, checked monthly. Kotlin 2.4.30 and later is ignored until CodeQL supports it. (#20)
 
@@ -35,7 +35,7 @@
 ### Known limitations
 
 - The Nginx configuration is not deployed yet. HTTPS needs the DNS record and a certificate first.
-- The rclone package in Ubuntu 24.04 (1.60.1) gets 501 from R2 on its check after each upload. Use the official rclone release (tested with 1.76.0).
+- Older rclone versions fail R2's check after each upload. Use a recent official rclone release.
 
 ## v0.5.0 (2026-12-04)
 
@@ -60,7 +60,7 @@
 
 ### Operations
 
-- Added a daily MySQL backup (`deploy/backup.sh`) at 00:40 UTC. A dump is kept only after it passes gzip, completion and table checks, and backups older than 7 days are removed. (#12)
+- Added a daily MySQL backup (`deploy/backup.sh`). A dump is kept only after it passes gzip, completion and table checks, and backups older than 7 days are removed. (#12)
 
 ### Other
 
@@ -100,7 +100,7 @@
 
 ### Operations
 
-- Added a deploy script (`deploy/auto-deploy.sh`). Every 5 minutes it checks for a new image and deploys it, and rolls back to the previous image if `/status` does not respond. It does not deploy during the collection window (UTC 00:00 to 00:29).
+- Added a deploy script (`deploy/auto-deploy.sh`). Every 5 minutes it checks for a new image and deploys it, and rolls back to the previous image if `/status` does not respond. It does not deploy while collection is running.
 - Added Kubernetes manifests in `k8s/`, checked on kind. The app used to start before MySQL and restart three times; an init container now waits for MySQL. (#8)
 
 ### Documentation
@@ -130,7 +130,7 @@
 
 - Finds repositories created in the last 30 days with at least 50 stars through the GitHub search API and stores them.
 - Stores the stars, forks and open issues of tracked repositories every day in `repo_snapshots`.
-- Collects automatically every day at UTC 00:05 and records each run in `collect_runs`.
+- Collects automatically every day and records each run in `collect_runs`.
 - `GET /trending` returns the repositories that gained the most stars in a day.
 - `GET /status` returns the version and the result of the last collection.
 - Added a CLI that prints the ranking as a table in the terminal (`cli/`).

@@ -2,6 +2,7 @@
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+DEPLOY_ENV="$APP_DIR/.env.deploy"
 IMAGE=ghcr.io/hiyuuna/trendtaker:latest
 PREVIOUS=trendtaker-app:previous
 FAILED_FILE=/var/lib/trendtaker-deploy/failed-image
@@ -12,8 +13,9 @@ log() { echo "$(date -u +%FT%TZ) $*"; }
 exec 9>/tmp/trendtaker-deploy.lock
 flock -n 9 || exit 0
 
+if [[ -f "$DEPLOY_ENV" ]]; then source "$DEPLOY_ENV"; fi
 now=$((10#$(date -u +%H%M)))
-if (( now < 30 )); then
+if [[ -n "${PAUSE_FROM:-}" && -n "${PAUSE_TO:-}" ]] && (( now >= 10#$PAUSE_FROM && now <= 10#$PAUSE_TO )); then
     exit 0
 fi
 

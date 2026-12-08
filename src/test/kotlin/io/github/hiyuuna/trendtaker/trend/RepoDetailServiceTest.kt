@@ -13,6 +13,7 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @SpringBootTest
 @Transactional
@@ -30,8 +31,9 @@ class RepoDetailServiceTest {
     private val now = Instant.parse("2099-01-03T01:00:00Z")
     private val first = 930001L
     private val second = 930002L
+    private val third = 930003L
 
-    private fun save(id: Long, stars: List<Int>) {
+    private fun save(id: Long, stars: List<Int>, topics: List<String> = listOf("cli", "kotlin")) {
         repoRepository.save(
             Repo(
                 id = id,
@@ -39,7 +41,7 @@ class RepoDetailServiceTest {
                 description = "repo $id",
                 language = "Kotlin",
                 htmlUrl = "https://github.com/octocat/detail-$id",
-                topics = listOf("cli", "kotlin"),
+                topics = topics,
                 fork = false,
                 archived = false,
                 createdAt = now,
@@ -66,6 +68,7 @@ class RepoDetailServiceTest {
         snapshotRepository.deleteAllInBatch()
         save(first, listOf(100, 150, 160))
         save(second, listOf(100, 110, 210))
+        save(third, listOf(100, 101, 102), topics = listOf("game"))
     }
 
     @Test
@@ -97,6 +100,22 @@ class RepoDetailServiceTest {
         )
         assertEquals(1, result.bestRank)
         assertEquals(2, result.rankedDays)
+    }
+
+    @Test
+    fun relatedReposComeFromTheSameTopicGroup() {
+        val result = repoDetailService.detail("octocat/detail-$first")!!
+
+        assertEquals("cli", result.relatedGroup)
+        assertEquals(listOf("octocat/detail-$second"), result.related.map { it.fullName })
+    }
+
+    @Test
+    fun repoOutsideAnyGroupHasNoRelated() {
+        val result = repoDetailService.detail("octocat/detail-$third")!!
+
+        assertNull(result.relatedGroup)
+        assertTrue(result.related.isEmpty())
     }
 
     @Test

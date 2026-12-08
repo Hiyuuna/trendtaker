@@ -466,6 +466,10 @@
   word-break: break-all;
 }
 
+.detail-related {
+  margin-top: 16px;
+}
+
 .footer-stale {
   color: var(--up);
   font-weight: 600;

@@ -29,6 +29,8 @@ data class RepoDetailResponse(
     val ranks: List<DailyRank>,
     val bestRank: Int?,
     val rankedDays: Int,
+    val relatedGroup: String? = null,
+    val related: List<TopicGroupRepo> = emptyList(),
 )
 
 @Service
@@ -36,6 +38,7 @@ class RepoDetailService(
     private val repoRepository: RepoRepository,
     private val snapshotRepository: RepoSnapshotRepository,
     private val trendService: TrendService,
+    private val topicGroupService: TopicGroupService,
 ) {
 
     fun detail(fullName: String): RepoDetailResponse? {
@@ -44,6 +47,14 @@ class RepoDetailService(
             .map { HistoryPoint(it.capturedOn, it.stars, it.forks) }
         val ranks = trendService.dailyRanks(repo.id, RANK_DAYS)
         val ranked = ranks.mapNotNull { it.rank }
+        // 이번 주 토픽 그룹(캐시됨)에서 이 리포가 속한 그룹을 찾아 나머지 리포를 보여 준다.
+        val group = topicGroupService.weekly().groups.firstOrNull { g ->
+            g.repos.any { it.fullName.equals(repo.fullName, ignoreCase = true) }
+        }
+        val related = group?.repos
+            ?.filterNot { it.fullName.equals(repo.fullName, ignoreCase = true) }
+            ?.take(RELATED_LIMIT)
+            .orEmpty()
         return RepoDetailResponse(
             fullName = repo.fullName,
             htmlUrl = repo.htmlUrl,
@@ -58,11 +69,14 @@ class RepoDetailService(
             ranks = ranks,
             bestRank = ranked.minOrNull(),
             rankedDays = ranked.size,
+            relatedGroup = group?.name,
+            related = related,
         )
     }
 
     companion object {
         const val RANK_DAYS = 30
+        const val RELATED_LIMIT = 5
     }
 }
 

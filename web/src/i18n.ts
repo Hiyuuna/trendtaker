@@ -73,6 +73,7 @@ const DICT = {
   rank: { ko: '{rank}위', en: '#{rank}' },
   'rank.out': { ko: '100위 밖', en: 'Not in top 100' },
   'ranks.summary': { ko: '최근 {days}일 중 {ranked}일 일간 100위 안', en: 'In the daily top 100 on {ranked} of the last {days} days' },
+  'related.title': { ko: '같이 뜨는 리포 · {group}', en: 'Trending together · {group}' },
   'ranks.best': { ko: '최고 {rank}위', en: 'best #{rank}' },
   'detail.aria': { ko: '{name} 상세', en: '{name} details' },
   close: { ko: '닫기', en: 'Close' },

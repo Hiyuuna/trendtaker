@@ -123,6 +123,8 @@ export type RepoDetail = {
   ranks: DailyRank[]
   bestRank: number | null
   rankedDays: number
+  relatedGroup: string | null
+  related: TopicGroupRepo[]
 }
 
 export type PickItem = {

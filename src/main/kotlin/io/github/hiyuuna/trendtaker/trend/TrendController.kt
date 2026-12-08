@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 @RestController
 class TrendController(
@@ -33,7 +34,12 @@ class TrendController(
         if (trendLanguage != null && trendLanguage.length > MAX_LANGUAGE_LENGTH) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "language must be at most $MAX_LANGUAGE_LENGTH characters")
         }
-        return trendService.trending(limit, date, trendPeriod, trendSort, trendLanguage, newOnly)
+        // 결과는 캐시되는데 키에 요청 값이 그대로 들어간다. 같은 결과가 나오는 값(100 넘는 limit, 미래 날짜)을
+        // 먼저 맞춰 두지 않으면, 값만 바꾼 요청으로 캐시를 계속 비껴가며 무거운 계산을 시킬 수 있다.
+        val trendDate = date?.takeIf { !it.isAfter(LocalDate.now(ZoneOffset.UTC)) }
+        return trendService.trending(
+            limit.coerceIn(1, TrendService.MAX_LIMIT), trendDate, trendPeriod, trendSort, trendLanguage, newOnly,
+        )
     }
 
     @GetMapping("/trending/languages")
@@ -47,7 +53,8 @@ class TrendController(
     fun topics(): TopicGroupResponse = topicGroupService.weekly()
 
     @GetMapping("/trending/rising")
-    fun rising(@RequestParam(defaultValue = "20") limit: Int): RisingResponse = risingService.rising(limit)
+    fun rising(@RequestParam(defaultValue = "20") limit: Int): RisingResponse =
+        risingService.rising(limit.coerceIn(1, TrendService.MAX_LIMIT))
 
     companion object {
         private const val MAX_LANGUAGE_LENGTH = 50

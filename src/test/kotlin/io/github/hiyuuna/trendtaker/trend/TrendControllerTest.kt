@@ -67,6 +67,26 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
     }
 
     @Test
+    fun limitAboveMaxIsCappedBeforeCachedCall() {
+        given(trendService.trending(TrendService.MAX_LIMIT, null, TrendPeriod.DAY)).willReturn(response)
+
+        mockMvc.get("/trending?limit=100000").andExpect {
+            status { isOk() }
+            jsonPath("$.items[0].rank") { value(1) }
+        }
+    }
+
+    @Test
+    fun futureDateIsTreatedAsLatest() {
+        given(trendService.trending(20, null, TrendPeriod.DAY)).willReturn(response)
+
+        mockMvc.get("/trending?date=2999-01-01").andExpect {
+            status { isOk() }
+            jsonPath("$.to") { value("2026-11-29") }
+        }
+    }
+
+    @Test
     fun invalidDateReturnsBadRequest() {
         mockMvc.get("/trending?date=2026-13-40").andExpect {
             status { isBadRequest() }
@@ -162,6 +182,18 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
             jsonPath("$.items[0].fullName") { value("octocat/hello") }
             jsonPath("$.items[0].usualDaily") { value(12.5) }
             jsonPath("$.items[0].ratio") { value(24.0) }
+        }
+    }
+
+    @Test
+    fun risingLimitIsCappedBeforeCachedCall() {
+        given(risingService.rising(TrendService.MAX_LIMIT)).willReturn(
+            RisingResponse(from = LocalDate.parse("2026-11-28"), to = LocalDate.parse("2026-11-29"), items = emptyList()),
+        )
+
+        mockMvc.get("/trending/rising?limit=5000").andExpect {
+            status { isOk() }
+            jsonPath("$.to") { value("2026-11-29") }
         }
     }
 

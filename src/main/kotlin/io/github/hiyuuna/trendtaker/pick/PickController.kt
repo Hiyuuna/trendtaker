@@ -8,5 +8,6 @@ import org.springframework.web.bind.annotation.RestController
 class PickController(private val dailyPickService: DailyPickService) {
 
     @GetMapping("/picks")
-    fun picks(@RequestParam(defaultValue = "30") limit: Int): List<PickItem> = dailyPickService.recent(limit)
+    fun picks(@RequestParam(defaultValue = "30") limit: Int): List<PickItem> =
+        dailyPickService.recent(limit.coerceIn(1, DailyPickService.MAX_LIMIT))
 }

@@ -13,6 +13,7 @@ class TrendController(
     private val trendService: TrendService,
     private val risingService: RisingService,
     private val topicGroupService: TopicGroupService,
+    private val languageTrendService: LanguageTrendService,
 ) {
 
     @GetMapping("/trending")
@@ -22,6 +23,7 @@ class TrendController(
         @RequestParam(defaultValue = "day") period: String,
         @RequestParam(defaultValue = "gained") sort: String,
         @RequestParam(required = false) language: String?,
+        @RequestParam(name = "new", defaultValue = "false") newOnly: Boolean,
     ): TrendResponse {
         val trendPeriod = TrendPeriod.from(period)
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "period must be day, week or month")
@@ -31,12 +33,15 @@ class TrendController(
         if (trendLanguage != null && trendLanguage.length > MAX_LANGUAGE_LENGTH) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "language must be at most $MAX_LANGUAGE_LENGTH characters")
         }
-        return trendService.trending(limit, date, trendPeriod, trendSort, trendLanguage)
+        return trendService.trending(limit, date, trendPeriod, trendSort, trendLanguage, newOnly)
     }
 
     @GetMapping("/trending/languages")
     fun languages(@RequestParam(defaultValue = "12") limit: Int): List<LanguageCount> =
         trendService.languages(limit.coerceIn(1, MAX_LANGUAGES))
+
+    @GetMapping("/trending/languages/weekly")
+    fun languageTrend(): LanguageTrendResponse = languageTrendService.weekly()
 
     @GetMapping("/trending/topics")
     fun topics(): TopicGroupResponse = topicGroupService.weekly()

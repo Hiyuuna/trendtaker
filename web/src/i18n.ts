@@ -73,6 +73,7 @@ const DICT = {
   rank: { ko: '{rank}위', en: '#{rank}' },
   'rank.out': { ko: '100위 밖', en: 'Not in top 100' },
   'ranks.summary': { ko: '최근 {days}일 중 {ranked}일 일간 100위 안', en: 'In the daily top 100 on {ranked} of the last {days} days' },
+  'related.title': { ko: '같이 뜨는 리포 · {group}', en: 'Trending together · {group}' },
   'ranks.best': { ko: '최고 {rank}위', en: 'best #{rank}' },
   'detail.aria': { ko: '{name} 상세', en: '{name} details' },
   close: { ko: '닫기', en: 'Close' },
@@ -93,6 +94,13 @@ const DICT = {
   'topics.change': {
     ko: '상위 100개 중 이 토픽 리포: 지난주 {previous}개, 이번 주 {current}개',
     en: 'Repos with this topic in the top 100: {previous} last week, {current} this week',
+  },
+  'newOnly': { ko: '신생 리포만', en: 'New repos only', label: true },
+  'langRank.title': { ko: '언어 순위', en: 'Language ranking' },
+  'langRank.desc': { ko: '이번 주 트렌딩 리포 수로 매긴 언어 순위 (지난주 대비)', en: "Languages ranked by this week's trending repos (vs last week)" },
+  'langRank.change': {
+    ko: '상위 100개 중 이 언어 리포: 지난주 {previous}개, 이번 주 {current}개',
+    en: 'Repos in this language in the top 100: {previous} last week, {current} this week',
   },
   'topics.empty': { ko: '이번 주에는 함께 묶이는 분야가 없습니다', en: 'No topic groups this week' },
   'topics.repos': { ko: '리포 {count}개', en: '{count} repos' },

@@ -466,6 +466,41 @@
   word-break: break-all;
 }
 
+.new-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.lang-ranking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 16px;
+  font-size: 13px;
+}
+
+.lang-ranking-title {
+  color: var(--muted);
+}
+
+.lang-ranking-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detail-related {
+  margin-top: 16px;
+}
+
 .footer-stale {
   color: var(--up);
   font-weight: 600;

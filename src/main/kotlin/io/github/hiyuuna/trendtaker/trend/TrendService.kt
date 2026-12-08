@@ -27,6 +27,7 @@ class TrendService(
         period: TrendPeriod = TrendPeriod.DAY,
         sort: TrendSort = TrendSort.GAINED,
         language: String? = null,
+        newOnly: Boolean = false,
     ): TrendResponse {
         val label = period.name.lowercase()
         val sortLabel = sort.name.lowercase()
@@ -35,11 +36,11 @@ class TrendService(
         val from = baselineDay(to, period)
             ?: return TrendResponse(label, null, to, emptyList(), sort = sortLabel, language = language)
 
-        val current = ranking(to, from, sort, language)
+        val current = ranking(to, from, sort, language, newOnly)
         val gains = current.top(limit.coerceIn(1, MAX_LIMIT))
         val previousFrom = baselineDay(from, period)
         val previousRanks = previousFrom
-            ?.let { ranking(from, it, sort, language).all() }
+            ?.let { ranking(from, it, sort, language, newOnly).all() }
             ?.mapIndexed { index, gain -> gain.repoId to index + 1 }
             ?.toMap()
             ?: emptyMap()
@@ -103,7 +104,13 @@ class TrendService(
             .take(limit)
     }
 
-    private fun ranking(to: LocalDate, from: LocalDate, sort: TrendSort, language: String? = null): Ranking {
+    private fun ranking(
+        to: LocalDate,
+        from: LocalDate,
+        sort: TrendSort,
+        language: String? = null,
+        newOnly: Boolean = false,
+    ): Ranking {
         val latest = snapshotRepository.findByCapturedOn(to)
         if (latest.isEmpty()) return Ranking(emptyList(), compareBy<Gain> { it.repoId })
         val before = snapshotRepository.findLatestPerRepoAtOrBefore(latest.map { it.repoId }, from)
@@ -116,7 +123,7 @@ class TrendService(
                 )
             }
         }
-        val gains = eligible(candidates, to, language)
+        val gains = eligible(candidates, to, language, newOnly)
         val context = RankingContext(from, to, before.mapValues { it.value.stars })
         return strategies.getValue(sort).rank(gains, context)
     }
@@ -124,15 +131,18 @@ class TrendService(
     private fun watchersGained(now: Int?, then: Int?): Int? =
         if (now == null || then == null) null else now - then
 
-    private fun eligible(gains: List<Gain>, to: LocalDate, language: String?): List<Gain> {
+    private fun eligible(gains: List<Gain>, to: LocalDate, language: String?, newOnly: Boolean): List<Gain> {
         if (gains.isEmpty()) return gains
         val cutoff = to.minusDays(PUSH_WINDOW_DAYS).atStartOfDay().toInstant(ZoneOffset.UTC)
+        // 신생 리포: 기준일로부터 NEW_REPO_DAYS 안에 만들어진 리포만 남긴다.
+        val createdCutoff = to.minusDays(NEW_REPO_DAYS).atStartOfDay().toInstant(ZoneOffset.UTC)
         val repos = repoRepository.findAllById(gains.map { it.repoId }).associateBy { it.id }
         return gains.filter { gain ->
             val repo = repos[gain.repoId]
             val pushed = repo?.pushedAt?.let { it >= cutoff } ?: true
             val matches = language == null || repo?.language.equals(language, ignoreCase = true)
-            pushed && matches
+            val isNew = !newOnly || (repo != null && repo.createdAt >= createdCutoff)
+            pushed && matches && isNew
         }
     }
 
@@ -161,5 +171,6 @@ class TrendService(
     companion object {
         const val MAX_LIMIT = 100
         const val PUSH_WINDOW_DAYS = 90L
+        const val NEW_REPO_DAYS = 30L
     }
 }

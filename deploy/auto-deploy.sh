@@ -11,6 +11,22 @@ COMPOSE=(docker compose -f "$APP_DIR/compose.prod.yaml")
 log() { echo "$(date -u +%FT%TZ) $*"; }
 source "$APP_DIR/deploy/notify.sh"
 
+# /status의 version을 읽는다. 응답이 없으면 빈 값.
+status_version() {
+    curl -fs http://localhost:8080/status | grep -o '"version":"[^"]*"' | cut -d'"' -f4 || true
+}
+
+# 정상 배포와 롤백이 같은 기준으로 응답을 확인한다. 최대 30번, 5초 간격.
+wait_ready() {
+    for _ in $(seq 1 30); do
+        if curl -fs http://localhost:8080/status > /dev/null; then
+            return 0
+        fi
+        sleep 5
+    done
+    return 1
+}
+
 exec 9>/tmp/trendtaker-deploy.lock
 flock -n 9 || exit 0
 
@@ -39,21 +55,41 @@ if [[ -f "$FAILED_FILE" && "$(cat "$FAILED_FILE")" == "$after" ]]; then
 fi
 
 log "new image $after"
+running=$(status_version)
 if [[ "$before" != none ]]; then
     docker tag "$before" "$PREVIOUS"
 fi
 sudo -u "$(stat -c %U "$APP_DIR")" git -C "$APP_DIR" pull --ff-only -q || log "git pull failed, continuing with current compose file"
 
 # 시작 실패와 응답 없음 모두 같은 방법으로 이전 이미지로 되돌린다.
+# 되돌린 뒤에도 응답과 버전을 확인해서, 확인된 경우에만 롤백 완료로 기록한다.
 rollback() {
     log "$1, rolling back"
     echo "$after" > "$FAILED_FILE"
-    if [[ "$before" != none ]]; then
-        docker tag "$PREVIOUS" "$IMAGE"
-        "${COMPOSE[@]}" up -d app || log "rollback start failed"
-        log "rolled back to $before"
+    if [[ "$before" == none ]]; then
+        log "no previous image, cannot roll back"
+        notify "배포 롤백 실패: 이전 이미지 없음 ($2)"
+        exit 1
     fi
-    notify "배포 롤백: $2"
+    if ! docker tag "$PREVIOUS" "$IMAGE" || ! "${COMPOSE[@]}" up -d app; then
+        log "rollback start failed"
+        notify "배포 롤백 실패: 재시작 실패"
+        exit 1
+    fi
+    if ! wait_ready; then
+        log "rollback did not respond"
+        notify "배포 롤백 실패: 응답 없음"
+        exit 1
+    fi
+    local version
+    version=$(status_version)
+    if [[ -n "$running" && "$version" == "$running" ]]; then
+        log "rolled back to $before, verified"
+        notify "배포 롤백 완료(응답 확인): $2"
+    else
+        log "rolled back, version unverified (before ${running:-unknown}, now ${version:-unknown})"
+        notify "배포 롤백 완료(버전 미확인): $2"
+    fi
     exit 1
 }
 
@@ -61,16 +97,13 @@ if ! "${COMPOSE[@]}" up -d app; then
     rollback "app failed to start" "새 버전 컨테이너가 시작되지 않아 이전 버전으로 되돌림"
 fi
 
-for _ in $(seq 1 30); do
-    if curl -fs http://localhost:8080/status > /dev/null; then
-        log "deployed $after"
-        version=$(curl -fs http://localhost:8080/status | grep -o '"version":"[^"]*"' | cut -d'"' -f4 || true)
-        notify "배포 완료 ${version:-$after}"
-        rm -f "$FAILED_FILE"
-        docker image prune -f > /dev/null
-        exit 0
-    fi
-    sleep 5
-done
+if wait_ready; then
+    log "deployed $after"
+    version=$(status_version)
+    notify "배포 완료 ${version:-$after}"
+    rm -f "$FAILED_FILE"
+    docker image prune -f > /dev/null
+    exit 0
+fi
 
 rollback "app did not respond within 150s" "새 버전이 150초 안에 응답하지 않아 이전 버전으로 되돌림"

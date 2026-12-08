@@ -84,6 +84,7 @@ function App() {
   const [selected, setSelected] = useState<string | null>(null)
   const [chosenSort, setSort] = useState<TrendSort>('gained')
   const [language, setLanguage] = useState('')
+  const [newOnly, setNewOnly] = useState(false)
   const [languages, setLanguages] = useState<LanguageCount[]>([])
   const sort: TrendSort = view === 'day' && chosenSort === 'hot' ? 'gained' : chosenSort
   const sorts = SORTS.filter((o) => o.value !== 'hot' || view !== 'day')
@@ -111,13 +112,13 @@ function App() {
   useEffect(() => {
     if (view === 'search' || view === 'topics' || view === 'pick') return
     let cancelled = false
-    const key = `${view}:${sort}:${language}`
+    const key = `${view}:${sort}:${language}:${newOnly}`
     const load =
       view === 'rising'
         ? fetchRising().then((result) => {
             if (!cancelled) setRising(result)
           })
-        : fetchTrending(view, sort, language).then((result) => {
+        : fetchTrending(view, sort, language, 30, newOnly).then((result) => {
             if (!cancelled) setTrend(result)
           })
     load
@@ -132,11 +133,11 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [view, sort, language])
+  }, [view, sort, language, newOnly])
 
   const current = VIEWS.find((v) => v.value === view) ?? VIEWS[0]
   const standalone = view === 'search' || view === 'topics' || view === 'pick'
-  const loading = !standalone && !error && loaded !== `${view}:${sort}:${language}`
+  const loading = !standalone && !error && loaded !== `${view}:${sort}:${language}:${newOnly}`
   const shown = view === 'rising' ? rising : standalone ? null : trend
 
   const lastCollect = status?.lastCollect
@@ -255,6 +256,10 @@ function App() {
               ))}
             </select>
           )}
+          <label className="new-only">
+            <input type="checkbox" checked={newOnly} onChange={(e) => setNewOnly(e.target.checked)} />
+            {t('newOnly')}
+          </label>
         </nav>
       )}
 
@@ -354,7 +359,7 @@ function App() {
         </>
       )}
 
-      {selected && <RepoHistory fullName={selected} onClose={() => setSelected(null)} />}
+      {selected && <RepoHistory key={selected} fullName={selected} onClose={() => setSelected(null)} onShowHistory={setSelected} />}
 
       <footer className="footer">
         {lastCollect ? (

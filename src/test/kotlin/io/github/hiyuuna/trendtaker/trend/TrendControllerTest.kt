@@ -21,6 +21,9 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
     @MockitoBean
     lateinit var topicGroupService: TopicGroupService
 
+    @MockitoBean
+    lateinit var languageTrendService: LanguageTrendService
+
     private val response = TrendResponse(
         period = "day",
         from = LocalDate.parse("2026-11-28"),
@@ -109,6 +112,17 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
     }
 
     @Test
+    fun newParameterIsPassedToService() {
+        given(trendService.trending(20, null, TrendPeriod.DAY, TrendSort.GAINED, null, true))
+            .willReturn(response.copy(items = emptyList()))
+
+        mockMvc.get("/trending?new=true").andExpect {
+            status { isOk() }
+            jsonPath("$.items") { isEmpty() }
+        }
+    }
+
+    @Test
     fun tooLongLanguageReturnsBadRequest() {
         mockMvc.get("/trending?language=${"a".repeat(51)}").andExpect {
             status { isBadRequest() }
@@ -172,6 +186,26 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
             jsonPath("$.groups[0].name") { value("mcp") }
             jsonPath("$.groups[0].topics[1]") { value("llm") }
             jsonPath("$.groups[0].repos[0].rank") { value(3) }
+        }
+    }
+
+    @Test
+    fun languageTrendReturnsWeeklyCounts() {
+        given(languageTrendService.weekly()).willReturn(
+            LanguageTrendResponse(
+                from = LocalDate.parse("2026-12-01"),
+                to = LocalDate.parse("2026-12-08"),
+                previousFrom = LocalDate.parse("2026-11-24"),
+                previousTo = LocalDate.parse("2026-12-01"),
+                languages = listOf(LanguageTrend("Python", 23, 19), LanguageTrend("Rust", 9, null)),
+            ),
+        )
+
+        mockMvc.get("/trending/languages/weekly").andExpect {
+            status { isOk() }
+            jsonPath("$.languages[0].language") { value("Python") }
+            jsonPath("$.languages[0].previousCount") { value(19) }
+            jsonPath("$.languages[1].previousCount") { doesNotExist() }
         }
     }
 }

@@ -97,7 +97,38 @@ function RankHistory({ detail }: { detail: RepoDetail }) {
   )
 }
 
-function RepoHistory({ fullName, onClose }: { fullName: string; onClose: () => void }) {
+function Related({ detail, onShowHistory }: { detail: RepoDetail; onShowHistory: (fullName: string) => void }) {
+  const { t } = useT()
+  if (!detail.relatedGroup || detail.related.length === 0) return null
+  return (
+    <section className="detail-related">
+      <p className="history-summary">{t('related.title', { group: detail.relatedGroup })}</p>
+      <ul className="topic-repos">
+        {detail.related.map((repo) => (
+          <li key={repo.fullName}>
+            <span className="card-rank">{repo.rank}</span>
+            <a href={repo.htmlUrl} target="_blank" rel="noreferrer">
+              {repo.fullName}
+            </a>
+            <button type="button" className="history-btn" onClick={() => onShowHistory(repo.fullName)}>
+              {t('detail')}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function RepoHistory({
+  fullName,
+  onClose,
+  onShowHistory,
+}: {
+  fullName: string
+  onClose: () => void
+  onShowHistory: (fullName: string) => void
+}) {
   const { t } = useT()
   const [detail, setDetail] = useState<RepoDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -160,6 +191,7 @@ function RepoHistory({ fullName, onClose }: { fullName: string; onClose: () => v
             </div>
             <Chart fullName={detail.fullName} points={detail.points} />
             <RankHistory detail={detail} />
+            <Related detail={detail} onShowHistory={onShowHistory} />
           </>
         )}
       </section>

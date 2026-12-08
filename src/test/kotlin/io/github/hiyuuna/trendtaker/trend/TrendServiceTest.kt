@@ -33,7 +33,12 @@ class TrendServiceTest {
     private val second = 910002L
     private val third = 910003L
 
-    private fun saveRepo(id: Long, pushedAt: Instant? = null, language: String? = "Kotlin") {
+    private fun saveRepo(
+        id: Long,
+        pushedAt: Instant? = null,
+        language: String? = "Kotlin",
+        createdAt: Instant = now,
+    ) {
         repoRepository.save(
             Repo(
                 id = id,
@@ -44,7 +49,7 @@ class TrendServiceTest {
                 topics = emptyList(),
                 fork = false,
                 archived = false,
-                createdAt = now,
+                createdAt = createdAt,
                 pushedAt = pushedAt,
                 firstSeenAt = now,
                 updatedAt = now,
@@ -416,6 +421,40 @@ class TrendServiceTest {
         val result = trendService.trending(20, LocalDate.parse("2099-01-03"), language = "Kotlin")
 
         assertEquals(listOf(1), result.items.map { it.previousRank })
+    }
+
+    @Test
+    fun newOnlyKeepsReposCreatedWithin30Days() {
+        snapshotRepository.deleteAllInBatch()
+        saveRepo(first)
+        saveRepo(second, createdAt = Instant.parse("2098-10-01T00:00:00Z"))
+        listOf(first, second).forEach { saveSnapshot(it, day1, 100) }
+        saveSnapshot(first, day2, 150)
+        saveSnapshot(second, day2, 300)
+
+        val result = trendService.trending(20, newOnly = true)
+
+        assertEquals(listOf("octocat/hello-$first"), result.items.map { it.fullName })
+    }
+
+    @Test
+    fun previousRankIsCountedAmongNewReposOnly() {
+        snapshotRepository.deleteAllInBatch()
+        saveRepo(first)
+        saveRepo(second)
+        saveRepo(third, createdAt = Instant.parse("2098-10-01T00:00:00Z"))
+        listOf(first, second, third).forEach { saveSnapshot(it, "2099-01-01", 100) }
+        saveSnapshot(first, "2099-01-02", 200)
+        saveSnapshot(second, "2099-01-02", 150)
+        saveSnapshot(third, "2099-01-02", 500)
+        saveSnapshot(first, "2099-01-03", 250)
+        saveSnapshot(second, "2099-01-03", 300)
+        saveSnapshot(third, "2099-01-03", 510)
+
+        val result = trendService.trending(20, LocalDate.parse("2099-01-03"), newOnly = true)
+
+        assertEquals(listOf("octocat/hello-$second", "octocat/hello-$first"), result.items.map { it.fullName })
+        assertEquals(listOf(2, 1), result.items.map { it.previousRank })
     }
 
     @Test

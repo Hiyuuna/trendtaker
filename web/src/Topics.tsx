@@ -1,19 +1,62 @@
 import { useEffect, useState } from 'react'
-import { fetchTopics, type TopicGroupResponse } from './api'
-import { useT } from './i18n'
+import { fetchLanguageTrend, fetchTopics, type LanguageTrendResponse, type TopicGroupResponse } from './api'
+import { useT, type Key } from './i18n'
 
 type Props = {
   onShowHistory: (fullName: string) => void
 }
 
-function TopicChange({ current, previous }: { current: number; previous: number | null }) {
+function TopicChange({
+  current,
+  previous,
+  labelKey = 'topics.change',
+}: {
+  current: number
+  previous: number | null
+  labelKey?: Key
+}) {
   const { t } = useT()
   if (previous === null) return null
   const diff = current - previous
-  const label = t('topics.change', { previous, current })
+  const label = t(labelKey, { previous, current })
   if (diff > 0) return <span className="change up" title={label}> ▲{diff}</span>
   if (diff < 0) return <span className="change down" title={label}> ▼{-diff}</span>
   return <span className="change same" title={label}> -</span>
+}
+
+const SHOWN_LANGUAGES = 8
+
+// 언어 순위는 보조 정보라, 불러오지 못하면 트렌딩 분야만 보여 준다.
+function LanguageRanking() {
+  const { t } = useT()
+  const [data, setData] = useState<LanguageTrendResponse | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchLanguageTrend()
+      .then((result) => {
+        if (!cancelled) setData(result)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  if (!data || data.languages.length === 0) return null
+  return (
+    <section className="lang-ranking" title={t('langRank.desc')}>
+      <span className="lang-ranking-title">{t('langRank.title')}</span>
+      <ol className="lang-ranking-list">
+        {data.languages.slice(0, SHOWN_LANGUAGES).map((l) => (
+          <li key={l.language} className="tag">
+            {l.language} <strong>{l.count}</strong>
+            <TopicChange current={l.count} previous={l.previousCount} labelKey="langRank.change" />
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
 }
 
 function Topics({ onShowHistory }: Props) {
@@ -45,6 +88,7 @@ function Topics({ onShowHistory }: Props) {
           {data.from} → {data.to}
         </p>
       )}
+      <LanguageRanking />
       {data.groups.length === 0 ? (
         <p className="message">{t('topics.empty')}</p>
       ) : (

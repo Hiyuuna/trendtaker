@@ -1,6 +1,7 @@
 package io.github.hiyuuna.trendtaker.trend
 
 import io.github.hiyuuna.trendtaker.repo.HistoryPoint
+import io.github.hiyuuna.trendtaker.repo.RepoName
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import org.springframework.http.HttpStatus
@@ -84,7 +85,9 @@ class RepoDetailService(
 class RepoDetailController(private val repoDetailService: RepoDetailService) {
 
     @GetMapping("/repos/{owner}/{name}")
-    fun detail(@PathVariable owner: String, @PathVariable name: String): RepoDetailResponse =
-        repoDetailService.detail("$owner/$name")
+    fun detail(@PathVariable owner: String, @PathVariable name: String): RepoDetailResponse {
+        if (!RepoName.isPlausible(owner, name)) throw ResponseStatusException(HttpStatus.NOT_FOUND, "repository not tracked")
+        return repoDetailService.detail("$owner/$name")
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "repository not tracked")
+    }
 }

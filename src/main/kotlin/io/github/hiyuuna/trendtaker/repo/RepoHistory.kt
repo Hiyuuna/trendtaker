@@ -36,7 +36,9 @@ class RepoHistoryService(
 class RepoHistoryController(private val repoHistoryService: RepoHistoryService) {
 
     @GetMapping("/repos/{owner}/{name}/history")
-    fun history(@PathVariable owner: String, @PathVariable name: String): RepoHistoryResponse =
-        repoHistoryService.history("$owner/$name")
+    fun history(@PathVariable owner: String, @PathVariable name: String): RepoHistoryResponse {
+        if (!RepoName.isPlausible(owner, name)) throw ResponseStatusException(HttpStatus.NOT_FOUND, "repository not tracked")
+        return repoHistoryService.history("$owner/$name")
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "repository not tracked")
+    }
 }

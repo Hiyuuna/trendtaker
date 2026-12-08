@@ -1,7 +1,10 @@
 package io.github.hiyuuna.trendtaker.repo
 
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.anyString
 import org.mockito.BDDMockito.given
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.test.context.bean.override.mockito.MockitoBean
@@ -52,5 +55,14 @@ class RepoHistoryControllerTest(@Autowired val mockMvc: MockMvc) {
             status { isOk() }
             jsonPath("$.fullName") { value("alesha-pro/llm.asm") }
         }
+    }
+
+    @Test
+    fun impossiblyLongNameIsRejectedBeforeLookup() {
+        mockMvc.get("/repos/octocat/${"a".repeat(RepoName.MAX_NAME_LENGTH + 1)}/history").andExpect {
+            status { isNotFound() }
+        }
+
+        verify(repoHistoryService, never()).history(anyString())
     }
 }

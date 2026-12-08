@@ -47,6 +47,15 @@ class CollectService(
 
     fun collect(now: Instant = Instant.now()): CollectResult? {
         if (!running.compareAndSet(false, true)) return null
+        // 실행 기록 저장이 실패해도 running이 풀리도록 바깥 try/finally로 감싼다.
+        try {
+            return collectOnce(now)
+        } finally {
+            running.set(false)
+        }
+    }
+
+    private fun collectOnce(now: Instant): CollectResult {
         val run = collectRunRepository.save(CollectRun(startedAt = now))
         try {
             val today = LocalDate.ofInstant(now, ZoneOffset.UTC)
@@ -71,7 +80,6 @@ class CollectService(
             throw e
         } finally {
             trendCache.evictAll()
-            running.set(false)
         }
     }
 

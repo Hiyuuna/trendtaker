@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ENV_FILE="${TRENDTAKER_R2_ENV:-$HOME/.config/trendtaker/r2.env}"
-TABLES=(repositories repo_snapshots collect_runs collect_failures)
+source "$(cd "$(dirname "$0")/.." && pwd)/deploy/tables.sh"
 CONTAINER=trendtaker-restore-test
 IMAGE=mysql:8.4
 

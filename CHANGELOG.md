@@ -31,6 +31,18 @@
 - The restore rehearsal exits with 2 when the backup was restored but row counts could not be compared (no `.counts` file), so an unchecked restore is no longer reported as success. `ALLOW_NO_COUNTS=1` allows it for old backups.
 - After a rollback, the deploy script checks that `/status` responds with the version that was running before the deploy, and reports a failed restart or no response separately.
 
+### Security
+
+- The container runs as a non-root user with a read-only filesystem, no Linux capabilities and `no-new-privileges`.
+- Nginx sends security headers (HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, CSP) and hides its version.
+- The MySQL health check no longer needs the password.
+- Request values are normalized before caching (`limit`, future dates), so changing them no longer bypasses the cache.
+- Search languages longer than 50 characters and repository paths longer than GitHub allows are rejected.
+- The CLI removes terminal control characters from repository descriptions before printing.
+- A warning is logged when no GitHub token is set.
+- CI uses read-only token permissions by default, pins Actions to commit hashes, scans the image for vulnerabilities, checks shell scripts with ShellCheck and has job time limits. CodeQL now also covers TypeScript and workflow files.
+- In Kubernetes, only the app pod can connect to MySQL.
+
 ## v0.6.0 (2026-12-06)
 
 ### Features

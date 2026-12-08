@@ -7,6 +7,7 @@
 - Added a repository detail view (`/repos/{owner}/{name}`): today's, this week's and this month's rank, a star chart and daily ranks for the last 30 days.
 - Trending topics now show how many top 100 repositories had each topic last week compared with this week.
 - Added a display language switch (KO, EN, KO/EN) to the web UI. The choice is saved in the browser.
+- Added a small theme button next to the language switch. It cycles through system, light and dark, and the choice is saved in the browser.
 
 ### Improvements
 
@@ -14,6 +15,7 @@
 - The hot sort reads only the columns it needs instead of whole snapshot rows.
 - Each ranking sort is now a separate strategy class.
 - The build version comes from git tags, so `/status` shows the deployed commit.
+- The monthly view shows how many days of data it actually covers until 30 days are collected.
 - `/status` now reports the latest data date, the last successful collection time and whether the data is stale (no successful collection for 26 hours). The footer shows a delay notice when it is stale.
 
 ### Operations

@@ -15,7 +15,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     color: #e6edf3;
     background: #0d1117;
     --bg: #0d1117;
@@ -28,6 +28,20 @@
     --up: #ff7b72;
     --down: #4493f8;
   }
+}
+
+:root[data-theme='dark'] {
+  color: #e6edf3;
+  background: #0d1117;
+  --bg: #0d1117;
+  --fg: #e6edf3;
+  --muted: #8d96a0;
+  --border: #30363d;
+  --row: #161b22;
+  --link: #4493f8;
+  --accent: #3fb950;
+  --up: #ff7b72;
+  --down: #4493f8;
 }
 
 * {

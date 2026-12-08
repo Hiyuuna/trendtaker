@@ -1,16 +1,10 @@
 package io.github.hiyuuna.trendtaker.cli
 
-import com.github.ajalt.mordant.rendering.TextColors
 import com.github.ajalt.mordant.rendering.TextStyle
 import com.github.ajalt.mordant.rendering.TextStyles
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-val tealColor = TextColors.rgb("#38d9a9")
-val blueColor = TextColors.rgb("#4dabf7")
-val pinkColor = TextColors.rgb("#f778ba")
-
-private val FULL_NAME = Regex("^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
 private const val MAX_CARD_WIDTH = 72
 private const val LABEL_WIDTH = 12
 private const val NUMBER_WIDTH = 8
@@ -60,7 +54,7 @@ fun pickCard(pick: PickItem, terminalWidth: Int = DEFAULT_WIDTH): String {
     out += line
 
     if (pick.topics.isNotEmpty()) out += dimColor(pick.topics.take(8).joinToString(" ") { "#$it" })
-    if (FULL_NAME.matches(pick.fullName)) out += blueColor("https://github.com/${pick.fullName}")
+    githubUrl(pick.fullName)?.let { out += blueColor(it) }
     return out.joinToString("\n")
 }
 

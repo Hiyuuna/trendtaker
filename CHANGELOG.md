@@ -16,6 +16,8 @@
 - Each ranking sort is now a separate strategy class.
 - The build version comes from git tags, so `/status` shows the deployed commit.
 - The monthly view shows how many days of data it actually covers until 30 days are collected.
+- Only the latest search request updates the results, so a slow earlier response no longer replaces them.
+- The star chart spaces points by date, so gaps in collection are drawn to scale.
 - `/status` now reports the latest data date, the last successful collection time and whether the data is stale (no successful collection for 26 hours). The footer shows a delay notice when it is stale.
 
 ### Operations

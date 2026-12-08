@@ -19,9 +19,12 @@ function Chart({ fullName, points }: { fullName: string; points: HistoryPoint[] 
   const span = max - min || 1
   const innerW = W - PAD.left - PAD.right
   const innerH = H - PAD.top - PAD.bottom
-  const x = (i: number) => PAD.left + (innerW * i) / (points.length - 1)
+  // 가로 위치는 순번이 아니라 날짜로 정해서, 수집이 빠진 날도 실제 간격대로 그린다.
+  const first = Date.parse(points[0].date)
+  const days = (Date.parse(points[points.length - 1].date) - first) || 1
+  const x = (date: string) => PAD.left + (innerW * (Date.parse(date) - first)) / days
   const y = (v: number) => PAD.top + innerH - (innerH * (v - min)) / span
-  const line = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(p.stars).toFixed(1)}`).join(' ')
+  const line = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.date).toFixed(1)},${y(p.stars).toFixed(1)}`).join(' ')
   const gained = points[points.length - 1].stars - points[0].stars
 
   return (
@@ -38,15 +41,15 @@ function Chart({ fullName, points }: { fullName: string; points: HistoryPoint[] 
         <text x={PAD.left - 8} y={y(min) + 4} textAnchor="end" className="tick">
           {numberFormat.format(min)}
         </text>
-        <text x={x(0)} y={H - 8} textAnchor="start" className="tick">
+        <text x={x(points[0].date)} y={H - 8} textAnchor="start" className="tick">
           {points[0].date}
         </text>
-        <text x={x(points.length - 1)} y={H - 8} textAnchor="end" className="tick">
+        <text x={x(points[points.length - 1].date)} y={H - 8} textAnchor="end" className="tick">
           {points[points.length - 1].date}
         </text>
         <path d={line} className="line" />
-        {points.map((p, i) => (
-          <circle key={p.date} cx={x(i)} cy={y(p.stars)} r={3} className="dot">
+        {points.map((p) => (
+          <circle key={p.date} cx={x(p.date)} cy={y(p.stars)} r={3} className="dot">
             <title>
               {t('chart.point', { date: p.date, stars: numberFormat.format(p.stars), forks: numberFormat.format(p.forks) })}
             </title>

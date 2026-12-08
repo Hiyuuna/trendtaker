@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { fetchSearch, type SearchItem, type SearchResponse } from './api'
 import { useT } from './i18n'
 
@@ -63,11 +63,14 @@ function Search({ onShowHistory }: { onShowHistory: (fullName: string) => void }
   const [results, setResults] = useState<Results | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // 응답이 늦게 온 이전 검색이 화면을 덮지 않도록 마지막 요청 번호만 반영한다.
+  const latest = useRef(0)
 
   async function run(query: string, withCompare: boolean) {
     const q = query.trim()
     if (!q) return
     setInput(q)
+    const id = ++latest.current
     setLoading(true)
     setError(null)
     try {
@@ -75,11 +78,13 @@ function Search({ onShowHistory }: { onShowHistory: (fullName: string) => void }
         fetchSearch(q, true),
         withCompare ? fetchSearch(q, false) : Promise.resolve(null),
       ])
+      if (id !== latest.current) return
       setResults({ trend, plain })
     } catch (e) {
+      if (id !== latest.current) return
       setError((e as Error).message)
     } finally {
-      setLoading(false)
+      if (id === latest.current) setLoading(false)
     }
   }
 

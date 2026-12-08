@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
+# 종료 코드: 0 복원과 행 수 검증 성공
+#           1 행 수 불일치 또는 실패
+#           2 복원 성공, 행 수 검증 생략(.counts 없음, ALLOW_NO_COUNTS=1이면 0)
 set -euo pipefail
+# 중간 명령이 2 같은 코드로 실패해도 '검증 생략'과 섞이지 않도록 실패는 모두 1로 끝낸다.
+trap 'exit 1' ERR
 
 ENV_FILE="${TRENDTAKER_R2_ENV:-$HOME/.config/trendtaker/r2.env}"
 source "$(cd "$(dirname "$0")/.." && pwd)/deploy/tables.sh"
@@ -70,8 +75,11 @@ if [[ ! -f "$expected" ]]; then
     while read -r table rows; do
         log "$table $rows rows"
     done < "$work/restored.txt"
-    log "restore ok, no counts file to compare"
-    exit 0
+    log "restore ok, row counts NOT checked"
+    if [[ "${ALLOW_NO_COUNTS:-}" == 1 ]]; then
+        exit 0
+    fi
+    exit 2
 fi
 
 match=true
@@ -87,7 +95,8 @@ for table in "${TABLES[@]}"; do
 done
 
 if [[ "$match" == true ]]; then
-    log "restore ok"
+    log "restore ok, row counts match"
+    exit 0
 else
     log "row counts differ"
     exit 1

@@ -25,6 +25,8 @@
 
 - The site is served over HTTPS.
 - Backups, deploys and collections send Slack notifications.
+- The restore rehearsal exits with 2 when the backup was restored but row counts could not be compared (no `.counts` file), so an unchecked restore is no longer reported as success. `ALLOW_NO_COUNTS=1` allows it for old backups.
+- After a rollback, the deploy script checks that `/status` responds with the version that was running before the deploy, and reports a failed restart or no response separately.
 
 ## v0.6.0 (2026-12-06)
 

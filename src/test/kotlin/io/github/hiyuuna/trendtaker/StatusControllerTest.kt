@@ -3,7 +3,9 @@ package io.github.hiyuuna.trendtaker
 import io.github.hiyuuna.trendtaker.collect.CollectRun
 import io.github.hiyuuna.trendtaker.collect.CollectRunRepository
 import io.github.hiyuuna.trendtaker.collect.CollectStatus
+import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.anyCollection
 import org.mockito.BDDMockito.given
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.info.BuildProperties
@@ -14,7 +16,9 @@ import org.springframework.context.annotation.Import
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.util.Properties
 
 @WebMvcTest(StatusController::class)
@@ -29,6 +33,9 @@ class StatusControllerTest(@Autowired val mockMvc: MockMvc) {
 
     @MockitoBean
     lateinit var collectRunRepository: CollectRunRepository
+
+    @MockitoBean
+    lateinit var repoSnapshotRepository: RepoSnapshotRepository
 
     @Test
     fun statusReturnsNameAndBuildVersion() {
@@ -72,6 +79,45 @@ class StatusControllerTest(@Autowired val mockMvc: MockMvc) {
             jsonPath("$.lastCollect.tracked") { value(98) }
             jsonPath("$.lastCollect.failed") { value(2) }
             jsonPath("$.lastCollect.error") { doesNotExist() }
+        }
+    }
+
+    @Test
+    fun staleWithoutSuccessfulCollect() {
+        given(collectRunRepository.findTopByStatusInOrderByStartedAtDesc(anyCollection())).willReturn(null)
+
+        mockMvc.get("/status").andExpect {
+            status { isOk() }
+            jsonPath("$.freshness.stale") { value(true) }
+            jsonPath("$.freshness.lastSuccessAt") { doesNotExist() }
+        }
+    }
+
+    @Test
+    fun freshAfterRecentSuccess() {
+        val finished = Instant.now().minus(Duration.ofHours(3))
+        given(collectRunRepository.findTopByStatusInOrderByStartedAtDesc(anyCollection())).willReturn(
+            CollectRun(startedAt = finished.minusSeconds(120), status = CollectStatus.SUCCEEDED, finishedAt = finished),
+        )
+        given(repoSnapshotRepository.findLatestCapturedOn()).willReturn(LocalDate.parse("2026-12-08"))
+
+        mockMvc.get("/status").andExpect {
+            status { isOk() }
+            jsonPath("$.freshness.stale") { value(false) }
+            jsonPath("$.freshness.dataDate") { value("2026-12-08") }
+        }
+    }
+
+    @Test
+    fun staleAfterOldSuccess() {
+        val finished = Instant.now().minus(Duration.ofHours(30))
+        given(collectRunRepository.findTopByStatusInOrderByStartedAtDesc(anyCollection())).willReturn(
+            CollectRun(startedAt = finished.minusSeconds(120), status = CollectStatus.PARTIAL, finishedAt = finished),
+        )
+
+        mockMvc.get("/status").andExpect {
+            status { isOk() }
+            jsonPath("$.freshness.stale") { value(true) }
         }
     }
 }

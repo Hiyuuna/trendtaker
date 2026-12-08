@@ -3,16 +3,20 @@ package io.github.hiyuuna.trendtaker
 import io.github.hiyuuna.trendtaker.collect.CollectRun
 import io.github.hiyuuna.trendtaker.collect.CollectRunRepository
 import io.github.hiyuuna.trendtaker.collect.CollectStatus
+import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import org.springframework.boot.info.BuildProperties
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 
 data class StatusResponse(
     val name: String,
     val version: String,
     val time: Instant,
     val lastCollect: LastCollect?,
+    val freshness: Freshness,
 )
 
 data class LastCollect(
@@ -24,21 +28,47 @@ data class LastCollect(
     val failed: Int?,
 )
 
+data class Freshness(
+    val dataDate: LocalDate?,
+    val lastSuccessAt: Instant?,
+    val stale: Boolean,
+)
+
 @RestController
 class StatusController(
     private val collectRunRepository: CollectRunRepository,
+    private val repoSnapshotRepository: RepoSnapshotRepository,
     private val buildProperties: BuildProperties?,
 ) {
 
     @GetMapping("/status")
-    fun status(): StatusResponse =
-        StatusResponse(
+    fun status(): StatusResponse {
+        val now = Instant.now()
+        return StatusResponse(
             name = "trendtaker",
             version = buildProperties?.version ?: "unknown",
-            time = Instant.now(),
+            time = now,
             lastCollect = collectRunRepository.findTopByOrderByStartedAtDesc()?.toLastCollect(),
+            freshness = freshness(now),
         )
+    }
+
+    // 수집은 하루 한 번이라, 마지막 성공 후 STALE_AFTER가 지나면 갱신이 밀린 것으로 본다.
+    private fun freshness(now: Instant): Freshness {
+        val lastSuccess = collectRunRepository.findTopByStatusInOrderByStartedAtDesc(SUCCESS_STATUSES)
+        val lastSuccessAt = lastSuccess?.let { it.finishedAt ?: it.startedAt }
+        return Freshness(
+            dataDate = repoSnapshotRepository.findLatestCapturedOn(),
+            lastSuccessAt = lastSuccessAt,
+            stale = lastSuccessAt == null || Duration.between(lastSuccessAt, now) > STALE_AFTER,
+        )
+    }
 
     private fun CollectRun.toLastCollect() =
         LastCollect(status, startedAt, finishedAt, discovered, tracked, failed)
+
+    companion object {
+        val STALE_AFTER: Duration = Duration.ofHours(26)
+        private val SUCCESS_STATUSES = listOf(CollectStatus.SUCCEEDED, CollectStatus.PARTIAL)
+    }
 }

@@ -451,6 +451,11 @@
   word-break: break-all;
 }
 
+.footer-stale {
+  color: #d1242f;
+  font-weight: 600;
+}
+
 .footer-links {
   display: flex;
   gap: 12px;

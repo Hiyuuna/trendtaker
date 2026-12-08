@@ -156,11 +156,18 @@ export type LastCollect = {
   failed: number | null
 }
 
+export type Freshness = {
+  dataDate: string | null
+  lastSuccessAt: string | null
+  stale: boolean
+}
+
 export type StatusResponse = {
   name: string
   version: string
   time: string
   lastCollect: LastCollect | null
+  freshness: Freshness | null
 }
 
 async function get<T>(path: string): Promise<T> {

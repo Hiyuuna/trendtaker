@@ -14,6 +14,7 @@
 - The hot sort reads only the columns it needs instead of whole snapshot rows.
 - Each ranking sort is now a separate strategy class.
 - The build version comes from git tags, so `/status` shows the deployed commit.
+- `/status` now reports the latest data date, the last successful collection time and whether the data is stale (no successful collection for 26 hours). The footer shows a delay notice when it is stale.
 
 ### Operations
 

@@ -131,6 +131,7 @@ function App() {
   const shown = view === 'rising' ? rising : standalone ? null : trend
 
   const lastCollect = status?.lastCollect
+  const freshness = status?.freshness ?? null
   const latestPick = picks?.[0] ?? null
   const showPickBadge = latestPick != null && opened !== latestPick.pickedOn && view !== 'pick'
 
@@ -341,6 +342,13 @@ function App() {
             {t('footer.last', { time: formatTime(lastCollect.finishedAt ?? lastCollect.startedAt, locale) })} ·{' '}
             {lastCollect.status}
             {lastCollect.tracked != null && ` · ${t('footer.tracked', { count: numberFormat.format(lastCollect.tracked) })}`}
+            {freshness?.dataDate && ` · ${t('footer.dataDate', { date: freshness.dataDate })}`}
+            {freshness?.stale && (
+              <>
+                {' · '}
+                <span className="footer-stale">{t('footer.stale')}</span>
+              </>
+            )}
           </span>
         ) : (
           <span>{t('footer.none')}</span>

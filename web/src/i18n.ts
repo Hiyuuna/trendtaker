@@ -62,6 +62,7 @@ const DICT = {
   detail: { ko: '상세', en: 'Details', label: true },
   'footer.last': { ko: '마지막 수집 {time}', en: 'Last collected {time}' },
   'footer.tracked': { ko: '추적 {count}개', en: 'tracking {count}' },
+  'period.partial': { ko: '현재 {days}일치', en: '{days} days so far' },
   'footer.none': { ko: '수집 기록 없음', en: 'No collection yet' },
   'footer.dataDate': { ko: '데이터 기준 {date}', en: 'Data as of {date}' },
   'footer.stale': { ko: '갱신 지연', en: 'Update delayed' },

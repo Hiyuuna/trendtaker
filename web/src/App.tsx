@@ -46,6 +46,13 @@ const SORTS: { value: TrendSort; label: Key }[] = [
 
 const numberFormat = new Intl.NumberFormat('ko-KR')
 
+const MONTH_DAYS = 30
+
+// 월간은 30일치가 쌓이기 전까지 가장 오래된 기록부터 계산하므로 실제 일수를 같이 보여 준다.
+function spanDays(from: string, to: string) {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000)
+}
+
 function formatTime(value: string, locale: string) {
   return new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })
 }
@@ -178,6 +185,8 @@ function App() {
         {!loading && shown?.from && shown.to && (
           <p className="period">
             {shown.from} → {shown.to}
+            {view === 'month' && spanDays(shown.from, shown.to) < MONTH_DAYS &&
+              ` · ${t('period.partial', { days: spanDays(shown.from, shown.to) })}`}
           </p>
         )}
         {!loading && view !== 'rising' && !standalone && sort === 'interest' && trend?.watcherWeight != null && trend.watcherWeight > 0 && (

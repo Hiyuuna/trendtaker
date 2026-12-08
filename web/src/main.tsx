@@ -3,9 +3,9 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import LangProvider from './LangProvider.tsx'
-import { applyTheme, initialTheme } from './theme.ts'
+import { applySavedTheme } from './theme.ts'
 
-applyTheme(initialTheme())
+applySavedTheme()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

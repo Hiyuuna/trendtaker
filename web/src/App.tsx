@@ -79,7 +79,7 @@ function rankChange(item: TrendItem, compared: boolean) {
 
 function App() {
   const { lang, setLang, locale, t } = useT()
-  const { theme, cycle: cycleTheme } = useTheme()
+  const { theme, toggle: toggleTheme } = useTheme()
   const [view, setView] = useState<View>('day')
   const [selected, setSelected] = useState<string | null>(null)
   const [chosenSort, setSort] = useState<TrendSort>('gained')
@@ -176,7 +176,7 @@ function App() {
               className="theme-toggle"
               title={t(`theme.${theme}`)}
               aria-label={t(`theme.${theme}`)}
-              onClick={cycleTheme}
+              onClick={toggleTheme}
             >
               {THEME_ICON[theme]}
             </button>

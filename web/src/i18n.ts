@@ -40,7 +40,6 @@ const DICT = {
   'aria.sort': { ko: '정렬', en: 'Sort' },
   'aria.language': { ko: '언어', en: 'Language' },
   'aria.displayLang': { ko: '화면 언어', en: 'Display language' },
-  'theme.system': { ko: '화면 테마: 시스템 설정', en: 'Theme: system' },
   'theme.light': { ko: '화면 테마: 라이트', en: 'Theme: light' },
   'theme.dark': { ko: '화면 테마: 다크', en: 'Theme: dark' },
   allLanguages: { ko: '모든 언어', en: 'All languages', label: true },

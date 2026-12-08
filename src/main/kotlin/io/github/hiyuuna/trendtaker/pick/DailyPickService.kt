@@ -1,6 +1,7 @@
 package io.github.hiyuuna.trendtaker.pick
 
 import io.github.hiyuuna.trendtaker.github.GitHubClient
+import io.github.hiyuuna.trendtaker.repo.Repo
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import io.github.hiyuuna.trendtaker.trend.RisingService
@@ -93,22 +94,67 @@ class DailyPickService(
             gained7d = weekAgo?.let { stars - it },
             createdAt = now,
         )
-        // 번역·포크·GitHub 값을 모두 채운 뒤 한 번에 저장한다.
+        // 번역, 포크, GitHub 값을 모두 채운 뒤 한 번에 저장한다.
         // pickSafely가 같은 클래스의 pickLatest를 부르면 트랜잭션이 걸리지 않아서, 저장 뒤에 바꾼 값은 DB에 남지 않는다.
-        pick.descriptionKo = repo?.description?.let { translator.toKorean(it) }
-        val forksNow = forksAt(repoId, day)
-        if (forksNow != null) {
-            val dayBefore = snapshotRepository.findLatestCapturedOnBefore(day)
-            pick.forksGained = dayBefore?.let { forksAt(repoId, it) }?.let { forksNow - it }
-            pick.forksGained7d = forksAt(repoId, day.minusDays(WEEK_DAYS))?.let { forksNow - it }
-        }
-        repo?.fullName?.let { gitHubClient.repoExtras(it) }?.let { extras ->
-            pick.openPrs = extras.openPrs
-            pick.openIssues = extras.openIssues
-            pick.sponsors = extras.sponsors
-        }
+        fillDetails(pick, repo)
         return pickRepository.save(pick)
     }
+
+    /**
+     * 번역, 포크 증가량, 열린 PR, 이슈, 후원자 중 비어 있는 값만 채운다.
+     * 저장이 빠졌던 예전 몫을 채울 때도 쓰므로, 이미 있는 값은 덮어쓰지 않는다.
+     */
+    private fun fillDetails(pick: DailyPick, repo: Repo?) {
+        if (pick.descriptionKo == null) {
+            pick.descriptionKo = repo?.description?.let { translator.toKorean(it) }
+        }
+        if (pick.forksGained == null || pick.forksGained7d == null) {
+            val day = pick.pickedOn
+            forksAt(pick.repoId, day)?.let { forksNow ->
+                if (pick.forksGained == null) {
+                    val dayBefore = snapshotRepository.findLatestCapturedOnBefore(day)
+                    pick.forksGained = dayBefore?.let { forksAt(pick.repoId, it) }?.let { forksNow - it }
+                }
+                if (pick.forksGained7d == null) {
+                    pick.forksGained7d = forksAt(pick.repoId, day.minusDays(WEEK_DAYS))?.let { forksNow - it }
+                }
+            }
+        }
+        if (pick.openPrs == null && pick.openIssues == null && pick.sponsors == null) {
+            repo?.fullName?.let { gitHubClient.repoExtras(it) }?.let { extras ->
+                pick.openPrs = extras.openPrs
+                pick.openIssues = extras.openIssues
+                pick.sponsors = extras.sponsors
+            }
+        }
+    }
+
+    /** 값이 빠진 채 저장된 예전 몫을 채운다. 채운 개수를 돌려주고, 실패해도 예외를 밖으로 던지지 않는다. */
+    fun fillMissingSafely(): Int =
+        try {
+            fillMissing()
+        } catch (e: Exception) {
+            log.warn("daily pick fill failed", e)
+            0
+        }
+
+    fun fillMissing(): Int {
+        var filled = 0
+        pickRepository.findAll().filter { it.details().contains(null) }.forEach { pick ->
+            val before = pick.details()
+            fillDetails(pick, repoRepository.findById(pick.repoId).orElse(null))
+            // 번역 키가 없을 때처럼 채울 게 없으면 저장하지 않는다.
+            if (pick.details() != before) {
+                pickRepository.save(pick)
+                filled++
+            }
+        }
+        if (filled > 0) log.info("filled {} daily picks", filled)
+        return filled
+    }
+
+    private fun DailyPick.details(): List<Any?> =
+        listOf(descriptionKo, forksGained, forksGained7d, openPrs, openIssues, sponsors)
 
     private fun forksAt(repoId: Long, day: LocalDate): Int? =
         snapshotRepository.findTopByRepoIdAndCapturedOnLessThanEqualOrderByCapturedOnDesc(repoId, day)?.forks

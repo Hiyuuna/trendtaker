@@ -17,6 +17,7 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 /**
  * 실제 서버처럼 트랜잭션 없이 pickSafely를 부르고, DB에서 다시 읽어 값이 저장됐는지 본다.
@@ -98,5 +99,44 @@ class DailyPickSaveTest {
         assertEquals(7, saved.openPrs)
         assertEquals(12, saved.openIssues)
         assertEquals(3, saved.sponsors)
+    }
+
+    @Test
+    fun fillMissingFillsOldPickWithoutOverwriting() {
+        saveRepo(940001, Triple("2099-01-01", 100, 10), Triple("2099-01-08", 170, 20), Triple("2099-01-09", 270, 25))
+        // 저장이 빠졌던 예전 몫: 포크와 GitHub 값은 비어 있고, 번역만 이미 있음
+        pickRepository.save(
+            DailyPick(
+                pickedOn = LocalDate.parse("2099-01-09"), repoId = 940001, source = PickSource.RISING,
+                sourceRank = 1, stars = 270, gained = 100, usualDaily = 10.0, ratio = 10.0, gained7d = 170,
+                descriptionKo = "이미 있던 번역", createdAt = now,
+            ),
+        )
+        given(gitHubClient.repoExtras("octocat/save-940001")).willReturn(RepoExtras(openPrs = 3, openIssues = 1, sponsors = 0))
+
+        assertEquals(1, dailyPickService.fillMissing())
+
+        val saved = pickRepository.findAll().single()
+        assertEquals("이미 있던 번역", saved.descriptionKo)
+        assertEquals(5, saved.forksGained)
+        assertEquals(15, saved.forksGained7d)
+        assertEquals(3, saved.openPrs)
+        assertEquals(1, saved.openIssues)
+        assertEquals(0, saved.sponsors)
+    }
+
+    @Test
+    fun fillMissingSkipsWhenNothingCanBeFilled() {
+        // 수집 기록도 GitHub 값도 없으면 바꿀 게 없으니 저장하지 않는다
+        saveRepo(940001)
+        pickRepository.save(
+            DailyPick(
+                pickedOn = LocalDate.parse("2099-01-09"), repoId = 940001, source = PickSource.DAILY,
+                sourceRank = 1, stars = 270, gained = 100, usualDaily = null, ratio = null, gained7d = null, createdAt = now,
+            ),
+        )
+
+        assertEquals(0, dailyPickService.fillMissing())
+        assertNull(pickRepository.findAll().single().openPrs)
     }
 }

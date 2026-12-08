@@ -25,7 +25,3 @@ GitHub 리포 지표 기반 일간 트렌드 추적기
 ## Stack
 
 Kotlin, Spring Boot, JPA, MySQL, Flyway, Lucene, Clikt, Ktor, Docker, GitHub Actions, Azure, Cloudflare R2, Kubernetes, React, TypeScript
-
-## License
-
-MIT

@@ -44,7 +44,7 @@ spec:
             - name: DB_PORT
               value: "3306"
             - name: JAVA_TOOL_OPTIONS
-              value: -Xmx300m -XX:+UseSerialGC
+              value: -Xmx300m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
             - name: DB_NAME
               valueFrom:
                 secretKeyRef: { name: trendtaker, key: DB_NAME }
@@ -61,6 +61,15 @@ spec:
               value: "false"
           ports:
             - containerPort: 8080
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           startupProbe:
             httpGet: { path: /status, port: 8080 }
             periodSeconds: 5
@@ -75,3 +84,6 @@ spec:
           resources:
             requests: { memory: 384Mi, cpu: 100m }
             limits: { memory: 512Mi }
+      volumes:
+        - name: tmp
+          emptyDir: {}

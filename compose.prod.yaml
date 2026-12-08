@@ -8,9 +8,16 @@ services:
         required: false
     environment:
       DB_HOST: mysql
-      JAVA_TOOL_OPTIONS: -Xmx300m -XX:+UseSerialGC
+      JAVA_TOOL_OPTIONS: -Xmx300m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     ports:
       - "127.0.0.1:8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       mysql:
         condition: service_healthy

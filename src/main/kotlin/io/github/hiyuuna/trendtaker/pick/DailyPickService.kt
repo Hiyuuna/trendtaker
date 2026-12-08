@@ -81,20 +81,20 @@ class DailyPickService(
     ): DailyPick {
         val weekAgo = starsAt(repoId, day.minusDays(WEEK_DAYS))
         val repo = repoRepository.findById(repoId).orElse(null)
-        val pick = pickRepository.save(
-            DailyPick(
-                pickedOn = day,
-                repoId = repoId,
-                source = source,
-                sourceRank = rank,
-                stars = stars,
-                gained = gained,
-                usualDaily = usualDaily,
-                ratio = ratio,
-                gained7d = weekAgo?.let { stars - it },
-                createdAt = now,
-            ),
+        val pick = DailyPick(
+            pickedOn = day,
+            repoId = repoId,
+            source = source,
+            sourceRank = rank,
+            stars = stars,
+            gained = gained,
+            usualDaily = usualDaily,
+            ratio = ratio,
+            gained7d = weekAgo?.let { stars - it },
+            createdAt = now,
         )
+        // 번역·포크·GitHub 값을 모두 채운 뒤 한 번에 저장한다.
+        // pickSafely가 같은 클래스의 pickLatest를 부르면 트랜잭션이 걸리지 않아서, 저장 뒤에 바꾼 값은 DB에 남지 않는다.
         pick.descriptionKo = repo?.description?.let { translator.toKorean(it) }
         val forksNow = forksAt(repoId, day)
         if (forksNow != null) {
@@ -107,7 +107,7 @@ class DailyPickService(
             pick.openIssues = extras.openIssues
             pick.sponsors = extras.sponsors
         }
-        return pick
+        return pickRepository.save(pick)
     }
 
     private fun forksAt(repoId: Long, day: LocalDate): Int? =

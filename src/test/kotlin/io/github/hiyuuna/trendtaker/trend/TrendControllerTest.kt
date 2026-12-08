@@ -112,6 +112,17 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
     }
 
     @Test
+    fun newParameterIsPassedToService() {
+        given(trendService.trending(20, null, TrendPeriod.DAY, TrendSort.GAINED, null, true))
+            .willReturn(response.copy(items = emptyList()))
+
+        mockMvc.get("/trending?new=true").andExpect {
+            status { isOk() }
+            jsonPath("$.items") { isEmpty() }
+        }
+    }
+
+    @Test
     fun tooLongLanguageReturnsBadRequest() {
         mockMvc.get("/trending?language=${"a".repeat(51)}").andExpect {
             status { isBadRequest() }

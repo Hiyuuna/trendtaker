@@ -466,6 +466,15 @@
   word-break: break-all;
 }
 
+.new-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
 .lang-ranking {
   display: flex;
   flex-wrap: wrap;

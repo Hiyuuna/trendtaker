@@ -192,9 +192,16 @@ async function get<T>(path: string): Promise<T> {
   return response.json() as Promise<T>
 }
 
-export function fetchTrending(period: TrendPeriod = 'day', sort: TrendSort = 'gained', language = '', limit = 30) {
+export function fetchTrending(
+  period: TrendPeriod = 'day',
+  sort: TrendSort = 'gained',
+  language = '',
+  limit = 30,
+  newOnly = false,
+) {
   const params = new URLSearchParams({ period, sort, limit: String(limit) })
   if (language) params.set('language', language)
+  if (newOnly) params.set('new', 'true')
   return get<TrendResponse>(`/trending?${params}`)
 }
 

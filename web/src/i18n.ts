@@ -95,6 +95,7 @@ const DICT = {
     ko: '상위 100개 중 이 토픽 리포: 지난주 {previous}개, 이번 주 {current}개',
     en: 'Repos with this topic in the top 100: {previous} last week, {current} this week',
   },
+  'newOnly': { ko: '신생 리포만', en: 'New repos only', label: true },
   'langRank.title': { ko: '언어 순위', en: 'Language ranking' },
   'langRank.desc': { ko: '이번 주 트렌딩 리포 수로 매긴 언어 순위 (지난주 대비)', en: "Languages ranked by this week's trending repos (vs last week)" },
   'langRank.change': {

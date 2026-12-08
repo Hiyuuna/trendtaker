@@ -8,6 +8,8 @@ open issues through the GitHub REST API and compares daily snapshots.
 GitHub 리포 지표 기반 일간 트렌드 추적기  
 매일 stars 증가량으로 뽑은 GitHub 트렌딩을 알려드립니다.
 
+https://trendtaker.dev
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/web-dark.png">
   <img alt="trendtaker 웹 화면" src="docs/images/web.png">

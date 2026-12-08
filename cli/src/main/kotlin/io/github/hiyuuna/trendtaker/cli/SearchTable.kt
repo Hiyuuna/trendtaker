@@ -2,6 +2,7 @@ package io.github.hiyuuna.trendtaker.cli
 
 import com.github.ajalt.mordant.rendering.TextAlign
 import com.github.ajalt.mordant.rendering.Widget
+import com.github.ajalt.mordant.table.Borders
 import com.github.ajalt.mordant.table.table
 
 fun searchTable(items: List<SearchItem>, width: Int = DEFAULT_WIDTH): Widget {
@@ -22,7 +23,8 @@ fun searchTable(items: List<SearchItem>, width: Int = DEFAULT_WIDTH): Widget {
     val showDescription = descriptionWidth >= MIN_FLEXIBLE_WIDTH
 
     return table {
-        borderStyle = dimColor
+        tableBorders = Borders.NONE
+        cellBorders = Borders.NONE
         column(0) { align = TextAlign.RIGHT }
         column(3) { align = TextAlign.RIGHT }
         column(4) { align = TextAlign.RIGHT }
@@ -32,7 +34,7 @@ fun searchTable(items: List<SearchItem>, width: Int = DEFAULT_WIDTH): Widget {
         }
         body {
             items.zip(rows).forEach { (item, cells) ->
-                val styled = listOf(cells[0], cells[1], cells[2], cells[3], gainColor(cells[4]))
+                val styled = listOf(dimColor(cells[0]), cells[1], cells[2], cells[3], gainColor(cells[4]))
                 if (showDescription) {
                     row(*styled.toTypedArray(), dimColor(fitWidth(item.description, descriptionWidth)))
                 } else {

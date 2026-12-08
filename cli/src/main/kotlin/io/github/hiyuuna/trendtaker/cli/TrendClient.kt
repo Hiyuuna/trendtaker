@@ -3,6 +3,7 @@ package io.github.hiyuuna.trendtaker.cli
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
@@ -66,23 +67,26 @@ data class PickItem(
     val sponsors: Int? = null,
 )
 
+/** 서버 API 클라이언트. 요청마다 연결을 새로 만들고 끝나면 닫는다. */
 class TrendClient(private val server: String) {
 
+    private val base = server.trimEnd('/')
+
     suspend fun picks(limit: Int): List<PickItem> = request { client ->
-        client.get("${server.trimEnd('/')}/picks") {
+        client.get("$base/picks") {
             parameter("limit", limit)
         }.body()
     }
 
     suspend fun trending(limit: Int, date: String? = null): TrendResponse = request { client ->
-        client.get("${server.trimEnd('/')}/trending") {
+        client.get("$base/trending") {
             parameter("limit", limit)
             if (date != null) parameter("date", date)
         }.body()
     }
 
     suspend fun search(query: String, limit: Int, language: String? = null): SearchResponse = request { client ->
-        client.get("${server.trimEnd('/')}/search") {
+        client.get("$base/search") {
             parameter("q", query)
             parameter("limit", limit)
             if (language != null) parameter("language", language)
@@ -92,6 +96,11 @@ class TrendClient(private val server: String) {
     private suspend fun <T> request(block: suspend (HttpClient) -> T): T {
         val client = HttpClient(CIO) {
             expectSuccess = true
+            install(HttpTimeout) {
+                connectTimeoutMillis = CONNECT_TIMEOUT_MS
+                requestTimeoutMillis = REQUEST_TIMEOUT_MS
+                socketTimeoutMillis = REQUEST_TIMEOUT_MS
+            }
             install(ContentNegotiation) {
                 json(Json { ignoreUnknownKeys = true })
             }
@@ -103,3 +112,6 @@ class TrendClient(private val server: String) {
         }
     }
 }
+
+private const val CONNECT_TIMEOUT_MS = 5_000L
+private const val REQUEST_TIMEOUT_MS = 15_000L

@@ -28,7 +28,8 @@ class SearchTableTest {
     fun narrowTerminalKeepsRankNameAndNumbers() {
         val output = render(80)
 
-        assertTrue(output.contains("│ 1 │"))
+        assertTrue(output.lines().any { it.trim().startsWith("1 ") })
+        assertFalse(output.contains("│"))
         assertTrue(output.contains("janestreet/agent_skills"))
         assertTrue(output.contains("KKKKhazix/agent-autoloop"))
         assertTrue(output.contains("TypeScript"))

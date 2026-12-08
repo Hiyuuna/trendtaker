@@ -29,6 +29,7 @@ kotlin {
 application {
     applicationName = "trendtaker"
     mainClass.set("io.github.hiyuuna.trendtaker.cli.MainKt")
+    applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED")
 }
 
 tasks.test {

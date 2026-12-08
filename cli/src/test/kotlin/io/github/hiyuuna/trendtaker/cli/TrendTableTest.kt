@@ -33,11 +33,12 @@ class TrendTableTest {
     }
 
     @Test
-    fun tableShowsUrlWithoutScheme() {
+    fun tableHasNoBordersOrUrlColumn() {
         val output = render()
 
-        assertTrue(output.contains("github.com/octocat/hello"))
-        assertTrue(!output.contains("https://"))
+        assertTrue(!output.contains("│"))
+        assertTrue(!output.contains("─"))
+        assertTrue(!output.contains("github.com"))
     }
 
     @Test

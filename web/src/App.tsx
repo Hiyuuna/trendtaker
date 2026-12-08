@@ -15,6 +15,7 @@ import {
   type TrendSort,
 } from './api'
 import { LANGS, useT, type Key } from './i18n'
+import { THEME_ICON, useTheme } from './theme'
 import RepoHistory from './RepoHistory'
 import Pick from './Pick'
 import { markPickOpened, openedPick } from './pickUtil'
@@ -71,6 +72,7 @@ function rankChange(item: TrendItem, compared: boolean) {
 
 function App() {
   const { lang, setLang, locale, t } = useT()
+  const { theme, cycle: cycleTheme } = useTheme()
   const [view, setView] = useState<View>('day')
   const [selected, setSelected] = useState<string | null>(null)
   const [chosenSort, setSort] = useState<TrendSort>('gained')
@@ -161,6 +163,15 @@ function App() {
                 {l.label}
               </button>
             ))}
+            <button
+              type="button"
+              className="theme-toggle"
+              title={t(`theme.${theme}`)}
+              aria-label={t(`theme.${theme}`)}
+              onClick={cycleTheme}
+            >
+              {THEME_ICON[theme]}
+            </button>
           </span>
         </h1>
         <p className="subtitle">{t(current.subtitle)}</p>

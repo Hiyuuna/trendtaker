@@ -41,6 +41,21 @@
   font-weight: 600;
 }
 
+.theme-toggle {
+  margin-left: 4px;
+  padding: 3px 6px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.theme-toggle:hover {
+  opacity: 1;
+}
+
 .subtitle {
   margin: 4px 0 0;
   color: var(--muted);
@@ -452,7 +467,7 @@
 }
 
 .footer-stale {
-  color: #d1242f;
+  color: var(--up);
   font-weight: 600;
 }
 
@@ -601,7 +616,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --pick-card-bg: #000000;
     --pick-faint: #6e7681;
     --pick-teal: #38d9a9;
@@ -612,6 +627,18 @@
     --pick-blue-fg: #a5d8ff;
     --pick-pink: #f778ba;
   }
+}
+
+:root[data-theme='dark'] {
+  --pick-card-bg: #000000;
+  --pick-faint: #6e7681;
+  --pick-teal: #38d9a9;
+  --pick-teal-bg: #0b3b2e;
+  --pick-teal-fg: #63e6be;
+  --pick-blue: #74c0fc;
+  --pick-blue-bg: #0c2a44;
+  --pick-blue-fg: #a5d8ff;
+  --pick-pink: #f778ba;
 }
 
 .pick {

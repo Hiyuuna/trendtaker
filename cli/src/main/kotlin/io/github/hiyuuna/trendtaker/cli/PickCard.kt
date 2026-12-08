@@ -78,7 +78,7 @@ fun ageDays(pick: PickItem): Long? = try {
 fun wrap(text: String, width: Int): List<String> {
     val lines = mutableListOf<String>()
     var current = StringBuilder()
-    for (word in text.replace(Regex("\\s+"), " ").trim().split(' ')) {
+    for (word in stripControls(text).replace(Regex("\\s+"), " ").trim().split(' ')) {
         val candidate = if (current.isEmpty()) word else "$current $word"
         if (displayWidth(candidate) <= width || current.isEmpty()) {
             current = StringBuilder(candidate)

@@ -48,6 +48,10 @@ jobs:
     needs: build
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    # 이미지 올리는 작업은 한 번에 하나씩만 돌린다.
+    concurrency:
+      group: image-main
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
@@ -69,6 +73,18 @@ jobs:
       - run: npm ci && npm run build
         working-directory: web
       - run: ./gradlew bootJar
+      # 늦게 끝난 옛 커밋이 latest를 덮어쓰지 않게, main의 최신 커밋일 때만 latest를 붙인다.
+      - name: 최신 커밋일 때만 latest 태그 붙이기
+        id: tags
+        run: |
+          head=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          image=ghcr.io/hiyuuna/trendtaker
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "tags=$image:latest,$image:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          else
+            echo "latest 건너뜀: main 최신은 $head"
+            echo "tags=$image:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
@@ -79,8 +95,6 @@ jobs:
         with:
           context: .
           push: true
-          tags: |
-            ghcr.io/hiyuuna/trendtaker:latest
-            ghcr.io/hiyuuna/trendtaker:${{ github.sha }}
+          tags: ${{ steps.tags.outputs.tags }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

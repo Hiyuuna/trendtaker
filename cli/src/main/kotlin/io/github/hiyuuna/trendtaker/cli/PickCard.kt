@@ -9,7 +9,7 @@ private const val MAX_CARD_WIDTH = 72
 private const val LABEL_WIDTH = 12
 private const val NUMBER_WIDTH = 8
 
-/** 오늘 고른 리포를 터미널용 카드 글자로 만든다. 화면 탭의 잡지형 카드를 글자로 옮긴 모양이다. */
+/** 오늘 고른 리포를 터미널용 카드 글자로 만든다. 리포 하나 구경하기 화면의 카드를 글자로 옮긴 모양이다. */
 fun pickCard(pick: PickItem, terminalWidth: Int = DEFAULT_WIDTH): String {
     val width = minOf(terminalWidth - 2, MAX_CARD_WIDTH).coerceAtLeast(30)
     val line = dimColor("─".repeat(width))

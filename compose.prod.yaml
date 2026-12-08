@@ -43,7 +43,9 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      # ping은 접속이 거부돼도 서버가 떠 있으면 성공이라 비밀번호가 필요 없다.
+      # TCP로 물어서, 첫 초기화 중 소켓으로만 뜨는 임시 서버는 준비된 것으로 보지 않는다.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
       interval: 10s
       timeout: 5s
       retries: 10

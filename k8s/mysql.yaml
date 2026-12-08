@@ -51,7 +51,7 @@ spec:
             - containerPort: 3306
           readinessProbe:
             exec:
-              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -u root -p\"$MYSQL_ROOT_PASSWORD\""]
+              command: ["mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
             periodSeconds: 10
           resources:
             requests: { memory: 384Mi, cpu: 100m }

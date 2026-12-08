@@ -20,10 +20,15 @@ class SearchController(private val searchService: SearchService) {
         if (q.length > MAX_QUERY_LENGTH) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "q is longer than $MAX_QUERY_LENGTH characters")
         }
-        return searchService.search(q.trim(), limit, language, trend)
+        val searchLanguage = language?.trim()?.takeIf { it.isNotEmpty() }
+        if (searchLanguage != null && searchLanguage.length > MAX_LANGUAGE_LENGTH) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "language must be at most $MAX_LANGUAGE_LENGTH characters")
+        }
+        return searchService.search(q.trim(), limit, searchLanguage, trend)
     }
 
     companion object {
         const val MAX_QUERY_LENGTH = 100
+        private const val MAX_LANGUAGE_LENGTH = 50
     }
 }

@@ -53,6 +53,16 @@ class SearchControllerTest(@Autowired val mockMvc: MockMvc) {
     }
 
     @Test
+    fun tooLongLanguageReturnsBadRequest() {
+        mockMvc.get("/search") {
+            param("q", "cli")
+            param("language", "a".repeat(51))
+        }.andExpect {
+            status { isBadRequest() }
+        }
+    }
+
+    @Test
     fun missingQueryReturnsBadRequest() {
         mockMvc.get("/search").andExpect {
             status { isBadRequest() }

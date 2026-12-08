@@ -135,8 +135,6 @@ function RepoHistory({
 
   useEffect(() => {
     let cancelled = false
-    setDetail(null)
-    setError(null)
     fetchDetail(fullName)
       .then((result) => {
         if (!cancelled) setDetail(result)

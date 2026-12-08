@@ -359,7 +359,7 @@ function App() {
         </>
       )}
 
-      {selected && <RepoHistory fullName={selected} onClose={() => setSelected(null)} onShowHistory={setSelected} />}
+      {selected && <RepoHistory key={selected} fullName={selected} onClose={() => setSelected(null)} onShowHistory={setSelected} />}
 
       <footer className="footer">
         {lastCollect ? (

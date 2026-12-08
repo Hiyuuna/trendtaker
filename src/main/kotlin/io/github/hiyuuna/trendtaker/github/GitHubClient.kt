@@ -22,6 +22,11 @@ class GitHubClient(
         .also { if (token.isNotBlank()) it.defaultHeader("Authorization", "Bearer $token") }
         .build()
 
+    init {
+        // 토큰이 없으면 시간당 60번만 요청할 수 있어서, 수집이 시작하자마자 한도에 걸린다. 설정 실수를 시작할 때 알린다.
+        if (token.isBlank()) log.warn("github.token is empty: GitHub allows only 60 requests per hour without a token")
+    }
+
     fun searchRepositories(query: String, perPage: Int = 10, page: Int = 1): SearchResponse {
         return call {
             restClient.get()

@@ -1,0 +1,21 @@
+# MySQL에는 앱 파드만 접속할 수 있게 한다. 같은 네임스페이스의 다른 파드도 막힌다.
+# NetworkPolicy를 지원하는 네트워크 플러그인에서만 실제로 적용된다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mysql-from-app
+  namespace: trendtaker
+spec:
+  podSelector:
+    matchLabels:
+      app: mysql
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: trendtaker
+      ports:
+        - protocol: TCP
+          port: 3306

@@ -95,6 +95,12 @@ const DICT = {
     ko: '상위 100개 중 이 토픽 리포: 지난주 {previous}개, 이번 주 {current}개',
     en: 'Repos with this topic in the top 100: {previous} last week, {current} this week',
   },
+  'langRank.title': { ko: '언어 순위', en: 'Language ranking' },
+  'langRank.desc': { ko: '이번 주 트렌딩 리포 수로 매긴 언어 순위 (지난주 대비)', en: "Languages ranked by this week's trending repos (vs last week)" },
+  'langRank.change': {
+    ko: '상위 100개 중 이 언어 리포: 지난주 {previous}개, 이번 주 {current}개',
+    en: 'Repos in this language in the top 100: {previous} last week, {current} this week',
+  },
   'topics.empty': { ko: '이번 주에는 함께 묶이는 분야가 없습니다', en: 'No topic groups this week' },
   'topics.repos': { ko: '리포 {count}개', en: '{count} repos' },
   'view.pick': { ko: '리포 하나 구경하기', en: 'Repo of the day', label: true },

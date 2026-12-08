@@ -7,6 +7,7 @@
 - Added a repository detail view (`/repos/{owner}/{name}`): today's, this week's and this month's rank, a star chart and daily ranks for the last 30 days.
 - Trending topics now show how many top 100 repositories had each topic last week compared with this week.
 - Added a display language switch (KO, EN, KO/EN) to the web UI. The choice is saved in the browser.
+- Added a weekly language ranking (`/trending/languages/weekly`): how many of this week's top 100 repositories use each language, compared with last week. It is shown above the trending topics.
 - The repository detail view lists up to 5 repositories from the same topic group this week (Trending together).
 - Added a small theme button next to the language switch. It cycles through system, light and dark, and the choice is saved in the browser.
 

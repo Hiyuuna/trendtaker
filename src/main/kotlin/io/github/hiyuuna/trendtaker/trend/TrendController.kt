@@ -13,6 +13,7 @@ class TrendController(
     private val trendService: TrendService,
     private val risingService: RisingService,
     private val topicGroupService: TopicGroupService,
+    private val languageTrendService: LanguageTrendService,
 ) {
 
     @GetMapping("/trending")
@@ -37,6 +38,9 @@ class TrendController(
     @GetMapping("/trending/languages")
     fun languages(@RequestParam(defaultValue = "12") limit: Int): List<LanguageCount> =
         trendService.languages(limit.coerceIn(1, MAX_LANGUAGES))
+
+    @GetMapping("/trending/languages/weekly")
+    fun languageTrend(): LanguageTrendResponse = languageTrendService.weekly()
 
     @GetMapping("/trending/topics")
     fun topics(): TopicGroupResponse = topicGroupService.weekly()

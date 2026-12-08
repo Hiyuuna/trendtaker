@@ -59,6 +59,20 @@ export type TopicGroup = {
   previousTopicRepos: number | null
 }
 
+export type LanguageTrend = {
+  language: string
+  count: number
+  previousCount: number | null
+}
+
+export type LanguageTrendResponse = {
+  from: string | null
+  to: string | null
+  previousFrom: string | null
+  previousTo: string | null
+  languages: LanguageTrend[]
+}
+
 export type TopicGroupResponse = {
   from: string | null
   to: string | null
@@ -194,6 +208,10 @@ export function fetchRising(limit = 30) {
 
 export function fetchPicks(limit = 30) {
   return get<PickItem[]>(`/picks?limit=${limit}`)
+}
+
+export function fetchLanguageTrend() {
+  return get<LanguageTrendResponse>('/trending/languages/weekly')
 }
 
 export function fetchTopics() {

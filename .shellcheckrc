@@ -1,0 +1,2 @@
+# 서버에만 있는 .env 파일을 읽는 source는 따라갈 수 없다.
+disable=SC1090

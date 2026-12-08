@@ -7,6 +7,10 @@ on:
   pull_request:
     paths-ignore: ['**.md', 'docs/**']
 
+# 기본은 읽기만. 이미지를 올리는 job만 아래에서 packages 쓰기를 따로 받는다.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -30,6 +34,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - run: shellcheck -S warning deploy/*.sh scripts/*.sh
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

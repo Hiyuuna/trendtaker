@@ -44,7 +44,22 @@ if [[ "$before" != none ]]; then
 fi
 sudo -u "$(stat -c %U "$APP_DIR")" git -C "$APP_DIR" pull --ff-only -q || log "git pull failed, continuing with current compose file"
 
-"${COMPOSE[@]}" up -d app
+# 시작 실패와 응답 없음 모두 같은 방법으로 이전 이미지로 되돌린다.
+rollback() {
+    log "$1, rolling back"
+    echo "$after" > "$FAILED_FILE"
+    if [[ "$before" != none ]]; then
+        docker tag "$PREVIOUS" "$IMAGE"
+        "${COMPOSE[@]}" up -d app || log "rollback start failed"
+        log "rolled back to $before"
+    fi
+    notify "배포 롤백: $2"
+    exit 1
+}
+
+if ! "${COMPOSE[@]}" up -d app; then
+    rollback "app failed to start" "새 버전 컨테이너가 시작되지 않아 이전 버전으로 되돌림"
+fi
 
 for _ in $(seq 1 30); do
     if curl -fs http://localhost:8080/status > /dev/null; then
@@ -58,12 +73,4 @@ for _ in $(seq 1 30); do
     sleep 5
 done
 
-log "app did not respond within 150s, rolling back"
-echo "$after" > "$FAILED_FILE"
-if [[ "$before" != none ]]; then
-    docker tag "$PREVIOUS" "$IMAGE"
-    "${COMPOSE[@]}" up -d app
-    log "rolled back to $before"
-fi
-notify "배포 롤백: 새 버전이 150초 안에 응답하지 않아 이전 버전으로 되돌림"
-exit 1
+rollback "app did not respond within 150s" "새 버전이 150초 안에 응답하지 않아 이전 버전으로 되돌림"

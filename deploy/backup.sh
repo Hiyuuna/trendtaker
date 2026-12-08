@@ -5,7 +5,7 @@ APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 BACKUP_DIR=/var/backups/trendtaker
 KEEP_DAYS=7
 REMOTE_ENV="$APP_DIR/.env.backup"
-TABLES=(repositories repo_snapshots collect_runs collect_failures)
+source "$APP_DIR/deploy/tables.sh"
 COMPOSE=(docker compose -f "$APP_DIR/compose.prod.yaml")
 
 log() { echo "$(date -u +%FT%TZ) $*"; }

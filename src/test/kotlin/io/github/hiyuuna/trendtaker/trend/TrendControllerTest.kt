@@ -57,6 +57,20 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
     }
 
     @Test
+    fun unchangedResponseIsAnsweredWith304() {
+        given(trendService.trending(20, null, TrendPeriod.DAY)).willReturn(response)
+
+        val etag = mockMvc.get("/trending").andExpect {
+            status { isOk() }
+            header { exists("ETag") }
+        }.andReturn().response.getHeader("ETag")!!
+
+        mockMvc.get("/trending") { header("If-None-Match", etag) }.andExpect {
+            status { isNotModified() }
+        }
+    }
+
+    @Test
     fun errorResponseIsNotMarkedCacheable() {
         mockMvc.get("/trending?period=year").andExpect {
             status { isBadRequest() }

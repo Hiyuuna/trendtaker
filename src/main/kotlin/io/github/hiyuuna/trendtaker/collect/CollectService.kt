@@ -20,7 +20,9 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 
 /** 수집이 끝났다는 알림. 성공, 일부 실패, 예외 모두 보낸다. 검색 색인처럼 수집 뒤에 다시 만들 것들이 받는다. */
 class CollectFinishedEvent
@@ -206,13 +208,14 @@ class CollectService(
     }
 
     // API 한도로 중간에 멈추면 뒤쪽 리포는 그날 빠진다. 그래서 순위에 영향이 큰 리포(최근 7일 별 증가가 큰 리포)부터,
-    // 같으면 마지막으로 찍은 지 오래된 리포부터 가져온다. 한도에 안 걸리면 순서만 바뀌고 결과는 같다.
+    // 같으면 마지막으로 찍은 지 오래된 리포부터 가져온다. 세 자리 중 한 자리는 가장 오래 못 찍은 리포에 줘서
+    // 늘 뒤에 서는 리포가 생기지 않게 한다. 한도에 안 걸리면 순서만 바뀌고 결과는 같다.
     private fun prioritize(pending: List<Repo>, today: LocalDate): List<Repo> {
         if (pending.size < 2) return pending
         val ids = pending.map { it.id }
         val targets = priorityTargets(ids, latestPerRepo(ids, today), latestPerRepo(ids, today.minusDays(PRIORITY_DAYS)))
         val byId = pending.associateBy { it.id }
-        return CollectPriority.order(targets, targets.size).mapNotNull { byId[it] }
+        return CollectPriority.orderWithAging(targets, targets.size).mapNotNull { byId[it] }
     }
 
     private fun latestPerRepo(ids: List<Long>, day: LocalDate): Map<Long, RepoSnapshot> =
@@ -302,7 +305,7 @@ class CollectService(
             return current.stars <= old.stars
         }
 
-        /** 최근 별 증가량은 가장 최근 스냅샷과 7일 전 스냅샷의 차이다. 기록이 모자란 리포는 0으로 본다. */
+        /** 최근 별 증가량은 가장 최근 스냅샷과 7일 전(없으면 그 전) 스냅샷의 차이를 7일 기준으로 맞춘 값이다. 기록이 모자란 리포는 0으로 본다. */
         fun priorityTargets(
             ids: List<Long>,
             latest: Map<Long, RepoSnapshot>,
@@ -310,7 +313,14 @@ class CollectService(
         ): List<CollectPriority.Target> = ids.map { id ->
             val current = latest[id]
             val old = weekAgo[id]
-            val gain = if (current != null && old != null && current.capturedOn.isAfter(old.capturedOn)) current.stars - old.stars else 0
+            // 정확히 7일 전 기록이 없으면 더 오래된 기록과 비교하게 된다. 12일간 +100이 7일간 +90보다 앞서지 않게
+            // 실제 간격으로 나눈 뒤 7일 기준으로 맞춘다.
+            val days = if (current != null && old != null) ChronoUnit.DAYS.between(old.capturedOn, current.capturedOn) else 0
+            val gain = if (current != null && old != null && days > 0) {
+                ((current.stars - old.stars) * PRIORITY_DAYS.toDouble() / days).roundToInt()
+            } else {
+                0
+            }
             CollectPriority.Target(id, gain, current?.capturedOn)
         }
 

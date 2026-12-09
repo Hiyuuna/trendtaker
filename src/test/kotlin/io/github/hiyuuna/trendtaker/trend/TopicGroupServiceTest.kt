@@ -71,7 +71,7 @@ class TopicGroupServiceTest {
 
         assertEquals(LocalDate.parse("2099-01-01"), result.from)
         assertEquals(LocalDate.parse("2099-01-09"), result.to)
-        assertEquals(listOf("llm"), result.groups.map { it.name })
+        assertEquals(listOf("mcp"), result.groups.map { it.name })
         assertEquals(listOf(1, 3), result.groups.single().repos.map { it.rank })
         assertEquals(
             listOf("octocat/topic-920001", "octocat/topic-920003"),
@@ -91,7 +91,7 @@ class TopicGroupServiceTest {
         assertEquals(LocalDate.parse("2098-12-25"), result.previousFrom)
         assertEquals(LocalDate.parse("2099-01-01"), result.previousTo)
         val group = result.groups.single()
-        assertEquals("llm", group.name)
+        assertEquals("mcp", group.name)
         assertEquals(2, group.topicRepos)
         assertEquals(1, group.previousTopicRepos)
     }

@@ -127,4 +127,28 @@ class GitHubClientHttpTest {
         assertEquals(10, second?.stargazersCount)
         assertEquals(first, second)
     }
+
+    @Test
+    fun firstStarredAtReadsTheFirstStargazerOfThePage() {
+        respond(
+            200,
+            """[{"starred_at":"2024-03-01T12:00:00Z","user":{"login":"a"}},{"starred_at":"2024-03-02T00:00:00Z","user":{"login":"b"}}]""",
+        )
+
+        assertEquals(Instant.parse("2024-03-01T12:00:00Z"), client().firstStarredAt("octo/app", 2))
+    }
+
+    @Test
+    fun firstStarredAtIsNullBeyondThePaginationLimit() {
+        respond(422, """{"message":"In order to keep the API fast for everyone, pagination is limited for this resource."}""")
+
+        assertNull(client().firstStarredAt("octo/app", 401))
+    }
+
+    @Test
+    fun firstStarredAtIsNullForAnEmptyPage() {
+        respond(200, "[]")
+
+        assertNull(client().firstStarredAt("octo/app", 1))
+    }
 }

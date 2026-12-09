@@ -7,6 +7,8 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.stereotype.Component
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestClient
+import tools.jackson.databind.PropertyNamingStrategies
+import tools.jackson.databind.annotation.JsonNaming
 import java.time.Duration
 import java.time.Instant
 
@@ -91,6 +93,27 @@ class GitHubClient(
     }
 
     /**
+     * 별을 누른 사람 목록의 한 페이지에서 첫 별이 눌린 시각을 받는다. 별 누른 시각은 star+json 형식으로 요청해야 온다.
+     * 빈 페이지, 사라진 리포는 null. GitHub는 이 목록의 앞쪽 일부 페이지만 보여 주고 그 뒤는 422로 거절해서,
+     * 그때도 null을 돌려주고 부르는 쪽이 거기서 멈추게 한다.
+     */
+    fun firstStarredAt(fullName: String, page: Int): Instant? {
+        val parts = fullName.split("/")
+        if (parts.size != 2) return null
+        return try {
+            call {
+                restClient.get()
+                    .uri("/repos/{owner}/{name}/stargazers?per_page={perPage}&page={page}", parts[0], parts[1], STARGAZERS_PER_PAGE, page)
+                    .header("Accept", "application/vnd.github.star+json")
+                    .retrieve()
+                    .body(Array<Stargazer>::class.java)
+            }?.firstOrNull()?.starredAt
+        } catch (e: HttpClientErrorException) {
+            if (isUnavailable(e) || e.statusCode.value() == PAGINATION_LIMITED) null else throw e
+        }
+    }
+
+    /**
      * 하루 한 번 고른 리포의 열린 PR·이슈 수와 주인의 후원자 수를 GraphQL로 가져온다.
      * GraphQL은 토큰이 있어야 하므로, 없거나 실패하면 null.
      */
@@ -140,6 +163,8 @@ class GitHubClient(
 
     companion object {
         private const val NOT_MODIFIED = 304
+        private const val PAGINATION_LIMITED = 422
+        const val STARGAZERS_PER_PAGE = 100
         private val CONNECT_TIMEOUT = Duration.ofSeconds(10)
 
         private val EXTRAS_QUERY = """
@@ -162,6 +187,9 @@ class GitHubClient(
         }
     }
 }
+
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy::class)
+data class Stargazer(val starredAt: Instant? = null)
 
 data class RepoExtras(val openPrs: Int?, val openIssues: Int?, val sponsors: Int?)
 

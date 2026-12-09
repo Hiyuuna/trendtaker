@@ -1,5 +1,8 @@
 package io.github.hiyuuna.trendtaker.trend
 
+import io.github.hiyuuna.trendtaker.history.EstimatedPoint
+import io.github.hiyuuna.trendtaker.history.StarHistoryStore
+import io.github.hiyuuna.trendtaker.history.StarSampling
 import io.github.hiyuuna.trendtaker.repo.HistoryPoint
 import io.github.hiyuuna.trendtaker.repo.RepoName
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
@@ -33,6 +36,8 @@ data class RepoDetailResponse(
     val rankedDays: Int,
     val relatedGroup: String? = null,
     val related: List<TopicGroupRepo> = emptyList(),
+    // 직접 수집하기 전의 별 추이. GitHub에서 별 누른 시각으로 추정한 값이라 points와 따로 준다.
+    val estimated: List<EstimatedPoint> = emptyList(),
 )
 
 @Service
@@ -41,6 +46,7 @@ class RepoDetailService(
     private val snapshotRepository: RepoSnapshotRepository,
     private val trendService: TrendService,
     private val topicGroupService: TopicGroupService,
+    private val starHistoryStore: StarHistoryStore,
 ) {
 
     // 기간별 순위와 30일 일간 순위를 매번 새로 계산해서 요청 하나가 무겁다. 수집 뒤에만 바뀌니 캐시하고,
@@ -76,6 +82,7 @@ class RepoDetailService(
             rankedDays = ranked.size,
             relatedGroup = group?.name,
             related = related,
+            estimated = StarSampling.beforeObserved(starHistoryStore.points(repo.id), points.firstOrNull()?.date),
         )
     }
 

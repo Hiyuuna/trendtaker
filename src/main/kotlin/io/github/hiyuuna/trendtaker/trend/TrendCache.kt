@@ -16,6 +16,11 @@ class TrendCache(private val cacheManager: CacheManager) {
         cacheManager.cacheNames.forEach { cacheManager.getCache(it)?.clear() }
     }
 
+    /** 과거 별 추이를 채운 뒤에는 리포 상세만 다시 만들면 된다. 순위 캐시는 그대로 둔다. */
+    fun evictDetail() {
+        cacheManager.getCache(REPO_DETAIL)?.clear()
+    }
+
     companion object {
         const val TRENDING = "trending"
         const val RISING = "rising"

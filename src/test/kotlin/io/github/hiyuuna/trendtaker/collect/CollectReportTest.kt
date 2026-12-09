@@ -1,0 +1,37 @@
+package io.github.hiyuuna.trendtaker.collect
+
+import org.junit.jupiter.api.Test
+import java.time.Duration
+import kotlin.test.assertEquals
+
+class CollectReportTest {
+
+    private val elapsed = Duration.ofSeconds(192)
+
+    @Test
+    fun cleanCollectionShowsElapsedTime() {
+        assertEquals(
+            "수집 완료: 추적 100개, 새로 발견 3개, 실패 0개, 소요 3분 12초",
+            CollectService.reportMessage(CollectResult(discovered = 3, tracked = 100, failed = 0), elapsed),
+        )
+    }
+
+    @Test
+    fun failuresWithoutOtherProblemsHaveNoEmptyParentheses() {
+        assertEquals(
+            "수집 일부 실패: 추적 98개, 새로 발견 0개, 실패 2개, 소요 3분 12초",
+            CollectService.reportMessage(CollectResult(discovered = 0, tracked = 98, failed = 2), elapsed),
+        )
+    }
+
+    @Test
+    fun problemsAreListedInParentheses() {
+        assertEquals(
+            "수집 일부 실패: 추적 10개, 새로 발견 0개, 실패 0개, 소요 3분 12초 (탐색 오류, API 한도로 중단)",
+            CollectService.reportMessage(
+                CollectResult(discovered = 0, tracked = 10, failed = 0, discoverError = "down", stoppedByRateLimit = true),
+                elapsed,
+            ),
+        )
+    }
+}

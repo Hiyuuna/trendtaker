@@ -65,6 +65,7 @@ class CollectService(
 
     private fun collectOnce(now: Instant): CollectResult {
         val run = collectRunRepository.save(CollectRun(startedAt = now))
+        val startedNanos = System.nanoTime()
         try {
             val today = LocalDate.ofInstant(now, ZoneOffset.UTC)
 
@@ -76,7 +77,7 @@ class CollectService(
                 track.inactive, track.alreadyCaptured,
             )
             finish(run, result)
-            report(result)
+            report(result, Duration.ofNanos(System.nanoTime() - startedNanos))
             deleteOldFailures(now)
             // 수집 전 순위가 캐시에 남아 있으면 오늘의 리포를 옛 순위로 고를 수 있어서, 고르기 전에 비운다.
             trendCache.evictAll()
@@ -235,17 +236,8 @@ class CollectService(
         collectRunRepository.save(run)
     }
 
-    private fun report(result: CollectResult) {
-        val summary = "추적 ${result.tracked}개, 새로 발견 ${result.discovered}개, 실패 ${result.failed}개"
-        val problems = listOfNotNull(
-            result.discoverError?.let { "탐색 오류" },
-            "API 한도로 중단".takeIf { result.stoppedByRateLimit },
-        )
-        if (result.failed == 0 && problems.isEmpty()) {
-            slackNotifier.send("수집 완료: $summary")
-        } else {
-            slackNotifier.send("수집 일부 실패: $summary ${problems.joinToString(prefix = "(", postfix = ")")}".trim())
-        }
+    private fun report(result: CollectResult, elapsed: Duration) {
+        slackNotifier.send(reportMessage(result, elapsed))
     }
 
     // 데이터가 많이 빠진 수집으로 오늘의 리포를 고르면 하루 종일 틀린 리포가 걸린다.
@@ -296,5 +288,18 @@ class CollectService(
         private const val INACTIVE_DAYS = 30L
         private const val ID_CHUNK = 1000
         const val FAILURE_KEEP_DAYS = 90L
+
+        // 문제가 없는데도 "()"가 붙던 일부 실패 메시지를 고치고, 걸린 시간을 같이 남긴다.
+        fun reportMessage(result: CollectResult, elapsed: Duration): String {
+            val summary = "추적 ${result.tracked}개, 새로 발견 ${result.discovered}개, 실패 ${result.failed}개, " +
+                "소요 ${elapsed.toMinutes()}분 ${elapsed.toSecondsPart()}초"
+            val problems = listOfNotNull(
+                result.discoverError?.let { "탐색 오류" },
+                "API 한도로 중단".takeIf { result.stoppedByRateLimit },
+            )
+            if (result.failed == 0 && problems.isEmpty()) return "수집 완료: $summary"
+            val detail = if (problems.isEmpty()) "" else problems.joinToString(prefix = " (", postfix = ")")
+            return "수집 일부 실패: $summary$detail"
+        }
     }
 }

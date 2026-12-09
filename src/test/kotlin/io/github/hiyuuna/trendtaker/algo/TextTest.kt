@@ -69,4 +69,27 @@ class TextTest {
             ),
         )
     }
+
+    @Test
+    fun `범위 안 편집 거리는 전체 계산과 같고, 넘으면 null`() {
+        val words = listOf("", "a", "rust", "rusty", "trust", "kitten", "sitting", "kubernetes", "kubernets", "react", "reakt", "가나다")
+        for (a in words) for (b in words) for (max in 0..3) {
+            val full = Text.levenshtein(a, b)
+            assertEquals(if (full <= max) full else null, Text.levenshteinWithin(a, b, max), "$a/$b/$max")
+        }
+    }
+
+    @Test
+    fun `자동완성은 전부 모아 정렬한 결과와 같다`() {
+        val random = kotlin.random.Random(1)
+        val words = (1..2000).map { i -> (1..random.nextInt(1, 7)).map { 'a' + random.nextInt(3) }.joinToString("") + "/$i" }
+        val weights = words.associateWith { random.nextLong(0, 50) }
+        val trie = Trie().apply { words.forEach { insert(it, weights.getValue(it)) } }
+        for (prefix in listOf("", "a", "ab", "bca", "c", "aaaa")) for (limit in listOf(1, 5, 30)) {
+            val expected = words.filter { it.startsWith(prefix) }
+                .sortedWith(compareByDescending<String> { weights.getValue(it) }.thenBy { it })
+                .take(limit)
+            assertEquals(expected, trie.complete(prefix, limit), "$prefix/$limit")
+        }
+    }
 }

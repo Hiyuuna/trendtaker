@@ -47,6 +47,14 @@ class PickHoldRuleTest {
         assertNull(PickHoldRule.reason(result(tracked = 0, failed = 0)))
     }
 
+    @Test
+    fun retryCountsAlreadyCapturedReposInDenominator() {
+        // 같은 날 재수집: 앞에서 990개를 찍었고 이번에 10개 중 1개만 다시 실패했다. 하루 기준 0.1%라 고른다.
+        val retry = CollectResult(discovered = 0, tracked = 9, failed = 1, alreadyCaptured = 990)
+
+        assertNull(PickHoldRule.reason(retry))
+    }
+
     private fun run(status: CollectStatus, tracked: Int = 0, failed: Int = 0, error: String? = null) =
         CollectRun(
             startedAt = Instant.parse("2026-12-08T00:05:00Z"),

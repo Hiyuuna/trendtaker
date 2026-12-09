@@ -31,6 +31,8 @@ data class CollectResult(
     val discoverError: String? = null,
     val stoppedByRateLimit: Boolean = false,
     val inactive: Int = 0,
+    // 같은 날 앞선 수집에서 이미 스냅샷을 찍어 이번에 건너뛴 리포 수. 재수집의 실패율을 하루 전체 기준으로 보려고 센다.
+    val alreadyCaptured: Int = 0,
 )
 
 @Service
@@ -63,6 +65,7 @@ class CollectService(
 
     private fun collectOnce(now: Instant): CollectResult {
         val run = collectRunRepository.save(CollectRun(startedAt = now))
+        val startedNanos = System.nanoTime()
         try {
             val today = LocalDate.ofInstant(now, ZoneOffset.UTC)
 
@@ -71,10 +74,11 @@ class CollectService(
             val track = track(runId, today, now)
             val result = CollectResult(
                 discover.discovered, track.tracked, track.failed, discover.error, track.stoppedByRateLimit,
-                track.inactive,
+                track.inactive, track.alreadyCaptured,
             )
             finish(run, result)
-            report(result)
+            report(result, Duration.ofNanos(System.nanoTime() - startedNanos))
+            deleteOldFailures(now)
             // 수집 전 순위가 캐시에 남아 있으면 오늘의 리포를 옛 순위로 고를 수 있어서, 고르기 전에 비운다.
             trendCache.evictAll()
             pickIfReliable(result, now)
@@ -133,6 +137,7 @@ class CollectService(
         var tracked: Int = 0,
         var failed: Int = 0,
         var inactive: Int = 0,
+        var alreadyCaptured: Int = 0,
         var stoppedByRateLimit: Boolean = false,
     )
 
@@ -143,7 +148,10 @@ class CollectService(
         val repos = repoRepository.findAll()
         val inactiveIds = inactiveRepoIds(repos.filter { it.id !in capturedToday }, today, now)
         for (repo in repos) {
-            if (repo.id in capturedToday) continue
+            if (repo.id in capturedToday) {
+                result.alreadyCaptured++
+                continue
+            }
             if (repo.id in inactiveIds) {
                 result.inactive++
                 continue
@@ -228,21 +236,12 @@ class CollectService(
         collectRunRepository.save(run)
     }
 
-    private fun report(result: CollectResult) {
-        val summary = "추적 ${result.tracked}개, 새로 발견 ${result.discovered}개, 실패 ${result.failed}개"
-        val problems = listOfNotNull(
-            result.discoverError?.let { "탐색 오류" },
-            "API 한도로 중단".takeIf { result.stoppedByRateLimit },
-        )
-        if (result.failed == 0 && problems.isEmpty()) {
-            slackNotifier.send("수집 완료: $summary")
-        } else {
-            slackNotifier.send("수집 일부 실패: $summary ${problems.joinToString(prefix = "(", postfix = ")")}".trim())
-        }
+    private fun report(result: CollectResult, elapsed: Duration) {
+        slackNotifier.send(reportMessage(result, elapsed))
     }
 
     // 데이터가 많이 빠진 수집으로 오늘의 리포를 고르면 하루 종일 틀린 리포가 걸린다.
-    // 보류한 날은 같은 날 다시 수집해서 기준을 통과하면 그때 고르고, 아니면 그날은 비워 둔다.
+    // 보류한 날은 CollectScheduler.retry가 같은 날 다시 수집하고, 기준을 넘으면 그때 고른다.
     private fun pickIfReliable(result: CollectResult, now: Instant) {
         val reason = PickHoldRule.reason(result)
         if (reason == null) {
@@ -250,7 +249,17 @@ class CollectService(
             return
         }
         log.warn("daily pick held: {}", reason)
-        slackNotifier.send("오늘의 리포 보류: $reason")
+        slackNotifier.send("오늘의 리포 보류: $reason, 재수집 때 다시 확인")
+    }
+
+    // 실패 기록은 원인을 볼 때만 쓰는데 지우는 곳이 없어 계속 쌓였다. 보관 기간이 지난 것은 수집 끝에 지운다.
+    private fun deleteOldFailures(now: Instant) {
+        try {
+            val deleted = collectFailureRepository.deleteOlderThan(now.minus(Duration.ofDays(FAILURE_KEEP_DAYS)))
+            if (deleted > 0) log.info("deleted {} old collect failures", deleted)
+        } catch (e: Exception) {
+            log.warn("failed to delete old collect failures", e)
+        }
     }
 
     private fun recordFailure(runId: Long, stage: CollectStage, repoId: Long?, e: Exception) {
@@ -278,5 +287,19 @@ class CollectService(
         private const val DISCOVER_PER_PAGE = 100
         private const val INACTIVE_DAYS = 30L
         private const val ID_CHUNK = 1000
+        const val FAILURE_KEEP_DAYS = 90L
+
+        // 문제가 없는데도 "()"가 붙던 일부 실패 메시지를 고치고, 걸린 시간을 같이 남긴다.
+        fun reportMessage(result: CollectResult, elapsed: Duration): String {
+            val summary = "추적 ${result.tracked}개, 새로 발견 ${result.discovered}개, 실패 ${result.failed}개, " +
+                "소요 ${elapsed.toMinutes()}분 ${elapsed.toSecondsPart()}초"
+            val problems = listOfNotNull(
+                result.discoverError?.let { "탐색 오류" },
+                "API 한도로 중단".takeIf { result.stoppedByRateLimit },
+            )
+            if (result.failed == 0 && problems.isEmpty()) return "수집 완료: $summary"
+            val detail = if (problems.isEmpty()) "" else problems.joinToString(prefix = " (", postfix = ")")
+            return "수집 일부 실패: $summary$detail"
+        }
     }
 }

@@ -201,6 +201,24 @@ class CollectServiceTest {
     }
 
     @Test
+    fun failuresOlderThanKeepDaysAreDeleted() {
+        val oldRun = collectRunRepository.save(CollectRun(startedAt = Instant.parse("2026-01-01T00:05:00Z")))
+        val old = collectFailureRepository.save(
+            CollectFailure(oldRun.id!!, CollectStage.TRACK, repoId, 500, "old", Instant.parse("2026-01-01T00:06:00Z")),
+        )
+        val recent = collectFailureRepository.save(
+            CollectFailure(oldRun.id!!, CollectStage.TRACK, repoId, 500, "recent", Instant.parse("2026-11-20T00:06:00Z")),
+        )
+        searchReturns(repo(stars = 100))
+        given(gitHubClient.getRepository(repoId)).willReturn(repo(stars = 100))
+
+        collectService.collect(day1)
+
+        assertTrue(collectFailureRepository.findById(old.id!!).isEmpty)
+        assertTrue(collectFailureRepository.findById(recent.id!!).isPresent)
+    }
+
+    @Test
     fun successfulCollectIsRecorded() {
         searchReturns(repo(stars = 100))
         given(gitHubClient.getRepository(repoId)).willReturn(repo(stars = 100))

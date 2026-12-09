@@ -69,7 +69,9 @@ class CollectService(
             )
             finish(run, result)
             report(result)
-            dailyPickService.pickSafely(now)
+            // 수집 전 순위가 캐시에 남아 있으면 오늘의 리포를 옛 순위로 고를 수 있어서, 고르기 전에 비운다.
+            trendCache.evictAll()
+            pickIfReliable(result, now)
             return result
         } catch (e: Exception) {
             run.status = CollectStatus.FAILED
@@ -216,6 +218,18 @@ class CollectService(
         } else {
             slackNotifier.send("수집 일부 실패: $summary ${problems.joinToString(prefix = "(", postfix = ")")}".trim())
         }
+    }
+
+    // 데이터가 많이 빠진 수집으로 오늘의 리포를 고르면 하루 종일 틀린 리포가 걸린다.
+    // 보류한 날은 같은 날 다시 수집해서 기준을 통과하면 그때 고르고, 아니면 그날은 비워 둔다.
+    private fun pickIfReliable(result: CollectResult, now: Instant) {
+        val reason = PickHoldRule.reason(result)
+        if (reason == null) {
+            dailyPickService.pickSafely(now)
+            return
+        }
+        log.warn("daily pick held: {}", reason)
+        slackNotifier.send("오늘의 리포 보류: $reason")
     }
 
     private fun recordFailure(runId: Long, stage: CollectStage, repoId: Long?, e: Exception) {

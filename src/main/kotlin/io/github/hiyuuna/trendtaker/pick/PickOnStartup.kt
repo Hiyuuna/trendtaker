@@ -1,6 +1,9 @@
 package io.github.hiyuuna.trendtaker.pick
 
+import io.github.hiyuuna.trendtaker.collect.CollectRunRepository
+import io.github.hiyuuna.trendtaker.collect.PickHoldRule
 import io.github.hiyuuna.trendtaker.trend.TrendCache
+import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
@@ -12,10 +15,16 @@ import org.springframework.stereotype.Component
 class PickOnStartup(
     private val dailyPickService: DailyPickService,
     private val trendCache: TrendCache,
+    private val collectRunRepository: CollectRunRepository,
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
     @EventListener(ApplicationReadyEvent::class)
     fun pick() {
-        val picked = dailyPickService.pickSafely() != null
+        // 수집 때 보류한 날을 재시작하면서 골라 버리지 않도록, 마지막 수집에 같은 기준을 적용한다.
+        val holdReason = collectRunRepository.findTopByOrderByStartedAtDesc()?.let { PickHoldRule.reason(it) }
+        if (holdReason != null) log.warn("startup pick held: {}", holdReason)
+        val picked = holdReason == null && dailyPickService.pickSafely() != null
         val filled = dailyPickService.fillMissingSafely()
         if (picked || filled > 0) trendCache.evictAll()
     }

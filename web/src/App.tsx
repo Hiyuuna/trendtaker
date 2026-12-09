@@ -21,6 +21,7 @@ import Pick from './Pick'
 import { markPickOpened, openedPick } from './pickUtil'
 import Search from './Search'
 import Saved from './Saved'
+import { useOnline } from './presence'
 import SaveButton from './SaveButton'
 import { importedOnLoad, useSaved } from './saved'
 import Topics from './Topics'
@@ -82,6 +83,7 @@ function rankChange(item: TrendItem, compared: boolean) {
 }
 
 function App() {
+  const onlineNow = useOnline()
   const { lang, setLang, locale, t } = useT()
   const { theme, toggle: toggleTheme } = useTheme()
   // 다른 기기에서 만든 링크(?saved=)로 들어오면 관심 리포 탭부터 연다.
@@ -390,6 +392,7 @@ function App() {
         ) : (
           <span>{t('footer.none')}</span>
         )}
+        {onlineNow != null && <span>{t('footer.online', { count: onlineNow })}</span>}
         <span className="footer-links">
           <a href={language ? `/feed.xml?language=${encodeURIComponent(language)}` : '/feed.xml'}>
             {language ? `${language} RSS` : 'RSS'}

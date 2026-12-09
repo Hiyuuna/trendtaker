@@ -65,6 +65,7 @@ const DICT = {
   'footer.none': { ko: '수집 기록 없음', en: 'No collection yet' },
   'footer.dataDate': { ko: '데이터 기준 {date}', en: 'Data as of {date}' },
   'footer.stale': { ko: '갱신 지연', en: 'Update delayed' },
+  'footer.online': { ko: '지금 {count}명이 보고 있어요', en: '{count} people viewing now' },
   'chart.notEnough': { ko: '아직 그래프를 그릴 만큼 수집된 날이 없습니다', en: 'Not enough collected days to draw a chart yet' },
   'chart.days': { ko: '{days}일 수집, 별', en: '{days} days collected, stars' },
   'chart.aria': { ko: '{name} 날짜별 별 개수', en: '{name} stars by date' },

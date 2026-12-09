@@ -126,6 +126,26 @@ const DICT = {
   'pick.seen': { ko: '봤음', en: 'Seen' },
   'pick.noDesc': { ko: '설명이 없습니다', en: 'No description' },
   'pick.past': { ko: '지난 리포', en: 'Earlier picks' },
+  'view.saved': { ko: '관심 리포', en: 'Saved', label: true },
+  'sub.saved': { ko: '담아 둔 리포의 오늘 소식', en: "Today's news on the repos you saved" },
+  'saved.add': { ko: '관심 리포에 담기', en: 'Save' },
+  'saved.remove': { ko: '관심 리포에서 빼기', en: 'Remove from saved' },
+  'saved.note': {
+    ko: '담은 목록은 이 브라우저에만 저장되고 GitHub에는 아무 흔적도 남지 않아요. 다른 기기에서는 링크로 옮겨 주세요.',
+    en: 'Your saved list stays in this browser and leaves no trace on GitHub. Use the link to move it to another device.',
+  },
+  'saved.empty': { ko: '아직 담은 리포가 없어요. 순위나 검색에서 ♡를 눌러 담아 보세요.', en: 'Nothing saved yet. Tap ♡ in the rankings or search to save a repo.' },
+  'saved.date': { ko: '{date} 수집 기준', en: 'As of {date}' },
+  'saved.day': { ko: '하루 {value}', en: '{value} today' },
+  'saved.week': { ko: '7일 {value}', en: '{value} in 7 days' },
+  'saved.rank': { ko: '오늘 {rank}위', en: '#{rank} today' },
+  'saved.untracked': { ko: '아직 수집하지 않는 리포라 소식이 없어요.', en: 'Not collected yet, so there is no news.' },
+  'saved.copyLink': { ko: '다른 기기로 옮길 링크 복사', en: 'Copy link for another device' },
+  'saved.copied': { ko: '복사했어요', en: 'Copied' },
+  'saved.copyPrompt': { ko: '이 링크를 복사하세요', en: 'Copy this link' },
+  'saved.clear': { ko: '전체 삭제', en: 'Clear all' },
+  'saved.clearConfirm': { ko: '담은 리포를 모두 지울까요?', en: 'Remove all saved repos?' },
+  'saved.imported': { ko: '링크에서 {count}개를 담았어요', en: 'Added {count} repos from the link' },
 } satisfies Record<string, Entry>
 
 export type Key = keyof typeof DICT

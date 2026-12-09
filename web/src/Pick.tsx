@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { PickItem } from './api'
 import { useT } from './i18n'
+import SaveButton from './SaveButton'
 import { ageDays, loadSeen, pickNumber, repoUrl, saveSeen, signed } from './pickUtil'
 
 type Props = {
@@ -132,6 +133,7 @@ function Pick({ picks, error, onShowHistory }: Props) {
           <button type="button" className="pick-link" onClick={() => onShowHistory(today.fullName)}>
             {t('pick.history')}
           </button>
+          <SaveButton fullName={today.fullName} />
           {seen.includes(today.fullName) ? (
             <span className="pick-link done">✓ {t('pick.seen')}</span>
           ) : (

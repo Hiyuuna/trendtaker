@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { fetchSearch, type SearchItem, type SearchResponse } from './api'
 import { useT } from './i18n'
+import SaveButton from './SaveButton'
 
 const EXAMPLES = ['agent', 'llm', 'rust', 'vector database']
 
@@ -38,6 +39,7 @@ function Card({
         <button type="button" className="history-btn" onClick={() => onShowHistory(item.fullName)}>
           {t('detail')}
         </button>
+        <SaveButton fullName={item.fullName} />
       </div>
       {item.description && <p className="card-desc">{item.description}</p>}
       <div className="card-meta">

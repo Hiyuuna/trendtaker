@@ -249,3 +249,33 @@ export function fetchDetail(fullName: string) {
 export function fetchStatus() {
   return get<StatusResponse>('/status')
 }
+
+export type SavedItem = {
+  fullName: string
+  tracked: boolean
+  htmlUrl: string | null
+  description: string | null
+  language: string | null
+  stars: number | null
+  gainedDay: number | null
+  gainedWeek: number | null
+  dayRank: number | null
+  capturedOn: string | null
+}
+
+export type SavedFeedResponse = {
+  date: string | null
+  items: SavedItem[]
+}
+
+// 담은 목록은 주소에 넣지 않고 요청 본문으로 보낸다. 주소는 서버 접속 로그에 남기 때문이다.
+export async function fetchSaved(repos: string[]): Promise<SavedFeedResponse> {
+  const response = await fetch('/saved', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ repos }),
+    cache: 'no-store',
+  })
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
+  return response.json() as Promise<SavedFeedResponse>
+}

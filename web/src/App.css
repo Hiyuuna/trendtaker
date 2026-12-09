@@ -884,3 +884,32 @@
   font-size: 12px;
   line-height: 1.5;
 }
+
+/* 관심 리포 담기 */
+.save-btn {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.save-btn.on {
+  color: #e5484d;
+}
+.save-btn:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.saved-note {
+  margin: 4px 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.saved-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}

@@ -27,6 +27,13 @@ class SearchController(private val searchService: SearchService) {
         return searchService.search(q.trim(), limit, searchLanguage, trend)
     }
 
+    @GetMapping("/search/suggest")
+    fun suggest(@RequestParam prefix: String, @RequestParam(defaultValue = "8") limit: Int): List<String> {
+        val text = prefix.trim()
+        if (text.isEmpty() || text.length > MAX_QUERY_LENGTH) return emptyList()
+        return searchService.suggest(text, limit)
+    }
+
     companion object {
         const val MAX_QUERY_LENGTH = 100
         private const val MAX_LANGUAGE_LENGTH = 50

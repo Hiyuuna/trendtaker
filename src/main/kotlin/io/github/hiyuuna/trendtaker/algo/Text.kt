@@ -86,9 +86,10 @@ class Trie {
 
     private val root = Node()
 
-    fun insert(word: String, weight: Long) {
+    /** key 경로에 word를 넣는다. 리포 이름(key)으로 찾아도 전체 이름(word)을 돌려주고 싶을 때 둘을 다르게 준다. */
+    fun insert(word: String, weight: Long, key: String = word) {
         var node = root
-        for (ch in word.lowercase()) node = node.children.getOrPut(ch) { Node() }
+        for (ch in key.lowercase()) node = node.children.getOrPut(ch) { Node() }
         if (node.word == null || weight > node.weight) {
             node.word = word
             node.weight = weight
@@ -106,7 +107,8 @@ class Trie {
             current.children.values.forEach { stack.addLast(it) }
         }
         return found.sortedWith(compareByDescending<Node> { it.weight }.thenBy { it.word })
-            .take(limit)
             .map { it.word!! }
+            .distinct()
+            .take(limit)
     }
 }

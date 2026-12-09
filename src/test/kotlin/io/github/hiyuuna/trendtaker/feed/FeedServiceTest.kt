@@ -90,4 +90,21 @@ class FeedServiceTest {
 
         assertEquals(1, document.getElementsByTagName("entry").length)
     }
+
+    @Test
+    fun topicFeedKeepsOnlyReposWithThatTopic() {
+        val llm = TrendItem(1, "octocat/llm-tool", "https://github.com/octocat/llm-tool", 1200, 300, topics = listOf("llm"))
+        val other = TrendItem(2, "octocat/game", "https://github.com/octocat/game", 900, 200, topics = listOf("game"))
+        given(trendService.trending(100, null, TrendPeriod.WEEK, TrendSort.GAINED, null))
+            .willReturn(week("2026-11-29", "2026-12-06", llm, other))
+        given(trendService.trending(100, day("2026-11-29"), TrendPeriod.WEEK, TrendSort.GAINED, null))
+            .willReturn(week(null, "2026-11-29"))
+
+        val document = parse(feedService.weekly(topic = "llm"))
+        val content = texts(document, "content").single()
+
+        assertEquals("trendtaker weekly - #llm", texts(document, "title").first())
+        assertTrue(content.contains("octocat/llm-tool"))
+        assertTrue(!content.contains("octocat/game"))
+    }
 }

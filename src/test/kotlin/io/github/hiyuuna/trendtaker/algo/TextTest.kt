@@ -37,6 +37,19 @@ class TextTest {
     }
 
     @Test
+    fun trieFindsFullNameByRepoName() {
+        val trie = Trie().apply {
+            insert("facebook/react", 230_000)
+            insert("facebook/react", 230_000, key = "react")
+            insert("denoland/deno", 100_000)
+            insert("denoland/deno", 100_000, key = "deno")
+        }
+
+        assertEquals(listOf("facebook/react"), trie.complete("rea", 5))
+        assertEquals(listOf("denoland/deno"), trie.complete("den", 5))
+    }
+
+    @Test
     fun mirrorWithSameDescriptionIsDuplicate() {
         assertEquals("react", Text.normalizeRepoName("someone/React-Mirror"))
         assertTrue(

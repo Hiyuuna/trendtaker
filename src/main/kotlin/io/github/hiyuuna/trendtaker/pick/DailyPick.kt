@@ -37,6 +37,8 @@ class DailyPick(
     var openIssues: Int? = null,
     var sponsors: Int? = null,
     val createdAt: Instant,
+    // 하루 세 개 중 몇 번째 몫인지(1부터). 몫마다 공개 시각이 다르다.
+    val slot: Int = 1,
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long? = null,

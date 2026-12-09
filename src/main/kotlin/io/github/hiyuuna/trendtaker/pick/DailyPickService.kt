@@ -14,6 +14,7 @@ import org.springframework.cache.annotation.Cacheable
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 
@@ -38,33 +39,55 @@ class DailyPickService(
             null
         }
 
+    private class Candidate(
+        val repoId: Long, val source: PickSource, val rank: Int,
+        val stars: Int, val gained: Int, val usualDaily: Double?, val ratio: Double?,
+    )
+
+    /**
+     * 최신 수집일 몫을 아직 안 골랐으면 SLOTS개까지 고른다. 급상승 후보를 먼저 쓰고, 모자라면 일간 순위에서 채운다.
+     * 한 번 소개한 리포는 다시 고르지 않는다. 첫 번째 몫을 돌려주고, 하나도 못 고르면 null.
+     */
     @Transactional
     fun pickLatest(now: Instant = Instant.now()): DailyPick? {
         val day = snapshotRepository.findLatestCapturedOn() ?: return null
         if (pickRepository.existsByPickedOn(day)) return null
-        val picked = pickRepository.findAllRepoIds().toSet()
+        val taken = pickRepository.findAllRepoIds().toMutableSet()
+        val chosen = mutableListOf<Candidate>()
 
         val rising = risingService.candidates(TrendService.MAX_LIMIT)
         if (rising.to == day) {
-            rising.items.withIndex().firstOrNull { it.value.repoId !in picked }?.let { (index, c) ->
-                return save(day, c.repoId, PickSource.RISING, index + 1, c.stars, c.gained, c.usualDaily, c.ratio, now)
+            for ((index, c) in rising.items.withIndex()) {
+                if (chosen.size == SLOTS) break
+                if (!taken.add(c.repoId)) continue
+                chosen += Candidate(c.repoId, PickSource.RISING, index + 1, c.stars, c.gained, c.usualDaily, c.ratio)
             }
         }
 
-        val daily = trendService.topRepoIds(TrendService.MAX_LIMIT, TrendPeriod.DAY)
-        val from = daily.from ?: return null
-        if (daily.to != day) return null
-        val index = daily.repoIds.indexOfFirst { it !in picked }
-        if (index < 0) return null
-        val repoId = daily.repoIds[index]
-        val stars = starsAt(repoId, day) ?: return null
-        val before = starsAt(repoId, from) ?: return null
-        return save(day, repoId, PickSource.DAILY, index + 1, stars, stars - before, null, null, now)
+        if (chosen.size < SLOTS) {
+            val daily = trendService.topRepoIds(TrendService.MAX_LIMIT, TrendPeriod.DAY)
+            val from = daily.from
+            if (from != null && daily.to == day) {
+                for ((index, repoId) in daily.repoIds.withIndex()) {
+                    if (chosen.size == SLOTS) break
+                    if (repoId in taken) continue
+                    val stars = starsAt(repoId, day) ?: continue
+                    val before = starsAt(repoId, from) ?: continue
+                    taken += repoId
+                    chosen += Candidate(repoId, PickSource.DAILY, index + 1, stars, stars - before, null, null)
+                }
+            }
+        }
+
+        return chosen.mapIndexed { index, c ->
+            save(day, c.repoId, c.source, c.rank, c.stars, c.gained, c.usualDaily, c.ratio, now, slot = index + 1)
+        }.firstOrNull()
     }
 
     @Cacheable(TrendCache.PICKS)
     fun recent(limit: Int): List<PickItem> {
-        val picks = pickRepository.findAllByOrderByPickedOnDesc(PageRequest.of(0, limit.coerceIn(1, MAX_LIMIT)))
+        // 아직 공개 전인 몫까지 담아 두고, 보일지는 요청 시각에 컨트롤러가 거른다. 그래서 그만큼 더 읽는다.
+        val picks = pickRepository.findAllByOrderByPickedOnDescSlotDesc(PageRequest.of(0, limit.coerceIn(1, MAX_LIMIT + SLOTS - 1)))
         val repos = repoRepository.findAllById(picks.map { it.repoId }).associateBy { it.id }
         return picks.mapNotNull { pick ->
             val repo = repos[pick.repoId] ?: return@mapNotNull null
@@ -74,6 +97,8 @@ class DailyPickService(
                 pick.usualDaily, pick.ratio, pick.gained7d,
                 pick.forksGained, pick.forksGained7d, pick.openPrs, pick.openIssues, pick.sponsors,
                 weekAfter(pick.stars, pick.pickedOn, latestSnapshotAt(pick.repoId, pick.pickedOn.plusDays(WEEK_DAYS))),
+                slot = pick.slot,
+                visibleFrom = visibleFrom(pick.createdAt, pick.slot),
             )
         }
     }
@@ -83,7 +108,7 @@ class DailyPickService(
 
     private fun save(
         day: LocalDate, repoId: Long, source: PickSource, rank: Int,
-        stars: Int, gained: Int, usualDaily: Double?, ratio: Double?, now: Instant,
+        stars: Int, gained: Int, usualDaily: Double?, ratio: Double?, now: Instant, slot: Int = 1,
     ): DailyPick {
         val weekAgo = starsAt(repoId, day.minusDays(WEEK_DAYS))
         val repo = repoRepository.findById(repoId).orElse(null)
@@ -98,6 +123,7 @@ class DailyPickService(
             ratio = ratio,
             gained7d = weekAgo?.let { stars - it },
             createdAt = now,
+            slot = slot,
         )
         // 번역, 포크, GitHub 값을 모두 채운 뒤 한 번에 저장한다.
         // pickSafely가 같은 클래스의 pickLatest를 부르면 트랜잭션이 걸리지 않아서, 저장 뒤에 바꾼 값은 DB에 남지 않는다.
@@ -170,6 +196,14 @@ class DailyPickService(
     companion object {
         const val MAX_LIMIT = 60
         private const val WEEK_DAYS = 7L
+
+        /** 하루에 고르는 오늘의 리포 수. */
+        const val SLOTS = 3
+
+        /** 몫 사이 공개 간격. 수집 직후 첫 몫을 열고, 6시간마다 다음 몫을 연다. */
+        val SLOT_GAP: Duration = Duration.ofHours(6)
+
+        fun visibleFrom(createdAt: Instant, slot: Int): Instant = createdAt.plus(SLOT_GAP.multipliedBy((slot - 1).toLong()))
 
         /**
          * 그때 고른 리포가 일주일 뒤 얼마나 더 컸는지. 고른 날의 별과 7일 뒤 기록을 비교한다.

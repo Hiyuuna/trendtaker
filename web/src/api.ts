@@ -164,6 +164,9 @@ export type PickItem = {
   openPrs: number | null
   openIssues: number | null
   sponsors: number | null
+  gainedWeekAfter?: number | null
+  slot?: number
+  visibleFrom?: string | null
 }
 
 export type LastCollect = {

@@ -25,4 +25,7 @@ data class PickItem(
     val sponsors: Int?,
     // 고른 날부터 7일 뒤까지 늘어난 별. 아직 7일이 안 지났거나 그날 기록이 없으면 null.
     val gainedWeekAfter: Int? = null,
+    // 하루 세 개 중 몇 번째 몫인지와, 화면에 보이기 시작하는 시각.
+    val slot: Int = 1,
+    val visibleFrom: Instant? = null,
 )

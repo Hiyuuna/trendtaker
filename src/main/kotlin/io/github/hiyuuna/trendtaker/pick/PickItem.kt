@@ -23,4 +23,6 @@ data class PickItem(
     val openPrs: Int?,
     val openIssues: Int?,
     val sponsors: Int?,
+    // 고른 날부터 7일 뒤까지 늘어난 별. 아직 7일이 안 지났거나 그날 기록이 없으면 null.
+    val gainedWeekAfter: Int? = null,
 )

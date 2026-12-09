@@ -1,0 +1,2 @@
+# 매일 UTC 00:40 DB 백업(7일 보관, .env.backup이 있으면 R2에도 올림).
+40 0 * * * root @APP_DIR@/deploy/backup.sh >> /var/log/trendtaker-backup.log 2>&1

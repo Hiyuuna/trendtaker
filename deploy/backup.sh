@@ -59,8 +59,19 @@ if [[ -f "$REMOTE_ENV" ]]; then
 fi
 
 if [[ -n "${BACKUP_REMOTE:-}" ]]; then
-    rclone -q copyto "$BACKUP_DIR/$name" "$BACKUP_REMOTE/$name"
+    # 계정 테이블(비밀번호 해시)이 들어 있어서, 서버 밖으로 보낼 때는 age 공개 키로 암호화한다.
+    # 서버에는 공개 키만 두고 풀 수 있는 비밀 키는 맥에만 둔다. 서버가 털려도 R2의 백업은 열 수 없다.
+    upload="$name"
+    if [[ -n "${BACKUP_AGE_RECIPIENT:-}" ]]; then
+        command -v age > /dev/null || { log "age is not installed (sudo apt install age)"; exit 1; }
+        age -r "$BACKUP_AGE_RECIPIENT" -o "$BACKUP_DIR/$name.age" "$BACKUP_DIR/$name"
+        upload="$name.age"
+    else
+        log "BACKUP_AGE_RECIPIENT is not set: uploading without encryption"
+    fi
+    rclone -q copyto "$BACKUP_DIR/$upload" "$BACKUP_REMOTE/$upload"
     rclone -q copyto "$BACKUP_DIR/$counts" "$BACKUP_REMOTE/$counts"
+    rm -f "$BACKUP_DIR/$name.age"
     log "uploaded $stamp to $BACKUP_REMOTE"
 fi
 

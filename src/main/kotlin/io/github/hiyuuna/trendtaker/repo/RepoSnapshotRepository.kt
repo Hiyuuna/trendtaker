@@ -8,11 +8,12 @@ import java.time.LocalDate
 interface RepoSnapshotRepository : JpaRepository<RepoSnapshot, Long> {
     fun findByRepoIdAndCapturedOn(repoId: Long, capturedOn: LocalDate): RepoSnapshot?
 
-    fun findTopByRepoIdOrderByCapturedOnDesc(repoId: Long): RepoSnapshot?
-
     fun findTopByRepoIdAndCapturedOnLessThanEqualOrderByCapturedOnDesc(repoId: Long, capturedOn: LocalDate): RepoSnapshot?
 
     fun findByCapturedOn(capturedOn: LocalDate): List<RepoSnapshot>
+
+    @Query("select s.repoId from RepoSnapshot s where s.capturedOn = :day")
+    fun findRepoIdsCapturedOn(@Param("day") day: LocalDate): List<Long>
 
     fun findByRepoIdOrderByCapturedOnAsc(repoId: Long): List<RepoSnapshot>
 

@@ -132,9 +132,13 @@ class CollectService(
 
     private fun track(runId: Long, today: LocalDate, now: Instant): TrackResult {
         val result = TrackResult()
-        for (repo in repoRepository.findAll()) {
-            if (snapshotRepository.findByRepoIdAndCapturedOn(repo.id, today) != null) continue
-            if (isInactive(repo, today, now)) {
+        // 리포마다 오늘 스냅샷을 따로 조회하지 않고, 이미 찍힌 리포 목록을 한 번에 가져온다.
+        val capturedToday = snapshotRepository.findRepoIdsCapturedOn(today).toHashSet()
+        val repos = repoRepository.findAll()
+        val inactiveIds = inactiveRepoIds(repos.filter { it.id !in capturedToday }, today, now)
+        for (repo in repos) {
+            if (repo.id in capturedToday) continue
+            if (repo.id in inactiveIds) {
                 result.inactive++
                 continue
             }
@@ -177,14 +181,25 @@ class CollectService(
         return result
     }
 
-    private fun isInactive(repo: Repo, today: LocalDate, now: Instant): Boolean {
-        if (repo.firstSeenAt.isAfter(now.minus(Duration.ofDays(INACTIVE_DAYS)))) return false
-        val before = snapshotRepository
-            .findTopByRepoIdAndCapturedOnLessThanEqualOrderByCapturedOnDesc(repo.id, today.minusDays(INACTIVE_DAYS))
-            ?: return false
-        val latest = snapshotRepository.findTopByRepoIdOrderByCapturedOnDesc(repo.id) ?: return false
-        return latest.stars <= before.stars
+    // 30일 넘게 지켜본 리포 중 30일 전보다 별이 늘지 않은 리포는 건너뛴다.
+    // 리포마다 쿼리 2번을 하던 것을, 30일 전과 최신 스냅샷을 묶음으로 한 번씩 읽도록 바꿨다.
+    private fun inactiveRepoIds(repos: List<Repo>, today: LocalDate, now: Instant): Set<Long> {
+        val watchedSince = now.minus(Duration.ofDays(INACTIVE_DAYS))
+        val ids = repos.filter { !it.firstSeenAt.isAfter(watchedSince) }.map { it.id }
+        if (ids.isEmpty()) return emptySet()
+        val before = latestPerRepo(ids, today.minusDays(INACTIVE_DAYS))
+        val latest = latestPerRepo(ids, today)
+        return ids.filterTo(HashSet<Long>()) { id ->
+            val old = before[id] ?: return@filterTo false
+            val current = latest[id] ?: return@filterTo false
+            current.stars <= old.stars
+        }
     }
+
+    private fun latestPerRepo(ids: List<Long>, day: LocalDate): Map<Long, RepoSnapshot> =
+        ids.chunked(ID_CHUNK)
+            .flatMap { snapshotRepository.findLatestPerRepoAtOrBefore(it, day) }
+            .associateBy { it.repoId }
 
     private fun fetchRepository(id: Long): GitHubRepo? {
         return try {
@@ -256,5 +271,6 @@ class CollectService(
         private const val DISCOVER_MIN_STARS = 50
         private const val DISCOVER_PER_PAGE = 100
         private const val INACTIVE_DAYS = 30L
+        private const val ID_CHUNK = 1000
     }
 }

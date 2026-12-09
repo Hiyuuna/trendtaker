@@ -70,7 +70,8 @@ class StatusController(
     fun runs(): List<RunSummary> = collectRunRepository.findTop14ByOrderByStartedAtDesc().map { it.toSummary() }
 
     private fun CollectRun.toSummary(): RunSummary {
-        val attempted = (tracked ?: 0) + (failed ?: 0)
+        // 오늘의 리포 보류 규칙과 같은 분모(이번에 가져온 것 + 실패 + 앞서 이미 찍은 것)로 보여 준다.
+        val attempted = (tracked ?: 0) + (failed ?: 0) + (alreadyCaptured ?: 0)
         return RunSummary(
             status = status,
             startedAt = startedAt,

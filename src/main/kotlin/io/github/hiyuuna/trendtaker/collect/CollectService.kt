@@ -234,6 +234,7 @@ class CollectService(
         run.discovered = result.discovered
         run.tracked = result.tracked
         run.failed = result.failed
+        run.alreadyCaptured = result.alreadyCaptured
         run.stoppedByRateLimit = result.stoppedByRateLimit
         run.error = result.discoverError?.let { shorten("discover: $it") }
         collectRunRepository.save(run)

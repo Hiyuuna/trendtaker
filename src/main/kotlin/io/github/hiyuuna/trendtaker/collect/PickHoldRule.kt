@@ -23,6 +23,7 @@ object PickHoldRule {
                 discovered = run.discovered ?: 0,
                 tracked = run.tracked ?: 0,
                 failed = run.failed ?: 0,
+                alreadyCaptured = run.alreadyCaptured ?: 0,
                 discoverError = run.error,
                 stoppedByRateLimit = run.stoppedByRateLimit == true,
             ),

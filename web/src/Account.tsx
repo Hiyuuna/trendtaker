@@ -1,5 +1,17 @@
 import { useState, type FormEvent } from 'react'
-import { AuthError, deleteAccount, login, logout, signup, useAccount } from './account'
+import {
+  AuthError,
+  changePassword,
+  deleteAccount,
+  listSessions,
+  login,
+  logout,
+  revokeOtherSessions,
+  revokeSession,
+  signup,
+  useAccount,
+  type DeviceSession,
+} from './account'
 import { useT, type Key } from './i18n'
 
 const ERROR_KEYS: Record<string, Key> = {
@@ -12,6 +24,11 @@ const ERROR_KEYS: Record<string, Key> = {
   contains_username: 'account.error.containsUsername',
   too_simple: 'account.error.tooSimple',
   common: 'account.error.common',
+  same_password: 'account.error.samePassword',
+}
+
+function day(iso: string | null) {
+  return iso ? iso.slice(0, 10).replaceAll('-', '.') : '-'
 }
 
 function Account() {
@@ -24,6 +41,10 @@ function Account() {
   const [deletePassword, setDeletePassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
+  const [sessions, setSessions] = useState<DeviceSession[] | null>(null)
 
   if (account.status === 'loading' || account.status === 'unavailable') return null
 
@@ -53,6 +74,32 @@ function Account() {
     }
   }
 
+  async function run(action: () => Promise<void>, done?: string) {
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await action()
+      if (done) setNotice(done)
+    } catch (err) {
+      setError(message(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitPasswordChange(e: FormEvent) {
+    e.preventDefault()
+    await run(async () => {
+      await changePassword(currentPassword, newPassword)
+      setCurrentPassword('')
+      setNewPassword('')
+      setSessions(null)
+    }, t('account.passwordChanged'))
+  }
+
+  const loadSessions = () => run(async () => setSessions(await listSessions()))
+
   async function remove(e: FormEvent) {
     e.preventDefault()
     if (!window.confirm(t('account.deleteConfirm'))) return
@@ -78,6 +125,79 @@ function Account() {
           </button>
         </p>
         <details className="account-delete">
+          <summary>{t('account.changePassword')}</summary>
+          <form onSubmit={submitPasswordChange}>
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              aria-label={t('account.currentPassword')}
+              placeholder={t('account.currentPassword')}
+              required
+            />
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              aria-label={t('account.newPassword')}
+              placeholder={t('account.newPassword')}
+              required
+            />
+            <p className="saved-note">{t('account.changePasswordNote', { min: account.passwordMinLength })}</p>
+            <button type="submit" className="sort" disabled={busy}>
+              {t('account.changePassword')}
+            </button>
+          </form>
+        </details>
+        <details
+          className="account-delete"
+          onToggle={(e) => {
+            if ((e.currentTarget as HTMLDetailsElement).open && sessions === null) void loadSessions()
+          }}
+        >
+          <summary>{t('account.devices')}</summary>
+          <p className="saved-note">{t('account.devicesNote')}</p>
+          {sessions && (
+            <ul className="account-sessions">
+              {sessions.map((s) => (
+                <li key={s.id}>
+                  {t('account.deviceLine', { created: day(s.createdAt), used: day(s.lastUsedAt ?? s.createdAt) })}
+                  {s.current ? (
+                    <strong> {t('account.thisDevice')}</strong>
+                  ) : (
+                    <button
+                      type="button"
+                      className="sort"
+                      disabled={busy}
+                      onClick={() => void run(async () => {
+                        await revokeSession(s.id)
+                        setSessions(await listSessions())
+                      })}
+                    >
+                      {t('account.logout')}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {sessions && sessions.length > 1 && (
+            <button
+              type="button"
+              className="sort"
+              disabled={busy}
+              onClick={() => void run(async () => {
+                await revokeOtherSessions()
+                setSessions(await listSessions())
+              }, t('account.othersLoggedOut'))}
+            >
+              {t('account.logoutOthers')}
+            </button>
+          )}
+        </details>
+        <details className="account-delete">
           <summary>{t('account.delete')}</summary>
           <form onSubmit={remove}>
             <p className="saved-note">{t('account.deleteNote')}</p>
@@ -95,6 +215,7 @@ function Account() {
             </button>
           </form>
         </details>
+        {notice && <p className="saved-note">{notice}</p>}
         {error && <p className="message">{error}</p>}
       </section>
     )

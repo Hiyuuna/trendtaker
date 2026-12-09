@@ -182,6 +182,21 @@ const DICT = {
   'account.error.tooSimple': { ko: '같은 글자가 너무 많이 반복돼요.', en: 'Too many repeated characters.' },
   'account.error.common': { ko: '너무 흔한 비밀번호예요.', en: 'That password is too common.' },
   'account.error.generic': { ko: '잠시 문제가 생겼어요. 다시 해 주세요.', en: 'Something went wrong. Please try again.' },
+  'account.error.samePassword': { ko: '지금 비밀번호와 다른 비밀번호를 넣어 주세요.', en: 'Choose a password different from the current one.' },
+  'account.changePassword': { ko: '비밀번호 바꾸기', en: 'Change password' },
+  'account.currentPassword': { ko: '지금 비밀번호', en: 'Current password' },
+  'account.newPassword': { ko: '새 비밀번호', en: 'New password' },
+  'account.changePasswordNote': {
+    ko: '새 비밀번호는 {min}자 이상이에요. 바꾸면 이 기기를 빼고 다른 기기는 모두 로그아웃돼요.',
+    en: 'Use at least {min} characters. Other devices are logged out when you change it.',
+  },
+  'account.passwordChanged': { ko: '비밀번호를 바꿨어요. 다른 기기는 모두 로그아웃됐어요.', en: 'Password changed. Other devices were logged out.' },
+  'account.devices': { ko: '로그인된 기기', en: 'Logged-in devices' },
+  'account.devicesNote': { ko: '기기 정보는 저장하지 않아서 로그인한 날과 마지막으로 쓴 날만 보여요.', en: 'We do not store device details, so only the login date and last use are shown.' },
+  'account.deviceLine': { ko: '{created} 로그인, {used} 마지막 사용', en: 'Logged in {created}, last used {used}' },
+  'account.thisDevice': { ko: '(이 기기)', en: '(this device)' },
+  'account.logoutOthers': { ko: '다른 기기 모두 로그아웃', en: 'Log out all other devices' },
+  'account.othersLoggedOut': { ko: '다른 기기를 모두 로그아웃했어요.', en: 'Logged out all other devices.' },
 } satisfies Record<string, Entry>
 
 export type Key = keyof typeof DICT

@@ -26,7 +26,7 @@ fi
 # shellcheck source=deploy/tables.sh
 source "$APP_DIR/deploy/tables.sh"
 grants=""
-for table in "${TABLES[@]}" "${STATS_VIEWS[@]}"; do
+for table in "${TABLES[@]}" "${METRICS_TABLES[@]}" "${STATS_VIEWS[@]}"; do
     grants+="GRANT SELECT ON \`@DB@\`.\`$table\` TO 'metabase'@'%';"$'\n'
 done
 

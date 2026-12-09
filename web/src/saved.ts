@@ -53,6 +53,19 @@ export function clearSaved() {
   set([])
 }
 
+// 계정에서 받아 온 목록으로 이 브라우저의 목록을 바꿀 때 쓴다.
+export function replaceSaved(next: string[]) {
+  set(next.filter((s) => NAME.test(s)).slice(0, MAX_SAVED))
+}
+
+export function getSaved() {
+  return saved
+}
+
+export function subscribeSaved(listener: () => void) {
+  return subscribe(listener)
+}
+
 export function useSaved() {
   return useSyncExternalStore(subscribe, () => saved)
 }

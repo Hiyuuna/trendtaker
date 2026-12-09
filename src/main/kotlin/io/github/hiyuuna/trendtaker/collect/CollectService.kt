@@ -102,7 +102,10 @@ class CollectService(
         var discovered = 0
         for (page in 1..discoverPages) {
             try {
-                val items = gitHubClient.searchRepositories(query, DISCOVER_PER_PAGE, page).items
+                // 탐색이 한 페이지라도 실패하면 그날 오늘의 리포를 통째로 보류하므로, 일시적인 오류는 한 번 더 해 본다.
+                val items = TransientRetry.once(TRANSIENT_RETRY_DELAY) {
+                    gitHubClient.searchRepositories(query, DISCOVER_PER_PAGE, page)
+                }.items
                 for (item in items) {
                     if (repoRepository.existsById(item.id)) continue
                     repoRepository.save(
@@ -217,10 +220,10 @@ class CollectService(
 
     private fun fetchRepository(id: Long): GitHubRepo? {
         return try {
-            gitHubClient.getRepository(id)
+            TransientRetry.once(TRANSIENT_RETRY_DELAY) { gitHubClient.getRepository(id) }
         } catch (e: GitHubRateLimitException) {
             if (!rateLimitWaiter.waitUntil(e.resetAt)) throw e
-            gitHubClient.getRepository(id)
+            TransientRetry.once(TRANSIENT_RETRY_DELAY) { gitHubClient.getRepository(id) }
         }
     }
 
@@ -287,6 +290,7 @@ class CollectService(
         private const val DISCOVER_PER_PAGE = 100
         private const val INACTIVE_DAYS = 30L
         private const val ID_CHUNK = 1000
+        private val TRANSIENT_RETRY_DELAY = Duration.ofSeconds(3)
         const val FAILURE_KEEP_DAYS = 90L
 
         // 문제가 없는데도 "()"가 붙던 일부 실패 메시지를 고치고, 걸린 시간을 같이 남긴다.

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { getSaved, replaceSaved, subscribeSaved } from './saved'
+import { getNotes, getSaved, replaceNotes, replaceSaved, subscribeNotes, subscribeSaved } from './saved'
 
 // 로그인은 담은 리포를 여러 기기에서 이어 보려고만 쓴다. 로그인하지 않아도 모든 기능을 쓸 수 있다.
 // 서버에서 로그인을 끄면(/auth/me가 404) 계정 화면을 아예 보여 주지 않는다.
@@ -78,43 +78,62 @@ export async function loadAccount() {
   }
 }
 
-async function fetchServerSaved(): Promise<string[]> {
+type ServerSaved = { repos: string[]; notes: Record<string, string> }
+
+async function fetchServerSaved(): Promise<ServerSaved> {
   const response = await send('GET', '/me/saved')
   if (!response.ok) return failure(response)
-  return ((await response.json()) as { repos: string[] }).repos
+  return (await response.json()) as ServerSaved
 }
 
 async function pushSaved(repos: string[]) {
   const response = await send('PUT', '/me/saved', { repos })
   if (!response.ok) return failure(response)
-  return ((await response.json()) as { repos: string[] }).repos
+  return (await response.json()) as ServerSaved
+}
+
+async function pushNote(fullName: string, note: string) {
+  const response = await send('PUT', '/me/notes', { fullName, note })
+  if (!response.ok) return failure(response)
+}
+
+// 계정에 마지막으로 맞춘 메모. 바뀐 메모만 서버로 보내려고 기억해 둔다.
+let syncedNotes: Record<string, string> = {}
+
+function applyServer(server: ServerSaved) {
+  syncing = true
+  replaceSaved(server.repos)
+  replaceNotes(server.notes)
+  syncedNotes = { ...getNotes() }
+  syncing = false
 }
 
 // 다른 기기에서 바꾼 목록을 받아 온다. 받아 오는 동안 생긴 변경을 다시 서버로 보내지 않게 막는다.
 async function pullSaved() {
-  const repos = await fetchServerSaved()
-  syncing = true
-  replaceSaved(repos)
-  syncing = false
+  applyServer(await fetchServerSaved())
 }
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 // 처음 로그인할 때 이 브라우저에 담아 둔 목록을 계정 목록과 합칠지 묻는다. 합치면 중복을 뺀 합집합이 된다.
+// 메모는 계정 쪽을 남기고, 계정에 메모가 없는 리포만 이 브라우저의 메모를 올린다.
 async function mergeAfterLogin(confirmMerge: (count: number) => boolean) {
   const server = await fetchServerSaved()
-  const local = getSaved()
-  const onlyLocal = local.filter((name) => !server.some((s) => same(s, name)))
+  const localNotes = { ...getNotes() }
+  const onlyLocal = getSaved().filter((name) => !server.repos.some((s) => same(s, name)))
+  let result = server
   if (onlyLocal.length > 0 && confirmMerge(onlyLocal.length)) {
-    const merged = await pushSaved([...onlyLocal, ...server])
-    syncing = true
-    replaceSaved(merged)
-    syncing = false
-  } else {
-    syncing = true
-    replaceSaved(server)
-    syncing = false
+    result = await pushSaved([...onlyLocal, ...server.repos])
+    const hasServerNote = new Set(Object.keys(result.notes).map((k) => k.toLowerCase()))
+    for (const name of result.repos) {
+      const note = localNotes[name.toLowerCase()]
+      if (note && !hasServerNote.has(name.toLowerCase())) {
+        await pushNote(name, note).catch(() => undefined)
+        result.notes[name] = note
+      }
+    }
   }
+  applyServer(result)
 }
 
 export async function signup(username: string, password: string, confirmMerge: (count: number) => boolean) {
@@ -170,6 +189,29 @@ export async function deleteAccount(password: string) {
   const min = state.status === 'loggedIn' ? state.passwordMinLength : 15
   setState({ status: 'loggedOut', passwordMinLength: min })
 }
+
+// 로그인한 동안 바뀐 메모만 서버에 보낸다. 담은 목록을 먼저 보낸 뒤라야 메모를 달 수 있어서 조금 늦게 보낸다.
+let noteTimer: ReturnType<typeof setTimeout> | undefined
+subscribeNotes(() => {
+  if (syncing || state.status !== 'loggedIn') return
+  clearTimeout(noteTimer)
+  noteTimer = setTimeout(() => {
+    const current = getNotes()
+    const names = new Set([...Object.keys(current), ...Object.keys(syncedNotes)])
+    const repos = getSaved()
+    for (const key of names) {
+      if ((current[key] ?? '') === (syncedNotes[key] ?? '')) continue
+      const name = repos.find((r) => r.toLowerCase() === key)
+      if (!name) continue
+      pushNote(name, current[key] ?? '').then(
+        () => {
+          syncedNotes = { ...syncedNotes, [key]: current[key] ?? '' }
+        },
+        () => undefined,
+      )
+    }
+  }, 1200)
+})
 
 // 로그인한 동안에는 담기, 빼기를 할 때마다 목록 전체를 서버에 보낸다. 연달아 누르면 마지막 것만 보낸다.
 subscribeSaved(() => {

@@ -41,8 +41,10 @@ export function isSaved(fullName: string) {
 
 // 새로 담은 리포가 위에 오게 앞에 넣는다.
 export function toggleSaved(fullName: string) {
-  if (isSaved(fullName)) set(saved.filter((s) => !same(s, fullName)))
-  else if (saved.length < MAX_SAVED && NAME.test(fullName)) set([fullName, ...saved])
+  if (isSaved(fullName)) {
+    set(saved.filter((s) => !same(s, fullName)))
+    if (notes[fullName.toLowerCase()]) setNote(fullName, '')
+  } else if (saved.length < MAX_SAVED && NAME.test(fullName)) set([fullName, ...saved])
 }
 
 export function removeSaved(fullName: string) {
@@ -64,6 +66,74 @@ export function getSaved() {
 
 export function subscribeSaved(listener: () => void) {
   return subscribe(listener)
+}
+
+// 담은 리포마다 나만 보는 메모. 이 브라우저에만 저장하고, 로그인하면 계정에도 저장한다(account.ts).
+const NOTES_KEY = 'trendtaker.notes'
+export const MAX_NOTE = 500
+let notes: Record<string, string> = loadNotes()
+const noteListeners = new Set<() => void>()
+
+function loadNotes(): Record<string, string> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(NOTES_KEY) ?? '{}')
+    if (!parsed || typeof parsed !== 'object') return {}
+    return Object.fromEntries(
+      Object.entries(parsed as Record<string, unknown>).filter(
+        (e): e is [string, string] => typeof e[1] === 'string' && NAME.test(e[0]),
+      ),
+    )
+  } catch {
+    return {}
+  }
+}
+
+function setNotes(next: Record<string, string>) {
+  notes = next
+  try {
+    localStorage.setItem(NOTES_KEY, JSON.stringify(next))
+  } catch {
+    // 저장하지 못해도 이번 화면에는 적용됨
+  }
+  noteListeners.forEach((l) => l())
+}
+
+const key = (fullName: string) => fullName.toLowerCase()
+
+export function noteOf(fullName: string) {
+  return notes[key(fullName)] ?? ''
+}
+
+export function setNote(fullName: string, text: string) {
+  const trimmed = text.trim().slice(0, MAX_NOTE)
+  const next = { ...notes }
+  if (trimmed) next[key(fullName)] = trimmed
+  else delete next[key(fullName)]
+  setNotes(next)
+}
+
+export function getNotes() {
+  return notes
+}
+
+// 계정에서 받아 온 메모로 바꿀 때 쓴다.
+export function replaceNotes(next: Record<string, string>) {
+  setNotes(Object.fromEntries(Object.entries(next).map(([k, v]) => [key(k), v])))
+}
+
+export function subscribeNotes(listener: () => void) {
+  noteListeners.add(listener)
+  return () => noteListeners.delete(listener)
+}
+
+export function useNotes() {
+  return useSyncExternalStore(
+    (listener) => {
+      noteListeners.add(listener)
+      return () => noteListeners.delete(listener)
+    },
+    () => notes,
+  )
 }
 
 export function useSaved() {

@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 // 쿠키나 로그인 정보와 묶지 않는다. 서버는 지금 보고 있는 탭 수가 적으면 숫자를 주지 않는다.
 const INTERVAL_MS = 60_000
 
-let online: number | null = null
+let online: { count: number; members: number | null } | null = null
 const listeners = new Set<() => void>()
 
 function tabId() {
@@ -30,10 +30,11 @@ async function beat(id: string) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
       cache: 'no-store',
+      credentials: 'same-origin',
     })
     if (!response.ok) return
-    const body = (await response.json()) as { online: number | null; shown: boolean }
-    online = body.shown ? body.online : null
+    const body = (await response.json()) as { online: number | null; shown: boolean; members?: number | null }
+    online = body.shown && body.online != null ? { count: body.online, members: body.members ?? null } : null
     listeners.forEach((l) => l())
   } catch {
     // 신호를 못 보내도 화면에는 아무 영향이 없다.

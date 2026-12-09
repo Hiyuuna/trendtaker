@@ -1,6 +1,8 @@
 package io.github.hiyuuna.trendtaker.presence
 
 import io.github.hiyuuna.trendtaker.auth.AttemptLimiter
+import io.github.hiyuuna.trendtaker.auth.AuthController
+import io.github.hiyuuna.trendtaker.auth.AuthService
 import io.github.hiyuuna.trendtaker.auth.ClientIp
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
@@ -22,7 +24,7 @@ import java.time.LocalDate
 
 data class Beat(val id: String = "")
 
-data class PresenceResponse(val online: Int?, val shown: Boolean)
+data class PresenceResponse(val online: Int?, val shown: Boolean, val members: Int? = null)
 
 @Service
 class PresenceService(
@@ -36,17 +38,21 @@ class PresenceService(
     private val beatsPerIp = AttemptLimiter(limit = 30, window = Duration.ofMinutes(1))
 
     /** 적을 때는 숫자를 내보내지 않는다. 화면이 "지금 1명"으로 조용해 보이지 않게 하려는 것이다. */
-    fun beat(id: String, ip: String): PresenceResponse? {
+    fun beat(id: String, ip: String, memberId: Long? = null): PresenceResponse? {
         if (!PresenceTracker.isValidId(id)) return null
         if (beatsPerIp.isBlocked(ip)) return response(tracker.onlineNow())
         beatsPerIp.record(ip)
-        val (online, finished) = tracker.beat(id)
+        val (online, finished) = tracker.beat(id, memberId)
         finished?.let(::save)
         return response(online)
     }
 
-    private fun response(online: Int) =
-        if (online >= publicMin) PresenceResponse(online, true) else PresenceResponse(null, false)
+    /** 전체가 적으면 아무 숫자도 내보내지 않는다. 회원 수는 한 명 이상일 때만 붙인다. */
+    private fun response(online: Int): PresenceResponse {
+        if (online < publicMin) return PresenceResponse(null, false)
+        val members = tracker.membersNow().takeIf { it > 0 }
+        return PresenceResponse(online, true, members)
+    }
 
     /** 서버를 다시 켜도 그날 숫자가 줄지 않게, 저장할 때는 더 큰 값을 남긴다. */
     fun save(count: DayCount) {
@@ -78,11 +84,14 @@ class PresenceService(
 }
 
 @RestController
-class PresenceController(private val presenceService: PresenceService) {
+class PresenceController(private val presenceService: PresenceService, private val authService: AuthService) {
 
     @PostMapping("/presence")
     fun beat(@RequestBody body: Beat, request: HttpServletRequest): ResponseEntity<PresenceResponse> {
-        val response = presenceService.beat(body.id, ClientIp.of(request))
+        // 로그인 쿠키가 있으면 회원으로 센다. 누가 보고 있는지는 저장하지도 내보내지도 않는다.
+        val token = request.cookies?.firstOrNull { it.name == AuthController.COOKIE }?.value?.takeIf { it.isNotBlank() }
+        val memberId = token?.let { authService.accountOf(it)?.id }
+        val response = presenceService.beat(body.id, ClientIp.of(request), memberId)
             ?: return ResponseEntity.status(HttpStatus.BAD_REQUEST).cacheControl(CacheControl.noStore()).build()
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response)
     }

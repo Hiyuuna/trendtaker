@@ -28,15 +28,23 @@ class PresenceTracker(
         .ticker(ticker)
         .build()
 
+    // 회원은 탭이 아니라 계정 단위로 센다. 계정 번호도 메모리에만 있고 2분 뒤 사라진다.
+    private val members: Cache<Long, Boolean> = Caffeine.newBuilder()
+        .expireAfterWrite(online)
+        .maximumSize(maxDailyIds.toLong())
+        .ticker(ticker)
+        .build()
+
     private var day: LocalDate = today()
     private var todayIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private var peak = 0
 
     /** 신호 하나를 받고 지금 보고 있는 탭 수를 돌려준다. 날이 바뀌었으면 어제 숫자를 돌려준다(저장용). */
     @Synchronized
-    fun beat(id: String): Pair<Int, DayCount?> {
+    fun beat(id: String, memberId: Long? = null): Pair<Int, DayCount?> {
         val finished = rollOver()
         active.put(id, true)
+        memberId?.let { members.put(it, true) }
         if (todayIds.size < maxDailyIds) todayIds += id
         val now = onlineNow()
         if (now > peak) peak = now
@@ -47,6 +55,12 @@ class PresenceTracker(
     fun onlineNow(): Int {
         active.cleanUp()
         return active.estimatedSize().toInt()
+    }
+
+    @Synchronized
+    fun membersNow(): Int {
+        members.cleanUp()
+        return members.estimatedSize().toInt()
     }
 
     /** 저장할 오늘 숫자. 날이 바뀌었으면 끝난 어제 숫자도 같이 준다. */

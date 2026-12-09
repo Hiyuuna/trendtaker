@@ -66,6 +66,7 @@ const DICT = {
   'footer.dataDate': { ko: '데이터 기준 {date}', en: 'Data as of {date}' },
   'footer.stale': { ko: '갱신 지연', en: 'Update delayed' },
   'footer.online': { ko: '지금 {count}명이 보고 있어요', en: '{count} people viewing now' },
+  'footer.onlineMembers': { ko: '그중 회원 {count}명', en: 'including {count} members' },
   'community.notices': { ko: '공지', en: 'Notices' },
   'community.noNotices': { ko: '아직 공지가 없어요.', en: 'No notices yet.' },
   'community.send': { ko: '건의, 제보, 질문 보내기', en: 'Send feedback or a question' },

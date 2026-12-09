@@ -60,6 +60,22 @@ class PresenceTrackerTest {
     }
 
     @Test
+    fun membersAreCountedOncePerAccount() {
+        val time = FakeTime(Instant.parse("2099-05-01T10:00:00Z"))
+        val tracker = PresenceTracker(clock = time, ticker = time)
+
+        tracker.beat(id(1), memberId = 7)
+        tracker.beat(id(2), memberId = 7)
+        tracker.beat(id(3), memberId = 8)
+        tracker.beat(id(4))
+
+        assertEquals(4, tracker.onlineNow())
+        assertEquals(2, tracker.membersNow())
+        time.advance(Duration.ofMinutes(3))
+        assertEquals(0, tracker.membersNow())
+    }
+
+    @Test
     fun onlyRandomLookingIdsAreAccepted() {
         assertTrue(PresenceTracker.isValidId("aZ09_-aZ09_-aZ09"))
         assertFalse(PresenceTracker.isValidId("short"))

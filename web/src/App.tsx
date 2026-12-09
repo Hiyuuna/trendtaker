@@ -396,7 +396,12 @@ function App() {
         ) : (
           <span>{t('footer.none')}</span>
         )}
-        {onlineNow != null && <span>{t('footer.online', { count: onlineNow })}</span>}
+        {onlineNow != null && (
+          <span>
+            {t('footer.online', { count: onlineNow.count })}
+            {onlineNow.members != null && `, ${t('footer.onlineMembers', { count: onlineNow.members })}`}
+          </span>
+        )}
         <span className="footer-links">
           <a href={language ? `/feed.xml?language=${encodeURIComponent(language)}` : '/feed.xml'}>
             {language ? `${language} RSS` : 'RSS'}

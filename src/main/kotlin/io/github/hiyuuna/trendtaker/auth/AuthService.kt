@@ -140,6 +140,18 @@ class AuthService(
 
     fun savedRepos(account: Account): List<String> = store.savedRepos(account.id)
 
+    fun savedNotes(account: Account): Map<String, String> = store.savedNotes(account.id)
+
+    /**
+     * 담은 리포에 나만 보는 메모를 단다. 빈 메모는 지운다. 너무 길거나 담지 않은 리포면 false.
+     * 메모는 화면에서 글자 그대로만 보여 주므로 HTML을 따로 거르지 않는다.
+     */
+    fun setNote(account: Account, fullName: String, note: String?): Boolean {
+        val text = note?.trim()?.takeIf { it.isNotEmpty() }
+        if (text != null && text.codePointCount(0, text.length) > MAX_NOTE) return false
+        return store.setNote(account.id, fullName.trim(), text) > 0
+    }
+
     /** 잘못된 이름과 중복을 빼고 앞에서부터 최대 개수까지만 저장한다. 저장한 목록을 돌려준다. */
     fun replaceSavedRepos(account: Account, names: List<String>, now: Instant = Instant.now()): List<String> {
         val valid = names.map { it.trim() }
@@ -162,6 +174,7 @@ class AuthService(
     companion object {
         const val TOKEN_BYTES = 32
         const val MAX_SAVED = 200
+        const val MAX_NOTE = 500
 
         fun hashToken(token: String): ByteArray =
             MessageDigest.getInstance("SHA-256").digest(token.toByteArray(Charsets.US_ASCII))

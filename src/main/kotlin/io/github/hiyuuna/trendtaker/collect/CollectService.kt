@@ -12,6 +12,7 @@ import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import io.github.hiyuuna.trendtaker.trend.TrendCache
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.web.client.HttpStatusCodeException
 import java.time.Duration
@@ -19,6 +20,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.concurrent.atomic.AtomicBoolean
+
+/** 수집이 끝났다는 알림. 성공, 일부 실패, 예외 모두 보낸다. 검색 색인처럼 수집 뒤에 다시 만들 것들이 받는다. */
+class CollectFinishedEvent
 
 data class CollectResult(
     val discovered: Int,
@@ -40,6 +44,7 @@ class CollectService(
     private val trendCache: TrendCache,
     private val slackNotifier: SlackNotifier,
     private val dailyPickService: DailyPickService,
+    private val eventPublisher: ApplicationEventPublisher,
     @Value("\${collect.discover-pages:5}") private val discoverPages: Int,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -52,6 +57,7 @@ class CollectService(
             return collectOnce(now)
         } finally {
             running.set(false)
+            eventPublisher.publishEvent(CollectFinishedEvent())
         }
     }
 

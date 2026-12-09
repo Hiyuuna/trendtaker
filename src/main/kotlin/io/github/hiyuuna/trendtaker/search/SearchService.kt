@@ -1,5 +1,6 @@
 package io.github.hiyuuna.trendtaker.search
 
+import io.github.hiyuuna.trendtaker.collect.CollectFinishedEvent
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.trend.TrendService
 import org.slf4j.LoggerFactory
@@ -17,7 +18,8 @@ class SearchService(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    @EventListener(ApplicationReadyEvent::class)
+    // 예약 수집과 수동 수집 모두 끝나면 색인을 다시 만든다. 예전에는 예약 수집 쪽에서만 불렀다.
+    @EventListener(ApplicationReadyEvent::class, CollectFinishedEvent::class)
     fun refresh() {
         try {
             val stats = trendService.latestStats()

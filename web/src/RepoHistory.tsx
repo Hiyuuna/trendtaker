@@ -46,7 +46,7 @@ function Chart({
   return (
     <>
       <p className="history-summary">
-        {points[0].date} → {lastDate} · {t('chart.days', { days: points.length })}{' '}
+        {points[0].date} → {lastDate}, {t('chart.days', { days: points.length })}{' '}
         <span className="gained">+{numberFormat.format(gained)}</span>
       </p>
       <svg className="history-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('chart.aria', { name: fullName })}>
@@ -101,7 +101,7 @@ function RankHistory({ detail }: { detail: RepoDetail }) {
     <section className="detail-ranks">
       <p className="history-summary">
         {t('ranks.summary', { days: detail.ranks.length, ranked: detail.rankedDays })}
-        {detail.bestRank && ` · ${t('ranks.best', { rank: detail.bestRank })}`}
+        {detail.bestRank && `, ${t('ranks.best', { rank: detail.bestRank })}`}
       </p>
       <ol className="rank-days">
         {detail.ranks.map((r) => (

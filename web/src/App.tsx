@@ -193,7 +193,7 @@ function App() {
           <p className="period">
             {shown.from} → {shown.to}
             {view === 'month' && spanDays(shown.from, shown.to) < MONTH_DAYS &&
-              ` · ${t('period.partial', { days: spanDays(shown.from, shown.to) })}`}
+              `, ${t('period.partial', { days: spanDays(shown.from, shown.to) })}`}
           </p>
         )}
         {!loading && view !== 'rising' && !standalone && sort === 'interest' && trend?.watcherWeight != null && trend.watcherWeight > 0 && (
@@ -228,7 +228,7 @@ function App() {
 
       {latestPick && view !== 'pick' && (
         <button type="button" className="pick-teaser" onClick={openPick}>
-          ↑ {t('pick.today')} <span className="pick-teaser-name">{latestPick.fullName}</span> ·{' '}
+          ↑ {t('pick.today')} <span className="pick-teaser-name">{latestPick.fullName}</span>,{' '}
           {latestPick.source === 'rising' && latestPick.ratio != null
             ? t('pick.risingTeaser', { ratio: latestPick.ratio.toFixed(1) })
             : t('pick.dailyTeaser', { rank: latestPick.sourceRank })}
@@ -376,13 +376,13 @@ function App() {
       <footer className="footer">
         {lastCollect ? (
           <span>
-            {t('footer.last', { time: formatTime(lastCollect.finishedAt ?? lastCollect.startedAt, locale) })} ·{' '}
+            {t('footer.last', { time: formatTime(lastCollect.finishedAt ?? lastCollect.startedAt, locale) })},{' '}
             {lastCollect.status}
-            {lastCollect.tracked != null && ` · ${t('footer.tracked', { count: numberFormat.format(lastCollect.tracked) })}`}
-            {freshness?.dataDate && ` · ${t('footer.dataDate', { date: freshness.dataDate })}`}
+            {lastCollect.tracked != null && `, ${t('footer.tracked', { count: numberFormat.format(lastCollect.tracked) })}`}
+            {freshness?.dataDate && `, ${t('footer.dataDate', { date: freshness.dataDate })}`}
             {freshness?.stale && (
               <>
-                {' · '}
+                {', '}
                 <span className="footer-stale">{t('footer.stale')}</span>
               </>
             )}

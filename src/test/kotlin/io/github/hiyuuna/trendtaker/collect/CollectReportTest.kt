@@ -3,6 +3,8 @@ package io.github.hiyuuna.trendtaker.collect
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class CollectReportTest {
 
@@ -41,5 +43,13 @@ class CollectReportTest {
             "재수집 완료: 추적 9개, 이미 수집 990개, 새로 발견 0개, 실패 0개, 소요 3분 12초",
             CollectService.reportMessage(CollectResult(discovered = 0, tracked = 9, failed = 0, alreadyCaptured = 990), elapsed),
         )
+    }
+
+    @Test
+    fun onlyCollectionWithoutAnyProblemIsClean() {
+        assertTrue(CollectService.isClean(CollectResult(discovered = 3, tracked = 100, failed = 0)))
+        assertFalse(CollectService.isClean(CollectResult(discovered = 0, tracked = 98, failed = 2)))
+        assertFalse(CollectService.isClean(CollectResult(discovered = 0, tracked = 10, failed = 0, discoverError = "down")))
+        assertFalse(CollectService.isClean(CollectResult(discovered = 0, tracked = 10, failed = 0, stoppedByRateLimit = true)))
     }
 }

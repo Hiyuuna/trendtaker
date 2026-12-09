@@ -119,20 +119,24 @@ jobs:
         if: always()
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_ALERT_WEBHOOK_URL: ${{ secrets.SLACK_ALERT_WEBHOOK_URL }}
           JOB_STATUS: ${{ job.status }}
           LATEST: ${{ steps.tags.outputs.latest }}
         run: |
-          [ -n "$SLACK_WEBHOOK_URL" ] || exit 0
           short=${GITHUB_SHA:0:7}
+          # 정상은 기록 채널, 실패와 latest 누락은 장애 채널(없으면 기록 채널)로 보낸다.
+          url=${SLACK_ALERT_WEBHOOK_URL:-$SLACK_WEBHOOK_URL}
           if [ "$JOB_STATUS" != "success" ]; then
             text="이미지 빌드 실패: $short"
           elif [ "$LATEST" = "true" ]; then
             text="이미지 준비됨: $short (latest, 5분 안에 서버가 받음)"
+            url=$SLACK_WEBHOOK_URL
           else
             text="이미지 준비됨: $short (latest 아님, main 최신 커밋이 아니라 서버는 받지 않음)"
           fi
-          jq -n --arg text "$text" '{text: $text}' |
-            curl -fsS -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL" > /dev/null || echo "Slack 알림 실패"
+          [ -n "$url" ] || exit 0
+          jq -n --arg text "[trendtaker] $text" '{text: $text}' |
+            curl -fsS -X POST -H 'Content-Type: application/json' --data @- "$url" > /dev/null || echo "Slack 알림 실패"
 
   # 올린 이미지를 Trivy로 검사해서 결과를 저장소 Security 탭에 올린다. 배포는 막지 않는다.
   image-scan:

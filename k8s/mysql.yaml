@@ -32,6 +32,9 @@ spec:
           args:
             - --character-set-server=utf8mb4
             - --collation-server=utf8mb4_0900_ai_ci
+            - --slow-query-log=ON
+            - --long-query-time=0.5
+            - --log-output=TABLE
           env:
             - name: TZ
               value: UTC

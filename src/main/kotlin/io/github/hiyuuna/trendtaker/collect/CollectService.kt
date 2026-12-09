@@ -202,11 +202,7 @@ class CollectService(
         if (ids.isEmpty()) return emptySet()
         val before = latestPerRepo(ids, today.minusDays(INACTIVE_DAYS))
         val latest = latestPerRepo(ids, today)
-        return ids.filterTo(HashSet<Long>()) { id ->
-            val old = before[id] ?: return@filterTo false
-            val current = latest[id] ?: return@filterTo false
-            current.stars <= old.stars
-        }
+        return ids.filterTo(HashSet<Long>()) { id -> isInactive(before[id], latest[id], today) }
     }
 
     // API 한도로 중간에 멈추면 뒤쪽 리포는 그날 빠진다. 그래서 순위에 영향이 큰 리포(최근 7일 별 증가가 큰 리포)부터,
@@ -293,6 +289,18 @@ class CollectService(
 
     companion object {
         private const val PRIORITY_DAYS = 7L
+        const val RECHECK_DAYS = 7L
+
+        /**
+         * 30일 전보다 별이 늘지 않았으면 건너뛴다. 그런데 건너뛰면 새 스냅샷이 없어서, 30일 뒤에는 "최신"과 "30일 전"이
+         * 같은 옛 스냅샷이 되어 영원히 건너뛰게 된다(다시 떠도 모른다). 그래서 최신 스냅샷이 RECHECK_DAYS보다 오래됐으면
+         * 한 번 다시 가져온다. 비활성 리포 하나당 일주일에 한 번만 요청이 더 든다.
+         */
+        fun isInactive(old: RepoSnapshot?, current: RepoSnapshot?, today: LocalDate): Boolean {
+            if (old == null || current == null) return false
+            if (current.capturedOn.isBefore(today.minusDays(RECHECK_DAYS))) return false
+            return current.stars <= old.stars
+        }
 
         /** 최근 별 증가량은 가장 최근 스냅샷과 7일 전 스냅샷의 차이다. 기록이 모자란 리포는 0으로 본다. */
         fun priorityTargets(

@@ -41,7 +41,7 @@ for template in "$APP_DIR"/deploy/cron/*; do
 done
 
 # .env 계열은 비밀번호와 토큰이 들어 있어 주인만 읽게 한다.
-for file in .env .env.alert .env.backup .env.deploy; do
+for file in .env .env.alert .env.backup .env.deploy .env.metabase; do
     if [[ -f "$APP_DIR/$file" ]]; then
         chmod 600 "$APP_DIR/$file"
     elif [[ "$file" == .env ]]; then

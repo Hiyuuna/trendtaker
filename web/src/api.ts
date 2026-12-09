@@ -8,6 +8,9 @@ export type TrendItem = {
   forksGained: number
   issuesGained: number
   watchersGained: number | null
+  language?: string | null
+  topics?: string[]
+  description?: string | null
 }
 
 export type TrendPeriod = 'day' | 'week' | 'month'

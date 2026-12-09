@@ -51,7 +51,7 @@ class TrendService(
             TrendItem(
                 index + 1, repo.fullName, repo.htmlUrl, gain.stars, gain.gained,
                 previousRanks[gain.repoId], gain.forksGained, gain.issuesGained, gain.watchersGained,
-                repo.language, repo.topics,
+                repo.language, repo.topics, repo.description,
             )
         }
         return TrendResponse(label, from, to, items, previousFrom, sortLabel, current.watcherWeight, language)

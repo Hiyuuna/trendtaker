@@ -29,4 +29,6 @@ data class TrendItem(
     val watchersGained: Int? = null,
     val language: String? = null,
     val topics: List<String> = emptyList(),
+    // 순위만 보고는 무슨 리포인지 알기 어려워서, 상세 요청 없이 미리보기를 띄울 수 있게 설명을 같이 준다.
+    val description: String? = null,
 )

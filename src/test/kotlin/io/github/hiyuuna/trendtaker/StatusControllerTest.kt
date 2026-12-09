@@ -128,4 +128,27 @@ class StatusControllerTest(@Autowired val mockMvc: MockMvc) {
             jsonPath("$.freshness.stale") { value(true) }
         }
     }
+
+    @Test
+    fun runsShowFailureRatioAndDuration() {
+        given(collectRunRepository.findTop14ByOrderByStartedAtDesc()).willReturn(
+            listOf(
+                CollectRun(
+                    startedAt = Instant.parse("2026-12-08T00:05:00Z"),
+                    status = CollectStatus.PARTIAL,
+                    finishedAt = Instant.parse("2026-12-08T00:15:30Z"),
+                    tracked = 90,
+                    failed = 10,
+                    error = "secret detail",
+                ),
+            ),
+        )
+
+        mockMvc.get("/status/runs").andExpect {
+            status { isOk() }
+            jsonPath("$[0].failureRatio") { value(0.1) }
+            jsonPath("$[0].durationSeconds") { value(630) }
+            jsonPath("$[0].error") { doesNotExist() }
+        }
+    }
 }

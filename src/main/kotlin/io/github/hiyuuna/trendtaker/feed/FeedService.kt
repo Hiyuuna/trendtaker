@@ -22,34 +22,36 @@ class FeedService(
     private val baseUrl = publicUrl.trimEnd('/')
     private val numberFormat = NumberFormat.getIntegerInstance(Locale.US)
 
-    fun weekly(language: String? = null): String {
-        val weeks = recentWeeks(language)
+    fun weekly(language: String? = null, topic: String? = null): String {
+        val weeks = recentWeeks(language, topic)
         val writer = StringWriter()
         val xml = XMLOutputFactory.newInstance().createXMLStreamWriter(writer)
         xml.writeStartDocument("UTF-8", "1.0")
         xml.writeStartElement("feed")
         xml.writeDefaultNamespace(ATOM)
-        element(xml, "id", feedId(language))
-        element(xml, "title", if (language == null) "trendtaker weekly" else "trendtaker weekly - $language")
+        element(xml, "id", feedId(language, topic))
+        element(xml, "title", listOfNotNull("trendtaker weekly", language, topic?.let { "#$it" }).joinToString(" - "))
         element(xml, "subtitle", "GitHub repositories that gained the most stars this week")
         element(xml, "updated", timestamp(weeks.firstOrNull()?.to ?: LocalDate.EPOCH))
-        link(xml, "self", feedUrl(language))
+        link(xml, "self", feedUrl(language, topic))
         link(xml, "alternate", "$baseUrl/")
         xml.writeStartElement("author")
         element(xml, "name", "trendtaker")
         xml.writeEndElement()
-        weeks.forEach { entry(xml, it, language) }
+        weeks.forEach { entry(xml, it, language, topic) }
         xml.writeEndElement()
         xml.writeEndDocument()
         xml.close()
         return writer.toString()
     }
 
-    private fun recentWeeks(language: String?): List<TrendResponse> {
+    // 토픽 피드는 주간 상위 100개 중 그 토픽이 붙은 리포만 남겨서 TOP개를 보여 준다.
+    private fun recentWeeks(language: String?, topic: String?): List<TrendResponse> {
         val weeks = mutableListOf<TrendResponse>()
         var date: LocalDate? = null
         repeat(WEEKS) {
-            val week = trendService.trending(TOP, date, TrendPeriod.WEEK, TrendSort.GAINED, language)
+            val fetched = trendService.trending(if (topic == null) TOP else TrendService.MAX_LIMIT, date, TrendPeriod.WEEK, TrendSort.GAINED, language)
+            val week = if (topic == null) fetched else fetched.copy(items = fetched.items.filter { topic in it.topics }.take(TOP))
             val to = week.to ?: return weeks
             val from = week.from ?: return weeks
             if (weeks.any { it.to == to }) return weeks
@@ -59,9 +61,9 @@ class FeedService(
         return weeks
     }
 
-    private fun entry(xml: XMLStreamWriter, week: TrendResponse, language: String?) {
+    private fun entry(xml: XMLStreamWriter, week: TrendResponse, language: String?, topic: String?) {
         xml.writeStartElement("entry")
-        element(xml, "id", "${feedId(language)}:${week.to}")
+        element(xml, "id", "${feedId(language, topic)}:${week.to}")
         element(xml, "title", "Weekly trending ${week.from} to ${week.to}")
         element(xml, "updated", timestamp(week.to!!))
         link(xml, "alternate", "$baseUrl/")
@@ -101,11 +103,15 @@ class FeedService(
         xml.writeAttribute("href", href)
     }
 
-    private fun feedUrl(language: String?) =
-        if (language == null) "$baseUrl/feed.xml"
-        else "$baseUrl/feed.xml?language=${URLEncoder.encode(language, Charsets.UTF_8)}"
+    private fun feedUrl(language: String?, topic: String? = null): String {
+        val params = listOfNotNull(
+            language?.let { "language=${URLEncoder.encode(it, Charsets.UTF_8)}" },
+            topic?.let { "topic=${URLEncoder.encode(it, Charsets.UTF_8)}" },
+        )
+        return if (params.isEmpty()) "$baseUrl/feed.xml" else "$baseUrl/feed.xml?${params.joinToString("&")}"
+    }
 
-    private fun feedId(language: String?) = feedUrl(language)
+    private fun feedId(language: String?, topic: String? = null) = feedUrl(language, topic)
 
     private fun timestamp(day: LocalDate) = "${day}T00:00:00Z"
 

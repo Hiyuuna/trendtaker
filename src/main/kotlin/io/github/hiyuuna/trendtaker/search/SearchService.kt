@@ -1,5 +1,7 @@
 package io.github.hiyuuna.trendtaker.search
 
+import io.github.hiyuuna.trendtaker.algo.Text
+import io.github.hiyuuna.trendtaker.algo.Trie
 import io.github.hiyuuna.trendtaker.collect.CollectFinishedEvent
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.trend.TrendService
@@ -17,6 +19,13 @@ class SearchService(
     @Value("\${search.trend-weight:1.0}") private val trendWeight: Float,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
+
+    // 자동완성(트라이)과 오타 교정용 단어 목록. 색인을 다시 만들 때 같이 바꾼다.
+    @Volatile
+    private var suggestions = Trie()
+
+    @Volatile
+    private var dictionary: Set<String> = emptySet()
 
     // 예약 수집과 수동 수집 모두 끝나면 색인을 다시 만든다. 예전에는 예약 수집 쪽에서만 불렀다.
     @EventListener(ApplicationReadyEvent::class, CollectFinishedEvent::class)
@@ -37,6 +46,13 @@ class SearchService(
                 )
             }
             searchIndex.rebuild(docs)
+            suggestions = Trie().apply {
+                docs.forEach { doc ->
+                    insert(doc.fullName, doc.stars.toLong())
+                    insert(doc.fullName, doc.stars.toLong(), key = doc.fullName.substringAfter('/'))
+                }
+            }
+            dictionary = docs.flatMap { doc -> doc.topics + Text.tokens(doc.fullName.substringAfter('/').replace('-', ' ')) }.toSet()
             log.info("search index rebuilt: {} repos", docs.size)
         } catch (e: Exception) {
             log.warn("search index rebuild failed", e)
@@ -46,10 +62,17 @@ class SearchService(
     fun search(query: String, limit: Int, language: String?, trend: Boolean = true): SearchResponse {
         val weight = if (trend) trendWeight else 0f
         val items = searchIndex.search(query, limit.coerceIn(1, MAX_LIMIT), language, weight)
-        return SearchResponse(query, items, trend)
+        val didYouMean = if (items.isEmpty()) Text.closeMatches(query, dictionary, DID_YOU_MEAN) else emptyList()
+        return SearchResponse(query, items, trend, didYouMean)
     }
+
+    /** 리포 이름 앞부분으로 자동완성 후보를 별 많은 순서로 돌려준다. owner/name과 name 둘 다로 찾을 수 있다. */
+    fun suggest(prefix: String, limit: Int): List<String> =
+        suggestions.complete(prefix.trim(), limit.coerceIn(1, MAX_SUGGESTIONS))
 
     companion object {
         const val MAX_LIMIT = 100
+        const val MAX_SUGGESTIONS = 10
+        private const val DID_YOU_MEAN = 3
     }
 }

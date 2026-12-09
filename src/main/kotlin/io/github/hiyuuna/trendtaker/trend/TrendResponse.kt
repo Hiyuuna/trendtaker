@@ -27,4 +27,6 @@ data class TrendItem(
     val forksGained: Int = 0,
     val issuesGained: Int = 0,
     val watchersGained: Int? = null,
+    val language: String? = null,
+    val topics: List<String> = emptyList(),
 )

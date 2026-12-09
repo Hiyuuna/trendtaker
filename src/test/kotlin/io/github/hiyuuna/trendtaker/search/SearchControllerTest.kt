@@ -78,4 +78,22 @@ class SearchControllerTest(@Autowired val mockMvc: MockMvc) {
             jsonPath("$.trend") { value(false) }
         }
     }
+
+    @Test
+    fun suggestReturnsCompletions() {
+        given(searchService.suggest("rea", 8)).willReturn(listOf("facebook/react"))
+
+        mockMvc.get("/search/suggest?prefix=rea").andExpect {
+            status { isOk() }
+            jsonPath("$[0]") { value("facebook/react") }
+        }
+    }
+
+    @Test
+    fun blankSuggestPrefixReturnsEmptyList() {
+        mockMvc.get("/search/suggest") { param("prefix", "  ") }.andExpect {
+            status { isOk() }
+            jsonPath("$") { isEmpty() }
+        }
+    }
 }

@@ -28,6 +28,18 @@ data class LastCollect(
     val failed: Int?,
 )
 
+/** 수집 현황 화면용 실행 기록 한 줄. 오류 문구는 /status와 마찬가지로 내보내지 않는다. */
+data class RunSummary(
+    val status: CollectStatus,
+    val startedAt: Instant,
+    val finishedAt: Instant?,
+    val tracked: Int?,
+    val failed: Int?,
+    val discovered: Int?,
+    val failureRatio: Double?,
+    val durationSeconds: Long?,
+)
+
 data class Freshness(
     val dataDate: LocalDate?,
     val lastSuccessAt: Instant?,
@@ -50,6 +62,24 @@ class StatusController(
             time = now,
             lastCollect = collectRunRepository.findTopByOrderByStartedAtDesc()?.toLastCollect(),
             freshness = freshness(now),
+        )
+    }
+
+    /** 최근 14번의 수집 기록. 실패율과 걸린 시간을 같이 계산해 준다. */
+    @GetMapping("/status/runs")
+    fun runs(): List<RunSummary> = collectRunRepository.findTop14ByOrderByStartedAtDesc().map { it.toSummary() }
+
+    private fun CollectRun.toSummary(): RunSummary {
+        val attempted = (tracked ?: 0) + (failed ?: 0)
+        return RunSummary(
+            status = status,
+            startedAt = startedAt,
+            finishedAt = finishedAt,
+            tracked = tracked,
+            failed = failed,
+            discovered = discovered,
+            failureRatio = if (attempted == 0) null else (failed ?: 0).toDouble() / attempted,
+            durationSeconds = finishedAt?.let { Duration.between(startedAt, it).seconds },
         )
     }
 

@@ -11,7 +11,9 @@ import org.springframework.http.ResponseCookie
 import org.springframework.http.ResponseEntity
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -21,6 +23,10 @@ import java.time.Duration
 data class Credentials(val username: String = "", val password: String = "")
 
 data class PasswordConfirm(val password: String = "")
+
+data class PasswordChange(val currentPassword: String = "", val newPassword: String = "")
+
+data class SessionView(val id: Long, val createdAt: java.time.Instant, val lastUsedAt: java.time.Instant?, val current: Boolean)
 
 data class SavedList(val repos: List<String> = emptyList())
 
@@ -84,6 +90,48 @@ class AuthController(
         val account = authService.accountOf(tokenOf(request)) ?: return error(HttpStatus.UNAUTHORIZED, "not_logged_in")
         if (!authService.deleteAccount(account, body.password)) return error(HttpStatus.UNAUTHORIZED, "invalid_credentials")
         return noStore(HttpStatus.NO_CONTENT).header(HttpHeaders.SET_COOKIE, clearCookie()).build()
+    }
+
+    /** 비밀번호 바꾸기. 바꾸면 지금 기기만 남기고 모두 로그아웃된다. */
+    @PostMapping("/auth/password")
+    fun changePassword(@RequestBody body: PasswordChange, request: HttpServletRequest): ResponseEntity<Any> {
+        checkOrigin(request)?.let { return it }
+        val token = tokenOf(request)
+        val account = authService.accountOf(token) ?: return error(HttpStatus.UNAUTHORIZED, "not_logged_in")
+        return when (val result = authService.changePassword(account, body.currentPassword, body.newPassword, token)) {
+            PasswordChangeResult.Changed -> noStore(HttpStatus.NO_CONTENT).build()
+            PasswordChangeResult.WrongPassword -> error(HttpStatus.UNAUTHORIZED, "invalid_credentials")
+            PasswordChangeResult.SameAsBefore -> error(HttpStatus.BAD_REQUEST, "same_password")
+            is PasswordChangeResult.WeakPassword -> error(HttpStatus.BAD_REQUEST, "weak_password", result.problem.name.lowercase())
+            PasswordChangeResult.TooManyAttempts -> error(HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts")
+        }
+    }
+
+    /** 로그인된 기기 목록. 날짜만 보여 주고 기기 정보는 없다. */
+    @GetMapping("/me/sessions")
+    fun sessions(request: HttpServletRequest): ResponseEntity<Any> {
+        val token = tokenOf(request)
+        val account = authService.accountOf(token) ?: return error(HttpStatus.UNAUTHORIZED, "not_logged_in")
+        val list = authService.sessions(account, token).map { SessionView(it.id, it.createdAt, it.lastUsedAt, it.current) }
+        return noStore(HttpStatus.OK).body(list)
+    }
+
+    @DeleteMapping("/me/sessions/{id}")
+    fun revokeSession(@PathVariable id: Long, request: HttpServletRequest): ResponseEntity<Any> {
+        checkOrigin(request)?.let { return it }
+        val account = authService.accountOf(tokenOf(request)) ?: return error(HttpStatus.UNAUTHORIZED, "not_logged_in")
+        if (!authService.revokeSession(account, id)) return error(HttpStatus.NOT_FOUND, "no_session")
+        return noStore(HttpStatus.NO_CONTENT).build()
+    }
+
+    /** 지금 기기만 남기고 모든 기기에서 로그아웃. */
+    @PostMapping("/me/sessions/revoke-others")
+    fun revokeOthers(request: HttpServletRequest): ResponseEntity<Any> {
+        checkOrigin(request)?.let { return it }
+        val token = tokenOf(request)
+        val account = authService.accountOf(token) ?: return error(HttpStatus.UNAUTHORIZED, "not_logged_in")
+        authService.revokeOtherSessions(account, token)
+        return noStore(HttpStatus.NO_CONTENT).build()
     }
 
     @GetMapping("/me/saved")

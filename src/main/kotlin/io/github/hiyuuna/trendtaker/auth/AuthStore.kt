@@ -12,6 +12,9 @@ import java.time.Instant
 
 data class Account(val id: Long, val username: String, val passwordHash: String)
 
+/** 로그인된 기기 한 줄. 토큰 해시 대신 번호로 가리키고, 기기 정보는 날짜뿐이다. */
+data class SessionRow(val id: Long, val tokenHash: ByteArray, val createdAt: Instant, val lastUsedAt: Instant?)
+
 /** 계정, 로그인 토큰, 담은 리포를 SQL로 다룬다. 순위 계산과 상관없는 테이블이라 JPA 엔티티로 만들지 않았다. */
 @Repository
 class AuthStore(private val jdbc: JdbcTemplate) {
@@ -74,6 +77,48 @@ class AuthStore(private val jdbc: JdbcTemplate) {
             """.trimIndent(),
             accountMapper, tokenHash, Timestamp.from(now),
         ).firstOrNull()
+
+    /** 마지막으로 쓴 시각을 남긴다. 요청마다 쓰지 않게, 기록이 없거나 한 시간보다 오래됐을 때만 바꾼다. */
+    fun touchSession(tokenHash: ByteArray, now: Instant) {
+        jdbc.update(
+            "UPDATE sessions SET last_used_at = ? WHERE token_hash = ? AND (last_used_at IS NULL OR last_used_at < ?)",
+            Timestamp.from(now), tokenHash, Timestamp.from(now.minusSeconds(3600)),
+        )
+    }
+
+    fun sessions(userId: Long, now: Instant): List<SessionRow> =
+        jdbc.query(
+            """
+            SELECT id, token_hash, created_at, last_used_at FROM sessions
+            WHERE user_id = ? AND expires_at > ?
+            ORDER BY COALESCE(last_used_at, created_at) DESC, id DESC
+            """.trimIndent(),
+            RowMapper { rs, _ ->
+                SessionRow(
+                    rs.getLong("id"),
+                    rs.getBytes("token_hash"),
+                    rs.getTimestamp("created_at").toInstant(),
+                    rs.getTimestamp("last_used_at")?.toInstant(),
+                )
+            },
+            userId, Timestamp.from(now),
+        )
+
+    /** 자기 세션만 지울 수 있게 사용자 번호를 같이 건다. 지운 개수를 돌려준다. */
+    fun deleteSessionById(userId: Long, sessionId: Long): Int =
+        jdbc.update("DELETE FROM sessions WHERE id = ? AND user_id = ?", sessionId, userId)
+
+    /** 지금 쓰는 세션만 남기고 이 사용자의 나머지 세션을 지운다. */
+    fun deleteOtherSessions(userId: Long, keepTokenHash: ByteArray?): Int =
+        if (keepTokenHash == null) {
+            jdbc.update("DELETE FROM sessions WHERE user_id = ?", userId)
+        } else {
+            jdbc.update("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", userId, keepTokenHash)
+        }
+
+    fun changePassword(userId: Long, newHash: String, now: Instant) {
+        jdbc.update("UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?", newHash, Timestamp.from(now), userId)
+    }
 
     fun deleteSession(tokenHash: ByteArray) {
         jdbc.update("DELETE FROM sessions WHERE token_hash = ?", tokenHash)

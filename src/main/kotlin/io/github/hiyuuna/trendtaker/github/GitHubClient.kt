@@ -1,5 +1,7 @@
 package io.github.hiyuuna.trendtaker.github
 
+import com.github.benmanes.caffeine.cache.Cache
+import com.github.benmanes.caffeine.cache.Caffeine
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.stereotype.Component
@@ -16,6 +18,7 @@ class GitHubClient(
     @Value("\${github.token:}") private val token: String,
     @Value("\${github.api-url:https://api.github.com}") baseUrl: String = "https://api.github.com",
     @Value("\${github.read-timeout-ms:30000}") readTimeoutMs: Long = 30_000,
+    @Value("\${github.etag-cache-size:10000}") etagCacheSize: Int = 10_000,
 ) {
     private val log = org.slf4j.LoggerFactory.getLogger(javaClass)
 
@@ -51,15 +54,38 @@ class GitHubClient(
         } ?: throw IllegalStateException("GitHub response body is empty")
     }
 
+    // 리포 정보는 하루 한 번 다시 받는데, 바뀌지 않은 리포가 많다. 지난번 ETag를 If-None-Match로 보내서
+    // 304가 오면 저장해 둔 값을 그대로 쓴다. GitHub는 토큰을 붙인 요청의 304를 시간당 한도에서 빼 준다.
+    // 수집은 매일 같은 순서로 전체를 한 바퀴 돈다. LRU는 리포 수가 크기를 넘는 순간 다음 날 차례가 오기 전에
+    // 모두 밀려나 적중이 0이 되므로, 빈도를 보고 넣을지 정하는 Caffeine(W-TinyLFU)을 쓴다.
+    // 이틀 동안 안 쓴 항목(건너뛴 리포, 사라진 리포)은 비운다.
+    private val etags: Cache<Long, Tagged> = Caffeine.newBuilder()
+        .maximumSize(etagCacheSize.toLong())
+        .expireAfterAccess(Duration.ofDays(2))
+        .build()
+
+    private data class Tagged(val etag: String, val repo: GitHubRepo)
+
     fun getRepository(id: Long): GitHubRepo? {
+        val cached = etags.getIfPresent(id)
         return try {
             call {
-                restClient.get()
+                val response = restClient.get()
                     .uri("/repositories/{id}", id)
+                    .also { spec -> cached?.let { spec.header("If-None-Match", it.etag) } }
                     .retrieve()
-                    .body(GitHubRepo::class.java)
+                    .toEntity(GitHubRepo::class.java)
+                if (response.statusCode.value() == NOT_MODIFIED && cached != null) {
+                    cached.repo
+                } else {
+                    val repo = response.body
+                    val etag = response.headers.getFirst("ETag")
+                    if (repo != null && etag != null) etags.put(id, Tagged(etag, repo)) else etags.invalidate(id)
+                    repo
+                }
             }
         } catch (e: HttpClientErrorException) {
+            etags.invalidate(id)
             if (isUnavailable(e)) null else throw e
         }
     }
@@ -113,6 +139,7 @@ class GitHubClient(
     }
 
     companion object {
+        private const val NOT_MODIFIED = 304
         private val CONNECT_TIMEOUT = Duration.ofSeconds(10)
 
         private val EXTRAS_QUERY = """

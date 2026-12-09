@@ -21,6 +21,9 @@ import kotlin.math.roundToInt
 
 data class DailyGain(val date: LocalDate, val gained: Double)
 
+/** 오래 건너뛰다가 다시 확인했을 때 별이 늘어 있던 기록. 그 사이 매일 관측한 게 아니라서 "며칠 만에 다시 관측"으로만 말한다. */
+data class Resumed(val on: LocalDate, val afterDays: Long, val gained: Int)
+
 data class RepoInsights(
     val fullName: String,
     val dailyGains: List<DailyGain>,
@@ -40,6 +43,8 @@ data class RepoInsights(
     val similar: List<String>,
     /** 이름과 설명이 거의 같은 미러, 포크로 보이는 리포. */
     val duplicates: List<String>,
+    /** 잠잠해서 건너뛰던 리포가 다시 확인했을 때 별이 늘어 있었으면 그 기록. */
+    val resumed: Resumed? = null,
 )
 
 @Service
@@ -52,7 +57,8 @@ class RepoInsightsService(
     @Cacheable(TrendCache.INSIGHTS, key = "#p0.toLowerCase()", unless = "#result == null")
     fun insights(fullName: String): RepoInsights? {
         val repo = repoRepository.findFirstByFullNameIgnoreCaseOrderByUpdatedAtDesc(fullName) ?: return null
-        val gains = dailyGains(snapshotRepository.findByRepoIdOrderByCapturedOnAsc(repo.id).map { it.capturedOn to it.stars })
+        val points = snapshotRepository.findByRepoIdOrderByCapturedOnAsc(repo.id).map { it.capturedOn to it.stars }
+        val gains = dailyGains(points)
         val values = gains.map { it.gained }
 
         val spikes = if (values.size >= MIN_DAYS) Statistics.outlierIndexes(values).map { gains[it].date } else emptyList()
@@ -95,6 +101,7 @@ class RepoInsightsService(
             percentile = percentile?.let(::round1),
             similar = similar,
             duplicates = duplicates,
+            resumed = resumedAfterGap(points),
         )
     }
 
@@ -117,6 +124,22 @@ class RepoInsightsService(
         const val EWMA_ALPHA = 0.3
         const val HOLT_ALPHA = 0.5
         const val HOLT_BETA = 0.3
+
+        const val RESUME_GAP_DAYS = 14L
+        const val RESUME_RECENT_DAYS = 14L
+
+        /**
+         * 기록 사이 간격이 RESUME_GAP_DAYS 이상 비었다가(잠잠해서 건너뛴 기간) 다시 찍었을 때 별이 늘어 있었으면 돌려준다.
+         * 오래전 일은 지금 다시 뜨는 것과 상관없으니, 마지막 기록에서 RESUME_RECENT_DAYS 안에 있었던 것만 본다.
+         */
+        fun resumedAfterGap(points: List<Pair<LocalDate, Int>>): Resumed? {
+            val last = points.lastOrNull()?.first ?: return null
+            return points.zipWithNext().lastOrNull { (from, to) ->
+                ChronoUnit.DAYS.between(from.first, to.first) >= RESUME_GAP_DAYS &&
+                    to.second > from.second &&
+                    ChronoUnit.DAYS.between(to.first, last) <= RESUME_RECENT_DAYS
+            }?.let { (from, to) -> Resumed(to.first, ChronoUnit.DAYS.between(from.first, to.first), to.second - from.second) }
+        }
 
         /** 스냅샷 사이에 빠진 날이 있으면 늘어난 별을 날짜 수로 나눠 하루 평균으로 만든다. */
         fun dailyGains(points: List<Pair<LocalDate, Int>>): List<DailyGain> =

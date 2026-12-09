@@ -66,7 +66,7 @@ seconds=$(( $(date +%s) - start ))
 log "restored in ${seconds}s"
 
 query=""
-for table in "${TABLES[@]}"; do
+for table in "${ALL_TABLES[@]}"; do
     query+="SELECT '$table', COUNT(1) FROM $table; "
 done
 docker exec -e MYSQL_PWD="$password" "$CONTAINER" mysql -uroot -N -e "$query" trendtaker > "$work/restored.txt"
@@ -83,7 +83,7 @@ if [[ ! -f "$expected" ]]; then
 fi
 
 match=true
-for table in "${TABLES[@]}"; do
+for table in "${ALL_TABLES[@]}"; do
     restored=$(awk -v t="$table" '$1 == t { print $2 }' "$work/restored.txt")
     backed=$(awk -v t="$table" '$1 == t { print $2 }' "$expected")
     if [[ -n "$restored" && "$restored" == "$backed" ]]; then

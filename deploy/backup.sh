@@ -35,7 +35,7 @@ if [[ "$(gzip -dc "$tmp" | tail -n 1)" != *"Dump completed"* ]]; then
 fi
 
 created=$(gzip -dc "$tmp" | grep -o '^CREATE TABLE `[a-z_]*`' || true)
-for table in "${TABLES[@]}"; do
+for table in "${ALL_TABLES[@]}"; do
     if [[ "$created" != *"\`$table\`"* ]]; then
         log "missing table $table"
         exit 1
@@ -43,7 +43,7 @@ for table in "${TABLES[@]}"; do
 done
 
 query=""
-for table in "${TABLES[@]}"; do
+for table in "${ALL_TABLES[@]}"; do
     query+="SELECT '$table', COUNT(1) FROM $table; "
 done
 "${COMPOSE[@]}" exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -N -e "$1" "$MYSQL_DATABASE"' sh "$query" > "$BACKUP_DIR/$counts"

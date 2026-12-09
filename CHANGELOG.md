@@ -22,6 +22,15 @@
 - Only the latest search request updates the results, so a slow earlier response no longer replaces them.
 - The star chart spaces points by date, so gaps in collection are drawn to scale.
 - `/status` now reports the latest data date, the last successful collection time and whether the data is stale (no successful collection for 26 hours). The footer shows a delay notice when it is stale.
+- Collection reads snapshots in batches instead of one query per repository.
+- Repository detail results are cached and cleared after each collection.
+
+### Fixes
+
+- The daily pick is held when more than 5% of repositories failed to collect, and is picked after a later collection passes.
+- GitHub requests time out (10 s to connect, 30 s to read), so a stalled response no longer blocks collection.
+- The search index is rebuilt after manual collections too.
+- Collection runs left as running by a restart are closed as failed on startup.
 
 ### Operations
 

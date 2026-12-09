@@ -69,6 +69,10 @@ const DICT = {
   'chart.days': { ko: '{days}일 수집 · 별', en: '{days} days collected · stars' },
   'chart.aria': { ko: '{name} 날짜별 별 개수', en: '{name} stars by date' },
   'chart.point': { ko: '{date} · 별 {stars} · 포크 {forks}', en: '{date} · {stars} stars · {forks} forks' },
+  'chart.estimated': {
+    ko: '점선은 직접 수집하기 전 구간({date}부터)으로, GitHub에 남은 별 누른 시각으로 추정한 값입니다',
+    en: 'The dashed part ({date} onward) is before we started collecting, estimated from when GitHub users starred the repo',
+  },
   rank: { ko: '{rank}위', en: '#{rank}' },
   'rank.out': { ko: '100위 밖', en: 'Not in top 100' },
   'ranks.summary': { ko: '최근 {days}일 중 {ranked}일 일간 100위 안', en: 'In the daily top 100 on {ranked} of the last {days} days' },

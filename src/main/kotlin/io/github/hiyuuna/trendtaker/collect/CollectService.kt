@@ -1,6 +1,7 @@
 package io.github.hiyuuna.trendtaker.collect
 
 import io.github.hiyuuna.trendtaker.alert.SlackNotifier
+import io.github.hiyuuna.trendtaker.algo.CollectPriority
 import io.github.hiyuuna.trendtaker.github.GitHubClient
 import io.github.hiyuuna.trendtaker.github.GitHubRateLimitException
 import io.github.hiyuuna.trendtaker.github.GitHubRepo
@@ -150,15 +151,10 @@ class CollectService(
         val capturedToday = snapshotRepository.findRepoIdsCapturedOn(today).toHashSet()
         val repos = repoRepository.findAll()
         val inactiveIds = inactiveRepoIds(repos.filter { it.id !in capturedToday }, today, now)
-        for (repo in repos) {
-            if (repo.id in capturedToday) {
-                result.alreadyCaptured++
-                continue
-            }
-            if (repo.id in inactiveIds) {
-                result.inactive++
-                continue
-            }
+        result.alreadyCaptured = repos.count { it.id in capturedToday }
+        result.inactive = repos.count { it.id !in capturedToday && it.id in inactiveIds }
+        val pending = repos.filter { it.id !in capturedToday && it.id !in inactiveIds }
+        for (repo in prioritize(pending, today)) {
             try {
                 val item = fetchRepository(repo.id) ?: continue
 
@@ -211,6 +207,16 @@ class CollectService(
             val current = latest[id] ?: return@filterTo false
             current.stars <= old.stars
         }
+    }
+
+    // API 한도로 중간에 멈추면 뒤쪽 리포는 그날 빠진다. 그래서 순위에 영향이 큰 리포(최근 7일 별 증가가 큰 리포)부터,
+    // 같으면 마지막으로 찍은 지 오래된 리포부터 가져온다. 한도에 안 걸리면 순서만 바뀌고 결과는 같다.
+    private fun prioritize(pending: List<Repo>, today: LocalDate): List<Repo> {
+        if (pending.size < 2) return pending
+        val ids = pending.map { it.id }
+        val targets = priorityTargets(ids, latestPerRepo(ids, today), latestPerRepo(ids, today.minusDays(PRIORITY_DAYS)))
+        val byId = pending.associateBy { it.id }
+        return CollectPriority.order(targets, targets.size).mapNotNull { byId[it] }
     }
 
     private fun latestPerRepo(ids: List<Long>, day: LocalDate): Map<Long, RepoSnapshot> =
@@ -286,6 +292,20 @@ class CollectService(
     private fun shorten(message: String) = message.take(1000)
 
     companion object {
+        private const val PRIORITY_DAYS = 7L
+
+        /** 최근 별 증가량은 가장 최근 스냅샷과 7일 전 스냅샷의 차이다. 기록이 모자란 리포는 0으로 본다. */
+        fun priorityTargets(
+            ids: List<Long>,
+            latest: Map<Long, RepoSnapshot>,
+            weekAgo: Map<Long, RepoSnapshot>,
+        ): List<CollectPriority.Target> = ids.map { id ->
+            val current = latest[id]
+            val old = weekAgo[id]
+            val gain = if (current != null && old != null && current.capturedOn.isAfter(old.capturedOn)) current.stars - old.stars else 0
+            CollectPriority.Target(id, gain, current?.capturedOn)
+        }
+
         private const val DISCOVER_DAYS = 30L
         private const val DISCOVER_MIN_STARS = 50
         private const val DISCOVER_PER_PAGE = 100

@@ -2,6 +2,7 @@ package io.github.hiyuuna.trendtaker.collect
 
 import org.junit.jupiter.api.Test
 import java.time.Duration
+import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -51,5 +52,17 @@ class CollectReportTest {
         assertFalse(CollectService.isClean(CollectResult(discovered = 0, tracked = 98, failed = 2)))
         assertFalse(CollectService.isClean(CollectResult(discovered = 0, tracked = 10, failed = 0, discoverError = "down")))
         assertFalse(CollectService.isClean(CollectResult(discovered = 0, tracked = 10, failed = 0, stoppedByRateLimit = true)))
+    }
+
+    @Test
+    fun pickMessageListsReposInSlotOrder() {
+        assertEquals(
+            "오늘의 리포 선정 (2026-12-09): 1) octo/a, 2) octo/b, 3) octo/c (6시간 간격으로 공개)",
+            CollectService.pickMessage(LocalDate.parse("2026-12-09"), listOf("octo/a", "octo/b", "octo/c")),
+        )
+        assertEquals(
+            "오늘의 리포 선정 (2026-12-09): 1) octo/a",
+            CollectService.pickMessage(LocalDate.parse("2026-12-09"), listOf("octo/a")),
+        )
     }
 }

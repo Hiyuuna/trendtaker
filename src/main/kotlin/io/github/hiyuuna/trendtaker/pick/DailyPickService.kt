@@ -84,6 +84,13 @@ class DailyPickService(
         }.firstOrNull()
     }
 
+    /** 그날 고른 리포 이름을 몫 순서대로. 알림에 쓴다. */
+    fun namesOn(day: LocalDate): List<String> {
+        val picks = pickRepository.findAllByPickedOnOrderBySlot(day)
+        val repos = repoRepository.findAllById(picks.map { it.repoId }).associateBy { it.id }
+        return picks.mapNotNull { repos[it.repoId]?.fullName }
+    }
+
     @Cacheable(TrendCache.PICKS)
     fun recent(limit: Int): List<PickItem> {
         // 아직 공개 전인 몫까지 담아 두고, 보일지는 요청 시각에 컨트롤러가 거른다. 그래서 그만큼 더 읽는다.

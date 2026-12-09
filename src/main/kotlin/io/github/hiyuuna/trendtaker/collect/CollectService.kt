@@ -257,7 +257,10 @@ class CollectService(
     private fun pickIfReliable(result: CollectResult, now: Instant) {
         val reason = PickHoldRule.reason(result)
         if (reason == null) {
-            dailyPickService.pickSafely(now)
+            // 보류만 알리면 정상으로 골랐는지는 사이트에 들어가야 안다. 고른 날은 무엇을 골랐는지 기록 채널로 남긴다.
+            dailyPickService.pickSafely(now)?.let { pick ->
+                slackNotifier.send(pickMessage(pick.pickedOn, dailyPickService.namesOn(pick.pickedOn)))
+            }
             return
         }
         log.warn("daily pick held: {}", reason)
@@ -336,6 +339,10 @@ class CollectService(
         const val FAILURE_KEEP_DAYS = 90L
 
         // 문제가 없는데도 "()"가 붙던 일부 실패 메시지를 고치고, 걸린 시간을 같이 남긴다.
+        fun pickMessage(day: LocalDate, names: List<String>): String =
+            "오늘의 리포 선정 ($day): " + names.withIndex().joinToString(", ") { (i, name) -> "${i + 1}) $name" } +
+                if (names.size > 1) " (6시간 간격으로 공개)" else ""
+
         /** 실패, 탐색 오류, 한도 중단이 하나도 없는 수집. 완료 알림은 기록 채널로, 아니면 장애 채널로 보낸다. */
         fun isClean(result: CollectResult): Boolean =
             result.failed == 0 && result.discoverError == null && !result.stoppedByRateLimit

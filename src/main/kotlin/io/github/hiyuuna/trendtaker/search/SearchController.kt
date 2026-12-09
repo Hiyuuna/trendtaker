@@ -1,5 +1,6 @@
 package io.github.hiyuuna.trendtaker.search
 
+import io.github.hiyuuna.trendtaker.web.RequestParams
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -20,10 +21,7 @@ class SearchController(private val searchService: SearchService) {
         if (q.length > MAX_QUERY_LENGTH) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "q is longer than $MAX_QUERY_LENGTH characters")
         }
-        val searchLanguage = language?.trim()?.takeIf { it.isNotEmpty() }
-        if (searchLanguage != null && searchLanguage.length > MAX_LANGUAGE_LENGTH) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "language must be at most $MAX_LANGUAGE_LENGTH characters")
-        }
+        val searchLanguage = RequestParams.language(language)
         return searchService.search(q.trim(), limit, searchLanguage, trend)
     }
 
@@ -36,6 +34,5 @@ class SearchController(private val searchService: SearchService) {
 
     companion object {
         const val MAX_QUERY_LENGTH = 100
-        private const val MAX_LANGUAGE_LENGTH = 50
     }
 }

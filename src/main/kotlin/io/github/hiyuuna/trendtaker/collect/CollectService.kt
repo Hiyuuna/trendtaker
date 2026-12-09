@@ -77,6 +77,7 @@ class CollectService(
             )
             finish(run, result)
             report(result)
+            deleteOldFailures(now)
             // 수집 전 순위가 캐시에 남아 있으면 오늘의 리포를 옛 순위로 고를 수 있어서, 고르기 전에 비운다.
             trendCache.evictAll()
             pickIfReliable(result, now)
@@ -259,6 +260,16 @@ class CollectService(
         slackNotifier.send("오늘의 리포 보류: $reason, 재수집 때 다시 확인")
     }
 
+    // 실패 기록은 원인을 볼 때만 쓰는데 지우는 곳이 없어 계속 쌓였다. 보관 기간이 지난 것은 수집 끝에 지운다.
+    private fun deleteOldFailures(now: Instant) {
+        try {
+            val deleted = collectFailureRepository.deleteOlderThan(now.minus(Duration.ofDays(FAILURE_KEEP_DAYS)))
+            if (deleted > 0) log.info("deleted {} old collect failures", deleted)
+        } catch (e: Exception) {
+            log.warn("failed to delete old collect failures", e)
+        }
+    }
+
     private fun recordFailure(runId: Long, stage: CollectStage, repoId: Long?, e: Exception) {
         try {
             collectFailureRepository.save(
@@ -284,5 +295,6 @@ class CollectService(
         private const val DISCOVER_PER_PAGE = 100
         private const val INACTIVE_DAYS = 30L
         private const val ID_CHUNK = 1000
+        const val FAILURE_KEEP_DAYS = 90L
     }
 }

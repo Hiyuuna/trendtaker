@@ -47,6 +47,14 @@ class StatusControllerTest(@Autowired val mockMvc: MockMvc) {
     }
 
     @Test
+    fun statusIsNeverCached() {
+        mockMvc.get("/status").andExpect {
+            status { isOk() }
+            header { string("Cache-Control", "no-store") }
+        }
+    }
+
+    @Test
     fun lastCollectIsEmptyBeforeFirstRun() {
         given(collectRunRepository.findTopByOrderByStartedAtDesc()).willReturn(null)
 

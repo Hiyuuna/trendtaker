@@ -47,6 +47,24 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
     }
 
     @Test
+    fun successfulResponseCanBeCachedBriefly() {
+        given(trendService.trending(20, null, TrendPeriod.DAY)).willReturn(response)
+
+        mockMvc.get("/trending").andExpect {
+            status { isOk() }
+            header { string("Cache-Control", "max-age=300, public") }
+        }
+    }
+
+    @Test
+    fun errorResponseIsNotMarkedCacheable() {
+        mockMvc.get("/trending?period=year").andExpect {
+            status { isBadRequest() }
+            header { doesNotExist("Cache-Control") }
+        }
+    }
+
+    @Test
     fun limitParameterIsPassedToService() {
         given(trendService.trending(5, null, TrendPeriod.DAY)).willReturn(response)
 

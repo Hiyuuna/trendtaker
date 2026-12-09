@@ -146,6 +146,11 @@ const DICT = {
   'saved.clear': { ko: '전체 삭제', en: 'Clear all' },
   'saved.clearConfirm': { ko: '담은 리포를 모두 지울까요?', en: 'Remove all saved repos?' },
   'saved.imported': { ko: '링크에서 {count}개를 담았어요', en: 'Added {count} repos from the link' },
+  'saved.summary': { ko: '담은 리포 {count}개 중 {ranked}개가 오늘 순위에 있어요', en: '{ranked} of your {count} saved repos are in today\'s ranking' },
+  'saved.sortLabel': { ko: '정렬', en: 'Sort' },
+  'saved.sort.saved': { ko: '담은 순', en: 'Recently saved' },
+  'saved.sort.day': { ko: '오늘 많이 오른 순', en: 'Most gained today' },
+  'saved.sort.week': { ko: '7일 동안 많이 오른 순', en: 'Most gained in 7 days' },
 } satisfies Record<string, Entry>
 
 export type Key = keyof typeof DICT

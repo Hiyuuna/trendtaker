@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchSaved, type SavedFeedResponse } from './api'
+import { fetchSaved, type SavedFeedResponse, type SavedItem } from './api'
 import { useT } from './i18n'
 import SaveButton from './SaveButton'
 import { clearSaved, exportLink, useSaved } from './saved'
@@ -11,12 +11,24 @@ function signed(value: number | null | undefined) {
   return value > 0 ? `+${numberFormat.format(value)}` : numberFormat.format(value)
 }
 
+type SavedSort = 'saved' | 'day' | 'week'
+
+const SORTS: SavedSort[] = ['saved', 'day', 'week']
+
+// 담은 순서는 서버가 받은 순서 그대로다. 증가량으로 정렬할 때는 소식이 없는 리포를 뒤로 보낸다.
+function sortItems(items: SavedItem[], sort: SavedSort) {
+  if (sort === 'saved') return items
+  const value = (item: SavedItem) => (sort === 'day' ? item.gainedDay : item.gainedWeek)
+  return [...items].sort((a, b) => (value(b) ?? Number.NEGATIVE_INFINITY) - (value(a) ?? Number.NEGATIVE_INFINITY))
+}
+
 function Saved({ onShowHistory }: { onShowHistory: (fullName: string) => void }) {
   const { t } = useT()
   const saved = useSaved()
   const [feed, setFeed] = useState<SavedFeedResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [sort, setSort] = useState<SavedSort>('saved')
 
   useEffect(() => {
     if (saved.length === 0) return
@@ -59,8 +71,27 @@ function Saved({ onShowHistory }: { onShowHistory: (fullName: string) => void })
       {saved.length > 0 && feed && (
         <>
           {feed.date && <p className="period">{t('saved.date', { date: feed.date })}</p>}
+          <p className="saved-summary">
+            {t('saved.summary', {
+              count: feed.items.length,
+              ranked: feed.items.filter((item) => item.dayRank != null).length,
+            })}
+          </p>
+          <div className="sorts" role="group" aria-label={t('saved.sortLabel')}>
+            {SORTS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={key === sort ? 'sort active' : 'sort'}
+                aria-pressed={key === sort}
+                onClick={() => setSort(key)}
+              >
+                {t(`saved.sort.${key}`)}
+              </button>
+            ))}
+          </div>
           <ul className="cards">
-            {feed.items.map((item) => (
+            {sortItems(feed.items, sort).map((item) => (
               <li key={item.fullName} className="card">
                 <div className="card-head">
                   <a href={item.htmlUrl ?? `https://github.com/${item.fullName}`} target="_blank" rel="noreferrer" className="card-name">

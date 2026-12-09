@@ -913,3 +913,9 @@
   gap: 8px;
   margin-top: 12px;
 }
+
+.saved-summary {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+}

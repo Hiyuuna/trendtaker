@@ -8,6 +8,8 @@ services:
         required: false
     environment:
       DB_HOST: mysql
+      # 지표, 방문 수 같은 시각을 SQL로 저장할 때 JVM 시간대를 따른다. DB(UTC)와 맞춰 둔다.
+      TZ: UTC
       JAVA_TOOL_OPTIONS: -Xmx300m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     ports:
       - "127.0.0.1:8080:8080"

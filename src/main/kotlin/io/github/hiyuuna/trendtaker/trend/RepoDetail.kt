@@ -4,6 +4,7 @@ import io.github.hiyuuna.trendtaker.repo.HistoryPoint
 import io.github.hiyuuna.trendtaker.repo.RepoName
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.bind.annotation.GetMapping
@@ -42,6 +43,9 @@ class RepoDetailService(
     private val topicGroupService: TopicGroupService,
 ) {
 
+    // 기간별 순위와 30일 일간 순위를 매번 새로 계산해서 요청 하나가 무겁다. 수집 뒤에만 바뀌니 캐시하고,
+    // 없는 리포 이름으로 캐시가 채워지지 않게 null은 담지 않는다. 수집이 끝나면 TrendCache가 비운다.
+    @Cacheable(TrendCache.REPO_DETAIL, key = "#p0.toLowerCase()", unless = "#result == null")
     fun detail(fullName: String): RepoDetailResponse? {
         val repo = repoRepository.findFirstByFullNameIgnoreCaseOrderByUpdatedAtDesc(fullName) ?: return null
         val points = snapshotRepository.findByRepoIdOrderByCapturedOnAsc(repo.id)

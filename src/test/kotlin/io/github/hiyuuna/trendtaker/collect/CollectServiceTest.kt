@@ -19,6 +19,8 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.client.HttpClientErrorException
 import java.time.Instant
@@ -30,7 +32,11 @@ import kotlin.test.assertTrue
 
 @SpringBootTest
 @Transactional
+@RecordApplicationEvents
 class CollectServiceTest {
+
+    @Autowired
+    lateinit var events: ApplicationEvents
 
     @Autowired
     lateinit var collectService: CollectService
@@ -182,6 +188,16 @@ class CollectServiceTest {
         assertTrue(result?.stoppedByRateLimit == true)
         assertEquals(0, result.tracked)
         assertNull(starsOn(repoId, "2026-11-23"))
+    }
+
+    @Test
+    fun finishedCollectPublishesEventForSearchIndex() {
+        searchReturns(repo(stars = 100))
+        given(gitHubClient.getRepository(repoId)).willReturn(repo(stars = 100))
+
+        collectService.collect(day1)
+
+        assertEquals(1, events.stream(CollectFinishedEvent::class.java).count())
     }
 
     @Test

@@ -1,9 +1,11 @@
 package io.github.hiyuuna.trendtaker.github
 
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.stereotype.Component
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestClient
+import java.time.Duration
 import java.time.Instant
 
 class GitHubRateLimitException(val resetAt: Instant) :
@@ -12,11 +14,21 @@ class GitHubRateLimitException(val resetAt: Instant) :
 @Component
 class GitHubClient(
     @Value("\${github.token:}") private val token: String,
+    @Value("\${github.api-url:https://api.github.com}") baseUrl: String = "https://api.github.com",
+    @Value("\${github.read-timeout-ms:30000}") readTimeoutMs: Long = 30_000,
 ) {
     private val log = org.slf4j.LoggerFactory.getLogger(javaClass)
 
+    // 기본 클라이언트는 읽기 시간 제한이 없어서, GitHub 응답이 멈추면 수집이 끝나지 않고
+    // running 플래그도 풀리지 않는다. 시간을 넘기면 예외로 끝나 실패 한 건으로 기록된다.
     private val restClient = RestClient.builder()
-        .baseUrl("https://api.github.com")
+        .requestFactory(
+            SimpleClientHttpRequestFactory().apply {
+                setConnectTimeout(CONNECT_TIMEOUT)
+                setReadTimeout(Duration.ofMillis(readTimeoutMs))
+            },
+        )
+        .baseUrl(baseUrl)
         .defaultHeader("Accept", "application/vnd.github+json")
         .defaultHeader("User-Agent", "trendtaker")
         .also { if (token.isNotBlank()) it.defaultHeader("Authorization", "Bearer $token") }
@@ -101,6 +113,8 @@ class GitHubClient(
     }
 
     companion object {
+        private val CONNECT_TIMEOUT = Duration.ofSeconds(10)
+
         private val EXTRAS_QUERY = """
             query(${'$'}owner: String!, ${'$'}name: String!) {
               repository(owner: ${'$'}owner, name: ${'$'}name) {

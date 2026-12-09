@@ -7,9 +7,11 @@ package io.github.hiyuuna.trendtaker.collect
 object PickHoldRule {
     const val MAX_FAILURE_RATIO = 0.05
 
+    // 분모는 오늘 스냅샷이 있어야 하는 리포 수다. 같은 날 다시 수집할 때는 앞에서 이미 찍은 리포도 넣어서,
+    // 남은 몇 개만 다시 가져온 재수집이 작은 분모 때문에 실패율이 크게 보이지 않게 한다.
     fun failureRatio(result: CollectResult): Double {
-        val attempted = result.tracked + result.failed
-        return if (attempted == 0) 0.0 else result.failed.toDouble() / attempted
+        val expected = result.tracked + result.alreadyCaptured + result.failed
+        return if (expected == 0) 0.0 else result.failed.toDouble() / expected
     }
 
     /** 시작할 때처럼 수집 결과 대신 마지막 실행 기록만 있을 때 같은 기준으로 판단한다. */

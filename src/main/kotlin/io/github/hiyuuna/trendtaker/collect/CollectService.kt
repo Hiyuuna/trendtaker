@@ -31,6 +31,8 @@ data class CollectResult(
     val discoverError: String? = null,
     val stoppedByRateLimit: Boolean = false,
     val inactive: Int = 0,
+    // 같은 날 앞선 수집에서 이미 스냅샷을 찍어 이번에 건너뛴 리포 수. 재수집의 실패율을 하루 전체 기준으로 보려고 센다.
+    val alreadyCaptured: Int = 0,
 )
 
 @Service
@@ -71,7 +73,7 @@ class CollectService(
             val track = track(runId, today, now)
             val result = CollectResult(
                 discover.discovered, track.tracked, track.failed, discover.error, track.stoppedByRateLimit,
-                track.inactive,
+                track.inactive, track.alreadyCaptured,
             )
             finish(run, result)
             report(result)
@@ -133,6 +135,7 @@ class CollectService(
         var tracked: Int = 0,
         var failed: Int = 0,
         var inactive: Int = 0,
+        var alreadyCaptured: Int = 0,
         var stoppedByRateLimit: Boolean = false,
     )
 
@@ -143,7 +146,10 @@ class CollectService(
         val repos = repoRepository.findAll()
         val inactiveIds = inactiveRepoIds(repos.filter { it.id !in capturedToday }, today, now)
         for (repo in repos) {
-            if (repo.id in capturedToday) continue
+            if (repo.id in capturedToday) {
+                result.alreadyCaptured++
+                continue
+            }
             if (repo.id in inactiveIds) {
                 result.inactive++
                 continue
@@ -242,7 +248,7 @@ class CollectService(
     }
 
     // 데이터가 많이 빠진 수집으로 오늘의 리포를 고르면 하루 종일 틀린 리포가 걸린다.
-    // 보류한 날은 같은 날 다시 수집해서 기준을 통과하면 그때 고르고, 아니면 그날은 비워 둔다.
+    // 보류한 날은 CollectScheduler.retry가 같은 날 다시 수집하고, 기준을 넘으면 그때 고른다.
     private fun pickIfReliable(result: CollectResult, now: Instant) {
         val reason = PickHoldRule.reason(result)
         if (reason == null) {
@@ -250,7 +256,7 @@ class CollectService(
             return
         }
         log.warn("daily pick held: {}", reason)
-        slackNotifier.send("오늘의 리포 보류: $reason")
+        slackNotifier.send("오늘의 리포 보류: $reason, 재수집 때 다시 확인")
     }
 
     private fun recordFailure(runId: Long, stage: CollectStage, repoId: Long?, e: Exception) {

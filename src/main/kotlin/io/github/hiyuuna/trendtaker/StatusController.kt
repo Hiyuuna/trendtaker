@@ -38,6 +38,8 @@ data class RunSummary(
     val discovered: Int?,
     val failureRatio: Double?,
     val durationSeconds: Long?,
+    // 같은 날 앞선 수집에서 이미 찍어 이번에 건너뛴 리포 수. 0보다 크면 재수집이다.
+    val alreadyCaptured: Int? = null,
 )
 
 data class Freshness(
@@ -81,6 +83,7 @@ class StatusController(
             discovered = discovered,
             failureRatio = if (attempted == 0) null else (failed ?: 0).toDouble() / attempted,
             durationSeconds = finishedAt?.let { Duration.between(startedAt, it).seconds },
+            alreadyCaptured = alreadyCaptured,
         )
     }
 

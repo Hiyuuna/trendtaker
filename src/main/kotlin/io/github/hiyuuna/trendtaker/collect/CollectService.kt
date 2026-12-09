@@ -296,15 +296,19 @@ class CollectService(
 
         // 문제가 없는데도 "()"가 붙던 일부 실패 메시지를 고치고, 걸린 시간을 같이 남긴다.
         fun reportMessage(result: CollectResult, elapsed: Duration): String {
-            val summary = "추적 ${result.tracked}개, 새로 발견 ${result.discovered}개, 실패 ${result.failed}개, " +
+            // 같은 날 재수집은 남은 몇 개만 가져와서 추적 수가 작게 나온다. 알림만 보고 수집이 망가졌다고 오해하지 않게 따로 적는다.
+            val retry = result.alreadyCaptured > 0
+            val captured = if (retry) "이미 수집 ${result.alreadyCaptured}개, " else ""
+            val summary = "추적 ${result.tracked}개, ${captured}새로 발견 ${result.discovered}개, 실패 ${result.failed}개, " +
                 "소요 ${elapsed.toMinutes()}분 ${elapsed.toSecondsPart()}초"
             val problems = listOfNotNull(
                 result.discoverError?.let { "탐색 오류" },
                 "API 한도로 중단".takeIf { result.stoppedByRateLimit },
             )
-            if (result.failed == 0 && problems.isEmpty()) return "수집 완료: $summary"
+            val kind = if (retry) "재수집" else "수집"
+            if (result.failed == 0 && problems.isEmpty()) return "$kind 완료: $summary"
             val detail = if (problems.isEmpty()) "" else problems.joinToString(prefix = " (", postfix = ")")
-            return "수집 일부 실패: $summary$detail"
+            return "$kind 일부 실패: $summary$detail"
         }
     }
 }

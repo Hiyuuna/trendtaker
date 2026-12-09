@@ -34,4 +34,12 @@ class CollectReportTest {
             ),
         )
     }
+
+    @Test
+    fun retryShowsAlreadyCapturedCount() {
+        assertEquals(
+            "재수집 완료: 추적 9개, 이미 수집 990개, 새로 발견 0개, 실패 0개, 소요 3분 12초",
+            CollectService.reportMessage(CollectResult(discovered = 0, tracked = 9, failed = 0, alreadyCaptured = 990), elapsed),
+        )
+    }
 }

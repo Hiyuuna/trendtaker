@@ -19,17 +19,17 @@ class TopicGroupService(
         }
         val previous = top.from?.let { trendService.topRepoIdsBefore(TrendService.MAX_LIMIT, TrendPeriod.WEEK, it) }
             ?.takeIf { it.from != null }
+        val previousTopics = previous?.let { p -> repoRepository.findAllById(p.repoIds).map { it.topics } }
         val currentCounts = topicCounts(ranked.map { it.topics })
-        val previousCounts = previous?.let { p ->
-            topicCounts(repoRepository.findAllById(p.repoIds).map { it.topics })
-        }
+        val previousCounts = previousTopics?.let { topicCounts(it) }
         val groups = TopicGroups.group(ranked).map { group ->
             group.copy(
                 topicRepos = currentCounts[group.name] ?: 0,
                 previousTopicRepos = previousCounts?.let { it[group.name] ?: 0 },
             )
         }
-        return TopicGroupResponse(top.from, top.to, groups, previous?.from, previous?.to)
+        val keywords = TopicGroups.keywords(ranked.map { it.topics }, previousTopics)
+        return TopicGroupResponse(top.from, top.to, groups, previous?.from, previous?.to, keywords)
     }
 
     private fun topicCounts(topicLists: List<List<String>>): Map<String, Int> =

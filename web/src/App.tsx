@@ -13,6 +13,10 @@ import {
   type TrendPeriod,
   type TrendResponse,
   type TrendSort,
+  fetchOwners,
+  fetchTopics,
+  type OwnerRankResponse,
+  type TopicKeyword,
 } from './api'
 import { LANGS, useT, type Key } from './i18n'
 import { THEME_ICON, useTheme } from './theme'
@@ -20,6 +24,8 @@ import RepoHistory from './RepoHistory'
 import Pick from './Pick'
 import { markPickOpened, openedPick } from './pickUtil'
 import Search from './Search'
+import Keywords from './Keywords'
+import Owners from './Owners'
 import Saved from './Saved'
 import Community from './Community'
 import { useOnline } from './presence'
@@ -54,6 +60,10 @@ const SORTS: { value: TrendSort; label: Key }[] = [
 const numberFormat = new Intl.NumberFormat('ko-KR')
 
 const MONTH_DAYS = 30
+// 서버의 TrendService.NEW_REPO_DAYS와 같은 값
+const NEW_REPO_DAYS = 30
+// 이 폭부터 키워드와 주인 순위를 순위 표 옆에 둔다. App.css의 같은 값과 맞춘다.
+const SIDE_QUERY = '(min-width: 1080px)'
 
 // 월간은 30일치가 쌓이기 전까지 가장 오래된 기록부터 계산하므로 실제 일수를 같이 보여 준다.
 function spanDays(from: string, to: string) {
@@ -105,6 +115,10 @@ function App() {
   const [picks, setPicks] = useState<PickItem[] | null>(null)
   const [picksError, setPicksError] = useState<string | null>(null)
   const [opened, setOpened] = useState<string | null>(openedPick)
+  const [keywords, setKeywords] = useState<TopicKeyword[]>([])
+  const [owners, setOwners] = useState<OwnerRankResponse | null>(null)
+  const [sideBySide] = useState(() => window.matchMedia(SIDE_QUERY).matches)
+  const [searchRequest, setSearchRequest] = useState<{ query: string; id: number } | null>(null)
   const savedList = useSaved()
 
   useEffect(() => {
@@ -117,6 +131,13 @@ function App() {
     fetchPicks()
       .then(setPicks)
       .catch((e: Error) => setPicksError(e.message))
+    // 키워드는 보조 정보라, 불러오지 못하면 그 칸만 보여 주지 않는다.
+    fetchTopics()
+      .then((result) => setKeywords(result.keywords ?? []))
+      .catch(() => setKeywords([]))
+    fetchOwners()
+      .then(setOwners)
+      .catch(() => setOwners(null))
   }, [])
 
   useEffect(() => {
@@ -150,10 +171,17 @@ function App() {
   const loading = !standalone && !error && loaded !== `${view}:${sort}:${language}:${newOnly}`
   const shown = view === 'rising' ? rising : standalone ? null : trend
 
+  // 옆에 둘 것이 하나도 없으면 순위 표를 예전 폭 그대로 둔다.
+  const hasSide = keywords.length > 0 || (owners != null && owners.hot.length + owners.rising.length > 0)
   const lastCollect = status?.lastCollect
   const freshness = status?.freshness ?? null
   const latestPick = picks?.[0] ?? null
   const showPickBadge = latestPick != null && opened !== latestPick.pickedOn && view !== 'pick'
+
+  function searchKeyword(query: string) {
+    setSearchRequest((prev) => ({ query, id: (prev?.id ?? 0) + 1 }))
+    setView('search')
+  }
 
   function openPick() {
     setView('pick')
@@ -164,7 +192,7 @@ function App() {
   }
 
   return (
-    <main className={view === 'search' ? 'page wide' : 'page'}>
+    <main className={view === 'search' || (!standalone && hasSide) ? 'page wide' : 'page'}>
       <header className="header">
         <h1>
           <img src="/favicon.svg" alt="" className="logo" />
@@ -222,7 +250,11 @@ function App() {
             type="button"
             className={v.value === view ? 'tab active' : 'tab'}
             aria-pressed={v.value === view}
-            onClick={() => setView(v.value)}
+            onClick={() => {
+              // 탭으로 검색에 들어오면 전에 누른 키워드를 다시 검색하지 않는다.
+              setSearchRequest(null)
+              setView(v.value)
+            }}
           >
             {t(v.label)}
             {v.value === 'saved' && savedList.length > 0 && ` ${savedList.length}`}
@@ -239,6 +271,31 @@ function App() {
         </button>
       )}
 
+      {view === 'search' && (
+        <Search
+          // 같은 키워드를 다시 눌러도 새로 검색하도록 요청 번호로 화면을 다시 만든다.
+          key={searchRequest?.id ?? 0}
+          onShowHistory={setSelected}
+          keywords={keywords.map((k) => k.name)}
+          initialQuery={searchRequest?.query ?? ''}
+        />
+      )}
+
+      {view === 'topics' && <Topics onShowHistory={setSelected} />}
+
+      {view === 'pick' && <Pick picks={picks} error={picksError} onShowHistory={setSelected} />}
+
+      {view === 'saved' && importedOnLoad > 0 && <p className="period">{t('saved.imported', { count: importedOnLoad })}</p>}
+      {view === 'saved' && <Saved onShowHistory={setSelected} />}
+
+      {view === 'community' && <Community />}
+
+      {!standalone && (
+        <div className={hasSide ? 'layout with-side' : 'layout'}>
+        <div className="layout-keywords">
+          <Keywords keywords={keywords} onSearch={searchKeyword} defaultOpen={sideBySide} />
+        </div>
+        <div className="layout-main">
       {view !== 'rising' && !standalone && (
         <nav className="sorts" aria-label={t('aria.sort')}>
           {sorts.map((o) => (
@@ -267,26 +324,18 @@ function App() {
               ))}
             </select>
           )}
-          <label className="new-only">
+          <label className="new-only" title={t('newOnly.hint', { days: NEW_REPO_DAYS })}>
             <input type="checkbox" checked={newOnly} onChange={(e) => setNewOnly(e.target.checked)} />
+            <svg className="new-only-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M8 14V8.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              <path d="M8 9C8 5.8 10.2 3.6 14 3.5C14 6.9 11.7 9 8 9Z" fill="currentColor" />
+              <path d="M8 10.5C8 8.3 6.4 6.8 3 6.7C3 9.1 4.9 10.5 8 10.5Z" fill="currentColor" opacity="0.6" />
+            </svg>
             {t('newOnly')}
+            <span className="new-only-hint">{t('newOnly.hint', { days: NEW_REPO_DAYS })}</span>
           </label>
         </nav>
       )}
-
-      {view === 'search' && <Search onShowHistory={setSelected} />}
-
-      {view === 'topics' && <Topics onShowHistory={setSelected} />}
-
-      {view === 'pick' && <Pick picks={picks} error={picksError} onShowHistory={setSelected} />}
-
-      {view === 'saved' && importedOnLoad > 0 && <p className="period">{t('saved.imported', { count: importedOnLoad })}</p>}
-      {view === 'saved' && <Saved onShowHistory={setSelected} />}
-
-      {view === 'community' && <Community />}
-
-      {!standalone && (
-        <>
         {error && <p className="message">{t('loadFailed', { error })}</p>}
         {loading && <p className="message">{t('loading')}</p>}
         {!loading && shown && shown.items.length === 0 && (
@@ -374,7 +423,11 @@ function App() {
             </tbody>
           </table>
         )}
-        </>
+        </div>
+        <div className="layout-owners">
+          <Owners data={owners} />
+        </div>
+        </div>
       )}
 
       {selected && <RepoHistory key={selected} fullName={selected} onClose={() => setSelected(null)} onShowHistory={setSelected} />}

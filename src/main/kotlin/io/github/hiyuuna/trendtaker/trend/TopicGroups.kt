@@ -8,6 +8,19 @@ data class TopicGroupResponse(
     val groups: List<TopicGroup>,
     val previousFrom: LocalDate? = null,
     val previousTo: LocalDate? = null,
+    val keywords: List<TopicKeyword> = emptyList(),
+)
+
+/**
+ * 이번 주 상위 리포에 많이 붙은 토픽 하나.
+ * previousRepos는 지난주가 없으면 null이고, previousRank는 지난주 순위에 없던 토픽이면 null이다.
+ */
+data class TopicKeyword(
+    val rank: Int,
+    val name: String,
+    val repos: Int,
+    val previousRepos: Int? = null,
+    val previousRank: Int? = null,
 )
 
 data class TopicGroup(
@@ -51,6 +64,8 @@ object TopicGroups {
     const val MIN_GROUP_SIZE = 2
     const val GENERIC_SHARE = 0.5
     const val GENERIC_MIN_REPOS = 20
+    const val MAX_KEYWORDS = 10
+    const val MIN_KEYWORD_REPOS = 2
 
     private val IGNORED_PREFIXES = listOf("hacktoberfest")
     private val IGNORED = setOf(
@@ -60,11 +75,7 @@ object TopicGroups {
     )
 
     fun group(repos: List<RankedRepo>, maxGroups: Int = MAX_GROUPS): List<TopicGroup> {
-        val raw = repos.map { repo ->
-            repo.topics.map { it.lowercase() }.filterNot { t -> t in IGNORED || IGNORED_PREFIXES.any { t.startsWith(it) } }.toSet()
-        }
-        val generic = genericTopics(raw)
-        val topicSets = raw.map { it - generic }
+        val topicSets = meaningful(repos.map { it.topics })
 
         val unassigned = repos.indices.toMutableSet()
         val groups = mutableListOf<TopicGroup>()
@@ -76,6 +87,46 @@ object TopicGroups {
         }
         return groups.sortedWith(compareByDescending<TopicGroup> { it.repos.size }.thenBy { it.repos.first().rank })
     }
+
+    /** 분야를 가르지 못하는 토픽을 뺀, 리포마다의 토픽 집합. 그룹과 키워드 순위가 같은 기준을 쓴다. */
+    fun meaningful(topicLists: List<List<String>>): List<Set<String>> {
+        val raw = topicLists.map { topics ->
+            topics.map { it.lowercase() }.filterNot { t -> t in IGNORED || IGNORED_PREFIXES.any { t.startsWith(it) } }.toSet()
+        }
+        val generic = genericTopics(raw)
+        return raw.map { it - generic }
+    }
+
+    /**
+     * 토픽이 붙은 리포 수로 매긴 키워드 순위. 같으면 이름순.
+     * 리포 하나에만 붙은 토픽은 그 리포 이름이나 다름없어서 MIN_KEYWORD_REPOS보다 적으면 뺀다.
+     * 지난주 순위도 같은 방법으로 매겨서 순위 변동을 함께 준다.
+     */
+    fun keywords(
+        current: List<List<String>>,
+        previous: List<List<String>>? = null,
+        limit: Int = MAX_KEYWORDS,
+    ): List<TopicKeyword> {
+        val previousCounts = previous?.let { keywordCounts(it) }
+        val previousRanks = previousCounts?.let { counts -> ranked(counts).withIndex().associate { it.value.key to it.index + 1 } }
+        return ranked(keywordCounts(current)).take(limit).mapIndexed { index, (name, count) ->
+            TopicKeyword(
+                rank = index + 1,
+                name = name,
+                repos = count,
+                previousRepos = previousCounts?.let { it[name] ?: 0 },
+                previousRank = previousRanks?.get(name),
+            )
+        }
+    }
+
+    private fun keywordCounts(topicLists: List<List<String>>): Map<String, Int> =
+        meaningful(topicLists).flatten().groupingBy { it }.eachCount()
+
+    private fun ranked(counts: Map<String, Int>): List<Map.Entry<String, Int>> =
+        counts.entries
+            .filter { it.value >= MIN_KEYWORD_REPOS }
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
 
     /** 리포가 충분히 많을 때만, 상위 리포의 GENERIC_SHARE를 넘게 붙은 토픽. */
     fun genericTopics(topicSets: List<Set<String>>): Set<String> {

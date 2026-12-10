@@ -134,6 +134,22 @@ const DICT = {
     en: 'Repos with this topic in the top 100: {previous} last week, {current} this week',
   },
   'newOnly': { ko: '신생 리포만', en: 'New repos only', label: true },
+  'newOnly.hint': { ko: '만든 지 {days}일 이내', en: 'created within {days} days' },
+  'owners.hot': { ko: '핫 스타', en: 'Hot stars', label: true },
+  'owners.rising': { ko: '라이징 스타', en: 'Rising stars', label: true },
+  'owners.scope': { ko: '수집한 리포 기준', en: 'Among collected repos' },
+  'owners.peopleOnly': { ko: '조직 빼고 보기', en: 'Hide organizations' },
+  'owners.empty': { ko: '아직 순위가 없습니다', en: 'No ranking yet' },
+  'owners.rowTitle': { ko: '대표 리포 {repo}, 수집한 리포 {count}개', en: 'Top repo {repo}, {count} collected repos' },
+  'owners.desc': {
+    ko: '수집한 리포의 별을 주인별로 더한 순위입니다. 핫 스타는 누적 별, 라이징 스타는 이번 주에 늘어난 별입니다',
+    en: 'Stars of collected repos added up per owner. Hot stars use total stars, rising stars use stars gained this week',
+  },
+  'keywords.title': { ko: '이번 주 키워드', en: 'Keywords this week', label: true },
+  'keywords.desc': {
+    ko: '이번 주 상위 100개 리포에 많이 붙은 토픽입니다. 화살표는 지난주 순위와 비교한 변동입니다',
+    en: "Topics most common among this week's top 100 repos. Arrows compare with last week's rank",
+  },
   'langRank.title': { ko: '언어 순위', en: 'Language ranking' },
   'langRank.desc': { ko: '이번 주 트렌딩 리포 수로 매긴 언어 순위 (지난주 대비)', en: "Languages ranked by this week's trending repos (vs last week)" },
   'langRank.change': {

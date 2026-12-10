@@ -1,9 +1,11 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { fetchSearch, type SearchItem, type SearchResponse } from './api'
 import { useT } from './i18n'
 import SaveButton from './SaveButton'
 
-const EXAMPLES = ['agent', 'llm', 'rust', 'vector database']
+// 이번 주 키워드를 아직 못 받았거나 너무 적을 때 보여 줄 예제
+const FALLBACK_EXAMPLES = ['agent', 'llm', 'rust', 'vector database']
+const SHOWN_EXAMPLES = 4
 
 const numberFormat = new Intl.NumberFormat('ko-KR')
 
@@ -58,12 +60,21 @@ function Card({
   )
 }
 
-function Search({ onShowHistory }: { onShowHistory: (fullName: string) => void }) {
+type Props = {
+  onShowHistory: (fullName: string) => void
+  // 이번 주 키워드 이름. 검색 예제로 쓴다.
+  keywords?: string[]
+  // 다른 화면에서 키워드를 눌러 들어왔을 때 바로 검색할 말
+  initialQuery?: string
+}
+
+function Search({ onShowHistory, keywords = [], initialQuery = '' }: Props) {
   const { t } = useT()
-  const [input, setInput] = useState('')
+  const examples = keywords.length >= SHOWN_EXAMPLES ? keywords.slice(0, SHOWN_EXAMPLES) : FALLBACK_EXAMPLES
+  const [input, setInput] = useState(initialQuery)
   const [compare, setCompare] = useState(false)
   const [results, setResults] = useState<Results | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(initialQuery !== '')
   const [error, setError] = useState<string | null>(null)
   // 응답이 늦게 온 이전 검색이 화면을 덮지 않도록 마지막 요청 번호만 반영한다.
   const latest = useRef(0)
@@ -89,6 +100,22 @@ function Search({ onShowHistory }: { onShowHistory: (fullName: string) => void }
       if (id === latest.current) setLoading(false)
     }
   }
+
+  // 키워드를 눌러 들어온 경우 화면이 뜨자마자 그 말로 검색한다.
+  useEffect(() => {
+    if (!initialQuery) return
+    const id = ++latest.current
+    fetchSearch(initialQuery, true)
+      .then((trend) => {
+        if (id === latest.current) setResults({ trend, plain: null })
+      })
+      .catch((e: Error) => {
+        if (id === latest.current) setError(e.message)
+      })
+      .finally(() => {
+        if (id === latest.current) setLoading(false)
+      })
+  }, [initialQuery])
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -119,7 +146,7 @@ function Search({ onShowHistory }: { onShowHistory: (fullName: string) => void }
 
       <div className="search-options">
         <div className="examples">
-          {EXAMPLES.map((q) => (
+          {examples.map((q) => (
             <button key={q} type="button" className="sort" onClick={() => run(q, compare)}>
               {q}
             </button>

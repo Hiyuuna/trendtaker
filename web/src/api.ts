@@ -76,12 +76,45 @@ export type LanguageTrendResponse = {
   languages: LanguageTrend[]
 }
 
+// previousRepos는 지난주가 없으면 null, previousRank는 지난주 순위에 없던 토픽이면 null
+export type TopicKeyword = {
+  rank: number
+  name: string
+  repos: number
+  previousRepos: number | null
+  previousRank: number | null
+}
+
+// stars와 gained는 수집한 리포만 더한 값이다
+export type OwnerRank = {
+  rank: number
+  login: string
+  htmlUrl: string
+  organization: boolean
+  repos: number
+  stars: number
+  gained: number
+  topRepo: string
+}
+
+// hotPeople, risingPeople은 조직을 뺀 순위
+export type OwnerRankResponse = {
+  from: string | null
+  to: string | null
+  hot: OwnerRank[]
+  rising: OwnerRank[]
+  hotPeople: OwnerRank[]
+  risingPeople: OwnerRank[]
+}
+
 export type TopicGroupResponse = {
   from: string | null
   to: string | null
   groups: TopicGroup[]
   previousFrom: string | null
   previousTo: string | null
+  // 예전 서버 응답에는 없을 수 있다
+  keywords?: TopicKeyword[]
 }
 
 export type SearchItem = {
@@ -232,6 +265,10 @@ export function fetchPicks(limit = 30) {
 
 export function fetchLanguageTrend() {
   return get<LanguageTrendResponse>('/trending/languages/weekly')
+}
+
+export function fetchOwners() {
+  return get<OwnerRankResponse>('/trending/owners')
 }
 
 export function fetchTopics() {

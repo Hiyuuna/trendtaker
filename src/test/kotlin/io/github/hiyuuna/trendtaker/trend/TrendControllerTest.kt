@@ -24,6 +24,9 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
     @MockitoBean
     lateinit var languageTrendService: LanguageTrendService
 
+    @MockitoBean
+    lateinit var ownerRankService: OwnerRankService
+
     private val response = TrendResponse(
         period = "day",
         from = LocalDate.parse("2026-11-28"),
@@ -242,14 +245,41 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
                         repos = listOf(TopicGroupRepo(3, "octocat/hello", "https://github.com/octocat/hello")),
                     ),
                 ),
+                keywords = listOf(TopicKeyword(1, "mcp", repos = 5, previousRepos = 3, previousRank = 2)),
             ),
         )
 
         mockMvc.get("/trending/topics").andExpect {
             status { isOk() }
+            jsonPath("$.keywords[0].name") { value("mcp") }
+            jsonPath("$.keywords[0].previousRank") { value(2) }
             jsonPath("$.groups[0].name") { value("mcp") }
             jsonPath("$.groups[0].topics[1]") { value("llm") }
             jsonPath("$.groups[0].repos[0].rank") { value(3) }
+        }
+    }
+
+    @Test
+    fun ownersReturnsHotAndRisingWithAndWithoutOrganizations() {
+        val org = OwnerRank(1, "bigcorp", "https://github.com/bigcorp", true, 3, 90000, 1200, "bigcorp/app")
+        val person = OwnerRank(1, "octocat", "https://github.com/octocat", false, 1, 5000, 800, "octocat/hello")
+        given(ownerRankService.weekly()).willReturn(
+            OwnerRankResponse(
+                from = LocalDate.parse("2026-12-03"),
+                to = LocalDate.parse("2026-12-10"),
+                hot = listOf(org),
+                rising = listOf(org),
+                hotPeople = listOf(person),
+                risingPeople = listOf(person),
+            ),
+        )
+
+        mockMvc.get("/trending/owners").andExpect {
+            status { isOk() }
+            jsonPath("$.hot[0].login") { value("bigcorp") }
+            jsonPath("$.hot[0].organization") { value(true) }
+            jsonPath("$.hotPeople[0].login") { value("octocat") }
+            jsonPath("$.risingPeople[0].gained") { value(800) }
         }
     }
 

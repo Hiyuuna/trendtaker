@@ -68,6 +68,13 @@ class TrendService(
         return TopRepos(from, to, ranking(to, from, TrendSort.GAINED).top(limit).map { it.repoId })
     }
 
+    /** 이번 주 순위 후보 전체의 별 수와 증가. 주인별 순위처럼 리포를 다시 묶어 세는 곳에서 쓴다. */
+    fun weeklyGains(): WeeklyGains {
+        val to = latestDayUpTo(null) ?: return WeeklyGains(null, null, emptyList())
+        val from = baselineDay(to, TrendPeriod.WEEK) ?: return WeeklyGains(null, to, emptyList())
+        return WeeklyGains(from, to, ranking(to, from, TrendSort.GAINED).all())
+    }
+
     fun standing(repoId: Long, period: TrendPeriod): Standing {
         val to = latestDayUpTo(null) ?: return Standing(null, null)
         val from = baselineDay(to, period) ?: return Standing(null, null)
@@ -168,6 +175,8 @@ class TrendService(
     }
 
     data class TopRepos(val from: LocalDate?, val to: LocalDate?, val repoIds: List<Long>)
+
+    data class WeeklyGains(val from: LocalDate?, val to: LocalDate?, val gains: List<Gain>)
 
     companion object {
         const val MAX_LIMIT = 100

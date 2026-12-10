@@ -1,0 +1,61 @@
+import { useState } from 'react'
+import type { OwnerRank, OwnerRankResponse } from './api'
+import { useT } from './i18n'
+
+const numberFormat = new Intl.NumberFormat('ko-KR', { notation: 'compact', maximumFractionDigits: 1 })
+
+function OwnerList({ owners, value }: { owners: OwnerRank[]; value: (owner: OwnerRank) => string }) {
+  const { t } = useT()
+  if (owners.length === 0) return <p className="owners-empty">{t('owners.empty')}</p>
+  return (
+    <ol className="owners-list">
+      {owners.map((o) => (
+        <li key={o.login} className="owners-row" title={t('owners.rowTitle', { repo: o.topRepo, count: o.repos })}>
+          <span className={o.rank <= 3 ? 'keywords-rank top' : 'keywords-rank'}>{o.rank}</span>
+          <img
+            className={o.organization ? 'owners-avatar org' : 'owners-avatar'}
+            src={`https://github.com/${encodeURIComponent(o.login)}.png?size=48`}
+            alt=""
+            width="24"
+            height="24"
+            loading="lazy"
+          />
+          <a className="owners-name" href={o.htmlUrl} target="_blank" rel="noreferrer">
+            {o.login}
+          </a>
+          <span className="owners-value">{value(o)}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/**
+ * 수집한 리포를 주인별로 더한 순위 두 가지.
+ * 핫 스타는 누적 별, 라이징 스타는 이번 주에 늘어난 별로 매긴다.
+ */
+function Owners({ data }: { data: OwnerRankResponse | null }) {
+  const { t } = useT()
+  const [peopleOnly, setPeopleOnly] = useState(false)
+  if (!data || (data.hot.length === 0 && data.rising.length === 0)) return null
+  const hot = peopleOnly ? data.hotPeople : data.hot
+  const rising = peopleOnly ? data.risingPeople : data.rising
+
+  return (
+    <section className="owners" title={t('owners.desc')}>
+      <div className="owners-head">
+        <span className="owners-scope">{t('owners.scope')}</span>
+        <label className="new-only">
+          <input type="checkbox" checked={peopleOnly} onChange={(e) => setPeopleOnly(e.target.checked)} />
+          {t('owners.peopleOnly')}
+        </label>
+      </div>
+      <h2 className="owners-title">{t('owners.hot')}</h2>
+      <OwnerList owners={hot} value={(o) => `★ ${numberFormat.format(o.stars)}`} />
+      <h2 className="owners-title">{t('owners.rising')}</h2>
+      <OwnerList owners={rising} value={(o) => `+${numberFormat.format(o.gained)}`} />
+    </section>
+  )
+}
+
+export default Owners

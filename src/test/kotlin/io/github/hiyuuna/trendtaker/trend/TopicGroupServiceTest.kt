@@ -77,6 +77,9 @@ class TopicGroupServiceTest {
             listOf("octocat/topic-920001", "octocat/topic-920003"),
             result.groups.single().repos.map { it.fullName },
         )
+        // llm은 우산 토픽이라 빠지고, 나머지는 리포 하나에만 붙어 있다.
+        assertEquals(listOf("mcp"), result.keywords.map { it.name })
+        assertEquals(2, result.keywords.single().repos)
     }
 
     @Test
@@ -94,5 +97,10 @@ class TopicGroupServiceTest {
         assertEquals("mcp", group.name)
         assertEquals(2, group.topicRepos)
         assertEquals(1, group.previousTopicRepos)
+        // 지난주에는 mcp가 리포 하나뿐이라 키워드 순위에 없었다.
+        val keyword = result.keywords.single()
+        assertEquals("mcp", keyword.name)
+        assertEquals(1, keyword.previousRepos)
+        assertEquals(null, keyword.previousRank)
     }
 }

@@ -110,4 +110,71 @@ class TopicGroupsTest {
 
         assertEquals(TopicGroups.MAX_GROUPS, TopicGroups.group(repos).size)
     }
+
+    @Test
+    fun keywordsAreRankedByRepoCountThenName() {
+        val current = listOf(
+            listOf("mcp", "agent"),
+            listOf("mcp", "rust"),
+            listOf("MCP", "agent"),
+            listOf("rust", "cli"),
+        )
+
+        val keywords = TopicGroups.keywords(current)
+
+        assertEquals(listOf("mcp", "agent", "rust"), keywords.map { it.name })
+        assertEquals(listOf(1, 2, 3), keywords.map { it.rank })
+        assertEquals(listOf(3, 2, 2), keywords.map { it.repos })
+        // 지난주가 없으면 비교할 값도 없다.
+        assertTrue(keywords.all { it.previousRepos == null && it.previousRank == null })
+    }
+
+    @Test
+    fun keywordsLeaveOutUmbrellaTopicsAndTopicsOnOneRepo() {
+        val current = listOf(
+            listOf("ai", "llm", "mcp"),
+            listOf("ai", "llm", "mcp"),
+            listOf("ai", "hacktoberfest2026", "solo"),
+        )
+
+        val keywords = TopicGroups.keywords(current)
+
+        assertEquals(listOf("mcp"), keywords.map { it.name })
+    }
+
+    @Test
+    fun keywordsCarryLastWeeksRankAndCount() {
+        val current = listOf(
+            listOf("mcp", "agent", "tauri"),
+            listOf("mcp", "agent", "tauri"),
+            listOf("mcp"),
+        )
+        val previous = listOf(
+            listOf("agent", "mcp"),
+            listOf("agent", "mcp"),
+            listOf("agent", "tauri"),
+        )
+
+        val keywords = TopicGroups.keywords(current, previous).associateBy { it.name }
+
+        // 지난주 순위: agent 3개로 1위, mcp 2개로 2위. tauri는 리포 하나뿐이라 순위에 없었다.
+        assertEquals(1, keywords.getValue("mcp").rank)
+        assertEquals(2, keywords.getValue("mcp").previousRank)
+        assertEquals(2, keywords.getValue("mcp").previousRepos)
+        assertEquals(2, keywords.getValue("agent").rank)
+        assertEquals(1, keywords.getValue("agent").previousRank)
+        assertEquals(3, keywords.getValue("agent").previousRepos)
+        assertEquals(null, keywords.getValue("tauri").previousRank)
+        assertEquals(1, keywords.getValue("tauri").previousRepos)
+    }
+
+    @Test
+    fun keywordsAreLimited() {
+        val current = (1..15).flatMap { n -> listOf(listOf("topic-%02d".format(n)), listOf("topic-%02d".format(n))) }
+
+        val keywords = TopicGroups.keywords(current)
+
+        assertEquals(TopicGroups.MAX_KEYWORDS, keywords.size)
+        assertEquals("topic-01", keywords.first().name)
+    }
 }

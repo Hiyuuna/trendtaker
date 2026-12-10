@@ -15,6 +15,7 @@ class TrendController(
     private val risingService: RisingService,
     private val topicGroupService: TopicGroupService,
     private val languageTrendService: LanguageTrendService,
+    private val ownerRankService: OwnerRankService,
 ) {
 
     @GetMapping("/trending")
@@ -48,6 +49,9 @@ class TrendController(
 
     @GetMapping("/trending/topics")
     fun topics(): TopicGroupResponse = topicGroupService.weekly()
+
+    @GetMapping("/trending/owners")
+    fun owners(): OwnerRankResponse = ownerRankService.weekly()
 
     @GetMapping("/trending/rising")
     fun rising(@RequestParam(defaultValue = "20") limit: Int): RisingResponse =

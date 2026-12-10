@@ -57,4 +57,34 @@ class GitHubClientHttpTest {
 
         assertNull(client().getRepository(1L))
     }
+
+    @Test
+    fun unchangedRepositoryIsReusedOnNotModified() {
+        val seen = mutableListOf<String?>()
+        val body = """{"id":1,"full_name":"a/b","description":null,"language":"Kotlin","stargazers_count":10,
+            |"forks_count":0,"open_issues_count":0,"created_at":"2026-01-01T00:00:00Z","pushed_at":null,
+            |"html_url":"https://github.com/a/b","fork":false,"archived":false}""".trimMargin()
+        server.createContext("/") { exchange ->
+            val tag = exchange.requestHeaders.getFirst("If-None-Match")
+            seen += tag
+            if (tag == "\"v1\"") {
+                exchange.sendResponseHeaders(304, -1)
+                exchange.close()
+            } else {
+                val bytes = body.toByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.responseHeaders.add("ETag", "\"v1\"")
+                exchange.sendResponseHeaders(200, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+            }
+        }
+        val client = client()
+
+        val first = client.getRepository(1L)
+        val second = client.getRepository(1L)
+
+        assertEquals(listOf(null, "\"v1\""), seen)
+        assertEquals(10, second?.stargazersCount)
+        assertEquals(first, second)
+    }
 }

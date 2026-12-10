@@ -1,5 +1,7 @@
 package io.github.hiyuuna.trendtaker.algo
 
+import java.util.PriorityQueue
+import kotlin.math.abs
 import kotlin.math.min
 
 /** 검색어 오타 허용과 리포 이름 비교에 쓰는 문자열 알고리즘. */
@@ -28,6 +30,33 @@ object Text {
         return previous[b.length]
     }
 
+    /**
+     * 편집 거리가 max 이하일 때만 그 값을, 넘으면 null을 돌려준다. 오타 교정은 거리가 0~2인 단어만 찾으므로
+     * 끝까지 다 계산할 필요가 없다. 길이 차이가 max보다 크면 표를 만들지 않고 넘기고(거리는 길이 차이 이상),
+     * 한 줄을 채운 뒤 그 줄의 최솟값이 max를 넘으면 멈춘다(아래 줄의 값은 위 줄 최솟값보다 작아지지 않는다).
+     */
+    fun levenshteinWithin(a: String, b: String, max: Int): Int? {
+        if (abs(a.length - b.length) > max) return null
+        if (a == b) return 0
+        if (a.isEmpty() || b.isEmpty()) return maxOf(a.length, b.length).takeIf { it <= max }
+        var previous = IntArray(b.length + 1) { it }
+        var current = IntArray(b.length + 1)
+        for (i in 1..a.length) {
+            current[0] = i
+            var rowMin = current[0]
+            for (j in 1..b.length) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                current[j] = min(min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost)
+                if (current[j] < rowMin) rowMin = current[j]
+            }
+            if (rowMin > max) return null
+            val swap = previous
+            previous = current
+            current = swap
+        }
+        return previous[b.length].takeIf { it <= max }
+    }
+
     /** 오타를 몇 글자까지 봐줄지. 짧은 단어에 오타를 많이 허용하면 엉뚱한 단어가 걸려서 길이에 따라 정한다. */
     fun allowedTypos(word: String): Int = when {
         word.length <= 3 -> 0
@@ -40,8 +69,7 @@ object Text {
         val q = query.lowercase()
         val allowed = allowedTypos(q)
         return dictionary.asSequence()
-            .map { it to levenshtein(q, it.lowercase()) }
-            .filter { it.second <= allowed }
+            .mapNotNull { word -> levenshteinWithin(q, word.lowercase(), allowed)?.let { word to it } }
             .sortedWith(compareBy<Pair<String, Int>> { it.second }.thenBy { it.first })
             .take(limit)
             .map { it.first }
@@ -82,6 +110,8 @@ class Trie {
         val children = HashMap<Char, Node>()
         var word: String? = null
         var weight = 0L
+        // 이 노드 아래(자기 포함)에 있는 단어 중 가장 큰 가중치. 아래를 다 뒤지지 않고 상한으로 쓴다.
+        var best = Long.MIN_VALUE
     }
 
     private val root = Node()
@@ -89,26 +119,44 @@ class Trie {
     /** key 경로에 word를 넣는다. 리포 이름(key)으로 찾아도 전체 이름(word)을 돌려주고 싶을 때 둘을 다르게 준다. */
     fun insert(word: String, weight: Long, key: String = word) {
         var node = root
-        for (ch in key.lowercase()) node = node.children.getOrPut(ch) { Node() }
+        node.best = maxOf(node.best, weight)
+        for (ch in key.lowercase()) {
+            node = node.children.getOrPut(ch) { Node() }
+            node.best = maxOf(node.best, weight)
+        }
         if (node.word == null || weight > node.weight) {
             node.word = word
             node.weight = weight
         }
     }
 
+    /**
+     * 접두어 아래 단어를 가중치 큰 순서(같으면 이름 순)로 limit개 돌려준다.
+     * 예전에는 접두어 아래를 모두 모아 정렬했는데(짧은 접두어면 수천 개), 지금은 노드마다 적어 둔 최댓값(best)을
+     * 상한으로 써서 큰 것부터 꺼낸다(분기 한정). 상한이 같으면 하위 트리를 먼저 펼쳐서, 같은 가중치 단어가
+     * 모두 큐에 들어온 뒤 이름 순으로 나오게 한다. 그래서 결과는 전부 모아 정렬했을 때와 같다.
+     */
     fun complete(prefix: String, limit: Int): List<String> {
         var node = root
         for (ch in prefix.lowercase()) node = node.children[ch] ?: return emptyList()
-        val found = ArrayList<Node>()
-        val stack = ArrayDeque<Node>().apply { addLast(node) }
-        while (stack.isNotEmpty()) {
-            val current = stack.removeLast()
-            if (current.word != null) found += current
-            current.children.values.forEach { stack.addLast(it) }
+        if (limit <= 0 || node.best == Long.MIN_VALUE) return emptyList()
+        val queue = PriorityQueue(
+            compareByDescending<Entry> { it.bound }.thenBy { it.word != null }.thenBy { it.word },
+        )
+        queue.add(Entry(node.best, node, null))
+        val result = LinkedHashSet<String>()
+        while (queue.isNotEmpty() && result.size < limit) {
+            val entry = queue.poll()
+            if (entry.word != null) {
+                result += entry.word
+                continue
+            }
+            val current = entry.node
+            current.word?.let { queue.add(Entry(current.weight, current, it)) }
+            current.children.values.forEach { queue.add(Entry(it.best, it, null)) }
         }
-        return found.sortedWith(compareByDescending<Node> { it.weight }.thenBy { it.word })
-            .map { it.word!! }
-            .distinct()
-            .take(limit)
+        return result.toList()
     }
+
+    private class Entry(val bound: Long, val node: Node, val word: String?)
 }

@@ -55,12 +55,19 @@ class PickHoldRuleTest {
         assertNull(PickHoldRule.reason(retry))
     }
 
-    private fun run(status: CollectStatus, tracked: Int = 0, failed: Int = 0, error: String? = null) =
+    private fun run(
+        status: CollectStatus,
+        tracked: Int = 0,
+        failed: Int = 0,
+        error: String? = null,
+        alreadyCaptured: Int? = null,
+    ) =
         CollectRun(
             startedAt = Instant.parse("2026-12-08T00:05:00Z"),
             status = status,
             tracked = tracked,
             failed = failed,
+            alreadyCaptured = alreadyCaptured,
             stoppedByRateLimit = false,
             error = error,
         )
@@ -81,5 +88,20 @@ class PickHoldRuleTest {
     fun unfinishedRunIsHeld() {
         assertEquals("마지막 수집이 끝나지 않음", PickHoldRule.reason(run(CollectStatus.RUNNING)))
         assertEquals("마지막 수집이 끝나지 않음", PickHoldRule.reason(run(CollectStatus.FAILED)))
+    }
+
+    @Test
+    fun savedRetryRunGivesSameAnswerAsRightAfterCollect() {
+        // 재수집 직후에는 골랐는데, 서버를 다시 켠 뒤 기록만 보고 판단할 때 분모가 작아져 보류하면 안 된다.
+        val result = CollectResult(discovered = 0, tracked = 9, failed = 1, alreadyCaptured = 990)
+        val saved = run(CollectStatus.PARTIAL, tracked = 9, failed = 1, alreadyCaptured = 990)
+
+        assertNull(PickHoldRule.reason(result))
+        assertNull(PickHoldRule.reason(saved))
+    }
+
+    @Test
+    fun oldRunWithoutAlreadyCapturedCountsAsZero() {
+        assertEquals("수집 실패 10% (기준 5%)", PickHoldRule.reason(run(CollectStatus.PARTIAL, tracked = 9, failed = 1)))
     }
 }

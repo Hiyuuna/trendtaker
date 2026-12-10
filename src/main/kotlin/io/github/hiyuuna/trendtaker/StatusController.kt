@@ -38,6 +38,8 @@ data class RunSummary(
     val discovered: Int?,
     val failureRatio: Double?,
     val durationSeconds: Long?,
+    // 같은 날 앞선 수집에서 이미 찍어 이번에 건너뛴 리포 수. 0보다 크면 재수집이다.
+    val alreadyCaptured: Int? = null,
 )
 
 data class Freshness(
@@ -70,7 +72,8 @@ class StatusController(
     fun runs(): List<RunSummary> = collectRunRepository.findTop14ByOrderByStartedAtDesc().map { it.toSummary() }
 
     private fun CollectRun.toSummary(): RunSummary {
-        val attempted = (tracked ?: 0) + (failed ?: 0)
+        // 오늘의 리포 보류 규칙과 같은 분모(이번에 가져온 것 + 실패 + 앞서 이미 찍은 것)로 보여 준다.
+        val attempted = (tracked ?: 0) + (failed ?: 0) + (alreadyCaptured ?: 0)
         return RunSummary(
             status = status,
             startedAt = startedAt,
@@ -80,6 +83,7 @@ class StatusController(
             discovered = discovered,
             failureRatio = if (attempted == 0) null else (failed ?: 0).toDouble() / attempted,
             durationSeconds = finishedAt?.let { Duration.between(startedAt, it).seconds },
+            alreadyCaptured = alreadyCaptured,
         )
     }
 

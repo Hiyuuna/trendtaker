@@ -1,6 +1,7 @@
 package io.github.hiyuuna.trendtaker.collect
 
 import io.github.hiyuuna.trendtaker.alert.SlackNotifier
+import io.github.hiyuuna.trendtaker.algo.CollectPriority
 import io.github.hiyuuna.trendtaker.github.GitHubClient
 import io.github.hiyuuna.trendtaker.github.GitHubRateLimitException
 import io.github.hiyuuna.trendtaker.github.GitHubRepo
@@ -19,7 +20,9 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 
 /** 수집이 끝났다는 알림. 성공, 일부 실패, 예외 모두 보낸다. 검색 색인처럼 수집 뒤에 다시 만들 것들이 받는다. */
 class CollectFinishedEvent
@@ -102,7 +105,10 @@ class CollectService(
         var discovered = 0
         for (page in 1..discoverPages) {
             try {
-                val items = gitHubClient.searchRepositories(query, DISCOVER_PER_PAGE, page).items
+                // 탐색이 한 페이지라도 실패하면 그날 오늘의 리포를 통째로 보류하므로, 일시적인 오류는 한 번 더 해 본다.
+                val items = TransientRetry.once(TRANSIENT_RETRY_DELAY) {
+                    gitHubClient.searchRepositories(query, DISCOVER_PER_PAGE, page)
+                }.items
                 for (item in items) {
                     if (repoRepository.existsById(item.id)) continue
                     repoRepository.save(
@@ -147,15 +153,10 @@ class CollectService(
         val capturedToday = snapshotRepository.findRepoIdsCapturedOn(today).toHashSet()
         val repos = repoRepository.findAll()
         val inactiveIds = inactiveRepoIds(repos.filter { it.id !in capturedToday }, today, now)
-        for (repo in repos) {
-            if (repo.id in capturedToday) {
-                result.alreadyCaptured++
-                continue
-            }
-            if (repo.id in inactiveIds) {
-                result.inactive++
-                continue
-            }
+        result.alreadyCaptured = repos.count { it.id in capturedToday }
+        result.inactive = repos.count { it.id !in capturedToday && it.id in inactiveIds }
+        val pending = repos.filter { it.id !in capturedToday && it.id !in inactiveIds }
+        for (repo in prioritize(pending, today)) {
             try {
                 val item = fetchRepository(repo.id) ?: continue
 
@@ -203,11 +204,18 @@ class CollectService(
         if (ids.isEmpty()) return emptySet()
         val before = latestPerRepo(ids, today.minusDays(INACTIVE_DAYS))
         val latest = latestPerRepo(ids, today)
-        return ids.filterTo(HashSet<Long>()) { id ->
-            val old = before[id] ?: return@filterTo false
-            val current = latest[id] ?: return@filterTo false
-            current.stars <= old.stars
-        }
+        return ids.filterTo(HashSet<Long>()) { id -> isInactive(before[id], latest[id], today) }
+    }
+
+    // API 한도로 중간에 멈추면 뒤쪽 리포는 그날 빠진다. 그래서 순위에 영향이 큰 리포(최근 7일 별 증가가 큰 리포)부터,
+    // 같으면 마지막으로 찍은 지 오래된 리포부터 가져온다. 세 자리 중 한 자리는 가장 오래 못 찍은 리포에 줘서
+    // 늘 뒤에 서는 리포가 생기지 않게 한다. 한도에 안 걸리면 순서만 바뀌고 결과는 같다.
+    private fun prioritize(pending: List<Repo>, today: LocalDate): List<Repo> {
+        if (pending.size < 2) return pending
+        val ids = pending.map { it.id }
+        val targets = priorityTargets(ids, latestPerRepo(ids, today), latestPerRepo(ids, today.minusDays(PRIORITY_DAYS)))
+        val byId = pending.associateBy { it.id }
+        return CollectPriority.orderWithAging(targets, targets.size).mapNotNull { byId[it] }
     }
 
     private fun latestPerRepo(ids: List<Long>, day: LocalDate): Map<Long, RepoSnapshot> =
@@ -217,10 +225,10 @@ class CollectService(
 
     private fun fetchRepository(id: Long): GitHubRepo? {
         return try {
-            gitHubClient.getRepository(id)
+            TransientRetry.once(TRANSIENT_RETRY_DELAY) { gitHubClient.getRepository(id) }
         } catch (e: GitHubRateLimitException) {
             if (!rateLimitWaiter.waitUntil(e.resetAt)) throw e
-            gitHubClient.getRepository(id)
+            TransientRetry.once(TRANSIENT_RETRY_DELAY) { gitHubClient.getRepository(id) }
         }
     }
 
@@ -231,6 +239,7 @@ class CollectService(
         run.discovered = result.discovered
         run.tracked = result.tracked
         run.failed = result.failed
+        run.alreadyCaptured = result.alreadyCaptured
         run.stoppedByRateLimit = result.stoppedByRateLimit
         run.error = result.discoverError?.let { shorten("discover: $it") }
         collectRunRepository.save(run)
@@ -282,24 +291,62 @@ class CollectService(
     private fun shorten(message: String) = message.take(1000)
 
     companion object {
+        private const val PRIORITY_DAYS = 7L
+        const val RECHECK_DAYS = 7L
+
+        /**
+         * 30일 전보다 별이 늘지 않았으면 건너뛴다. 그런데 건너뛰면 새 스냅샷이 없어서, 30일 뒤에는 "최신"과 "30일 전"이
+         * 같은 옛 스냅샷이 되어 영원히 건너뛰게 된다(다시 떠도 모른다). 그래서 최신 스냅샷이 RECHECK_DAYS보다 오래됐으면
+         * 한 번 다시 가져온다. 비활성 리포 하나당 일주일에 한 번만 요청이 더 든다.
+         */
+        fun isInactive(old: RepoSnapshot?, current: RepoSnapshot?, today: LocalDate): Boolean {
+            if (old == null || current == null) return false
+            if (current.capturedOn.isBefore(today.minusDays(RECHECK_DAYS))) return false
+            return current.stars <= old.stars
+        }
+
+        /** 최근 별 증가량은 가장 최근 스냅샷과 7일 전(없으면 그 전) 스냅샷의 차이를 7일 기준으로 맞춘 값이다. 기록이 모자란 리포는 0으로 본다. */
+        fun priorityTargets(
+            ids: List<Long>,
+            latest: Map<Long, RepoSnapshot>,
+            weekAgo: Map<Long, RepoSnapshot>,
+        ): List<CollectPriority.Target> = ids.map { id ->
+            val current = latest[id]
+            val old = weekAgo[id]
+            // 정확히 7일 전 기록이 없으면 더 오래된 기록과 비교하게 된다. 12일간 +100이 7일간 +90보다 앞서지 않게
+            // 실제 간격으로 나눈 뒤 7일 기준으로 맞춘다.
+            val days = if (current != null && old != null) ChronoUnit.DAYS.between(old.capturedOn, current.capturedOn) else 0
+            val gain = if (current != null && old != null && days > 0) {
+                ((current.stars - old.stars) * PRIORITY_DAYS.toDouble() / days).roundToInt()
+            } else {
+                0
+            }
+            CollectPriority.Target(id, gain, current?.capturedOn)
+        }
+
         private const val DISCOVER_DAYS = 30L
         private const val DISCOVER_MIN_STARS = 50
         private const val DISCOVER_PER_PAGE = 100
         private const val INACTIVE_DAYS = 30L
         private const val ID_CHUNK = 1000
+        private val TRANSIENT_RETRY_DELAY = Duration.ofSeconds(3)
         const val FAILURE_KEEP_DAYS = 90L
 
         // 문제가 없는데도 "()"가 붙던 일부 실패 메시지를 고치고, 걸린 시간을 같이 남긴다.
         fun reportMessage(result: CollectResult, elapsed: Duration): String {
-            val summary = "추적 ${result.tracked}개, 새로 발견 ${result.discovered}개, 실패 ${result.failed}개, " +
+            // 같은 날 재수집은 남은 몇 개만 가져와서 추적 수가 작게 나온다. 알림만 보고 수집이 망가졌다고 오해하지 않게 따로 적는다.
+            val retry = result.alreadyCaptured > 0
+            val captured = if (retry) "이미 수집 ${result.alreadyCaptured}개, " else ""
+            val summary = "추적 ${result.tracked}개, ${captured}새로 발견 ${result.discovered}개, 실패 ${result.failed}개, " +
                 "소요 ${elapsed.toMinutes()}분 ${elapsed.toSecondsPart()}초"
             val problems = listOfNotNull(
                 result.discoverError?.let { "탐색 오류" },
                 "API 한도로 중단".takeIf { result.stoppedByRateLimit },
             )
-            if (result.failed == 0 && problems.isEmpty()) return "수집 완료: $summary"
+            val kind = if (retry) "재수집" else "수집"
+            if (result.failed == 0 && problems.isEmpty()) return "$kind 완료: $summary"
             val detail = if (problems.isEmpty()) "" else problems.joinToString(prefix = " (", postfix = ")")
-            return "수집 일부 실패: $summary$detail"
+            return "$kind 일부 실패: $summary$detail"
         }
     }
 }

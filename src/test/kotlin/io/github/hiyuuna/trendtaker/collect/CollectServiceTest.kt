@@ -248,12 +248,27 @@ class CollectServiceTest {
         searchReturns(repo(stars = 100))
         given(gitHubClient.getRepository(repoId)).willReturn(repo(stars = 100))
         collectService.collect(Instant.parse("2026-10-01T01:00:00Z"))
+        collectService.collect(Instant.parse("2026-11-01T01:00:00Z"))
 
         val result = collectService.collect(Instant.parse("2026-11-05T01:00:00Z"))
 
         assertEquals(1, result?.inactive)
         assertEquals(0, result?.tracked)
         assertNull(starsOn(repoId, "2026-11-05"))
+    }
+
+    @Test
+    fun skippedRepoIsCheckedAgainWhenItsLatestSnapshotIsAWeekOld() {
+        // 건너뛰기만 하면 최신 기록이 10월 1일에 멈춰서 다시 떠도 알 수 없다. 일주일 넘게 안 찍었으면 다시 가져온다.
+        searchReturns(repo(stars = 100))
+        given(gitHubClient.getRepository(repoId)).willReturn(repo(stars = 100))
+        collectService.collect(Instant.parse("2026-10-01T01:00:00Z"))
+
+        given(gitHubClient.getRepository(repoId)).willReturn(repo(stars = 900))
+        val result = collectService.collect(Instant.parse("2026-11-05T01:00:00Z"))
+
+        assertEquals(0, result?.inactive)
+        assertEquals(900, starsOn(repoId, "2026-11-05"))
     }
 
     @Test

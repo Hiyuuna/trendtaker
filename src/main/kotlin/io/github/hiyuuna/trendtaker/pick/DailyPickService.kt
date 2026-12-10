@@ -3,6 +3,7 @@ package io.github.hiyuuna.trendtaker.pick
 import io.github.hiyuuna.trendtaker.github.GitHubClient
 import io.github.hiyuuna.trendtaker.repo.Repo
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
+import io.github.hiyuuna.trendtaker.repo.RepoSnapshot
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import io.github.hiyuuna.trendtaker.trend.RisingService
 import io.github.hiyuuna.trendtaker.trend.TrendCache
@@ -72,9 +73,13 @@ class DailyPickService(
                 pick.source.name.lowercase(), pick.sourceRank, pick.stars, pick.gained,
                 pick.usualDaily, pick.ratio, pick.gained7d,
                 pick.forksGained, pick.forksGained7d, pick.openPrs, pick.openIssues, pick.sponsors,
+                weekAfter(pick.stars, pick.pickedOn, latestSnapshotAt(pick.repoId, pick.pickedOn.plusDays(WEEK_DAYS))),
             )
         }
     }
+
+    private fun latestSnapshotAt(repoId: Long, day: LocalDate): RepoSnapshot? =
+        snapshotRepository.findTopByRepoIdAndCapturedOnLessThanEqualOrderByCapturedOnDesc(repoId, day)
 
     private fun save(
         day: LocalDate, repoId: Long, source: PickSource, rank: Int,
@@ -165,5 +170,15 @@ class DailyPickService(
     companion object {
         const val MAX_LIMIT = 60
         private const val WEEK_DAYS = 7L
+
+        /**
+         * 그때 고른 리포가 일주일 뒤 얼마나 더 컸는지. 고른 날의 별과 7일 뒤 기록을 비교한다.
+         * 수집이 하루 빠진 정도(6일 뒤 기록)까지는 쓰고, 그보다 오래된 기록이면 기간이 달라 숫자를 과장하므로 null로 둔다.
+         */
+        fun weekAfter(pickStars: Int, pickedOn: LocalDate, snapshot: RepoSnapshot?): Int? {
+            if (snapshot == null) return null
+            if (snapshot.capturedOn.isBefore(pickedOn.plusDays(WEEK_DAYS - 1))) return null
+            return snapshot.stars - pickStars
+        }
     }
 }

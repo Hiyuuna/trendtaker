@@ -92,6 +92,22 @@ class GitHubClient(
         }
     }
 
+    /** 이름으로 리포를 찾는다. 없거나 볼 수 없는 리포면 null. 리포 제보를 확인할 때 쓴다. */
+    fun getRepositoryByName(fullName: String): GitHubRepo? {
+        val parts = fullName.split("/")
+        if (parts.size != 2) return null
+        return try {
+            call {
+                restClient.get()
+                    .uri("/repos/{owner}/{name}", parts[0], parts[1])
+                    .retrieve()
+                    .body(GitHubRepo::class.java)
+            }
+        } catch (e: HttpClientErrorException) {
+            if (isUnavailable(e)) null else throw e
+        }
+    }
+
     /**
      * 별을 누른 사람 목록의 한 페이지에서 첫 별이 눌린 시각을 받는다. 별 누른 시각은 star+json 형식으로 요청해야 온다.
      * 빈 페이지, 사라진 리포는 null. GitHub는 이 목록의 앞쪽 일부 페이지만 보여 주고 그 뒤는 422로 거절해서,

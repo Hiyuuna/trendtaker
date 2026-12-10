@@ -21,12 +21,12 @@ if [[ ! "$METABASE_DB_PASSWORD" =~ ^[A-Za-z0-9_-]{16,}$ ]]; then
     exit 1
 fi
 
-# 서비스 테이블(deploy/tables.sh의 TABLES)만 하나씩 허락한다. DB 전체에 주지 않아서
+# 서비스 테이블(deploy/tables.sh의 TABLES)과 숫자만 담은 뷰(STATS_VIEWS)만 하나씩 허락한다. DB 전체에 주지 않아서
 # 사용자 계정 같은 새 테이블은 여기 넣기 전까지 Metabase에서 보이지 않는다.
 # shellcheck source=deploy/tables.sh
 source "$APP_DIR/deploy/tables.sh"
 grants=""
-for table in "${TABLES[@]}"; do
+for table in "${TABLES[@]}" "${STATS_VIEWS[@]}"; do
     grants+="GRANT SELECT ON \`@DB@\`.\`$table\` TO 'metabase'@'%';"$'\n'
 done
 

@@ -21,12 +21,14 @@ import Pick from './Pick'
 import { markPickOpened, openedPick } from './pickUtil'
 import Search from './Search'
 import Saved from './Saved'
+import Community from './Community'
+import { useOnline } from './presence'
 import SaveButton from './SaveButton'
 import { importedOnLoad, useSaved } from './saved'
 import Topics from './Topics'
 import './App.css'
 
-type View = TrendPeriod | 'rising' | 'pick' | 'topics' | 'search' | 'saved'
+type View = TrendPeriod | 'rising' | 'pick' | 'topics' | 'search' | 'saved' | 'community'
 
 const VIEWS: { value: View; label: Key; subtitle: Key }[] = [
   { value: 'day', label: 'view.day', subtitle: 'sub.day' },
@@ -37,6 +39,7 @@ const VIEWS: { value: View; label: Key; subtitle: Key }[] = [
   { value: 'topics', label: 'view.topics', subtitle: 'sub.topics' },
   { value: 'search', label: 'view.search', subtitle: 'sub.search' },
   { value: 'saved', label: 'view.saved', subtitle: 'sub.saved' },
+  { value: 'community', label: 'view.community', subtitle: 'sub.community' },
 ]
 
 const SORTS: { value: TrendSort; label: Key }[] = [
@@ -82,6 +85,7 @@ function rankChange(item: TrendItem, compared: boolean) {
 }
 
 function App() {
+  const onlineNow = useOnline()
   const { lang, setLang, locale, t } = useT()
   const { theme, toggle: toggleTheme } = useTheme()
   // 다른 기기에서 만든 링크(?saved=)로 들어오면 관심 리포 탭부터 연다.
@@ -116,7 +120,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (view === 'search' || view === 'topics' || view === 'pick' || view === 'saved') return
+    if (view === 'search' || view === 'topics' || view === 'pick' || view === 'saved' || view === 'community') return
     let cancelled = false
     const key = `${view}:${sort}:${language}:${newOnly}`
     const load =
@@ -142,7 +146,7 @@ function App() {
   }, [view, sort, language, newOnly])
 
   const current = VIEWS.find((v) => v.value === view) ?? VIEWS[0]
-  const standalone = view === 'search' || view === 'topics' || view === 'pick' || view === 'saved'
+  const standalone = view === 'search' || view === 'topics' || view === 'pick' || view === 'saved' || view === 'community'
   const loading = !standalone && !error && loaded !== `${view}:${sort}:${language}:${newOnly}`
   const shown = view === 'rising' ? rising : standalone ? null : trend
 
@@ -279,6 +283,8 @@ function App() {
       {view === 'saved' && importedOnLoad > 0 && <p className="period">{t('saved.imported', { count: importedOnLoad })}</p>}
       {view === 'saved' && <Saved onShowHistory={setSelected} />}
 
+      {view === 'community' && <Community />}
+
       {!standalone && (
         <>
         {error && <p className="message">{t('loadFailed', { error })}</p>}
@@ -389,6 +395,12 @@ function App() {
           </span>
         ) : (
           <span>{t('footer.none')}</span>
+        )}
+        {onlineNow != null && (
+          <span>
+            {t('footer.online', { count: onlineNow.count })}
+            {onlineNow.members != null && `, ${t('footer.onlineMembers', { count: onlineNow.members })}`}
+          </span>
         )}
         <span className="footer-links">
           <a href={language ? `/feed.xml?language=${encodeURIComponent(language)}` : '/feed.xml'}>

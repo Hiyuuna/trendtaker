@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchDetail, type HistoryPoint, type RepoDetail, type Standing } from './api'
+import { fetchDetail, type EstimatedPoint, type HistoryPoint, type RepoDetail, type Standing } from './api'
 import { useT, type Key } from './i18n'
 import SaveButton from './SaveButton'
 
@@ -9,29 +9,44 @@ const PAD = { top: 16, right: 16, bottom: 28, left: 56 }
 
 const numberFormat = new Intl.NumberFormat('ko-KR')
 
-function Chart({ fullName, points }: { fullName: string; points: HistoryPoint[] }) {
+function Chart({
+  fullName,
+  points,
+  estimated = [],
+}: {
+  fullName: string
+  points: HistoryPoint[]
+  estimated?: EstimatedPoint[]
+}) {
   const { t } = useT()
-  if (points.length < 2) {
+  if (points.length + estimated.length < 2 || points.length === 0) {
     return <p className="message">{t('chart.notEnough')}</p>
   }
-  const stars = points.map((p) => p.stars)
+  const all = [...estimated, ...points]
+  const stars = all.map((p) => p.stars)
   const min = Math.min(...stars)
   const max = Math.max(...stars)
   const span = max - min || 1
   const innerW = W - PAD.left - PAD.right
   const innerH = H - PAD.top - PAD.bottom
   // 가로 위치는 순번이 아니라 날짜로 정해서, 수집이 빠진 날도 실제 간격대로 그린다.
-  const first = Date.parse(points[0].date)
-  const days = (Date.parse(points[points.length - 1].date) - first) || 1
+  const firstDate = all[0].date
+  const lastDate = points[points.length - 1].date
+  const first = Date.parse(firstDate)
+  const days = (Date.parse(lastDate) - first) || 1
   const x = (date: string) => PAD.left + (innerW * (Date.parse(date) - first)) / days
   const y = (v: number) => PAD.top + innerH - (innerH * (v - min)) / span
-  const line = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.date).toFixed(1)},${y(p.stars).toFixed(1)}`).join(' ')
+  const path = (ps: { date: string; stars: number }[]) =>
+    ps.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.date).toFixed(1)},${y(p.stars).toFixed(1)}`).join(' ')
+  const line = path(points)
+  // 추정 구간은 점선으로 그리고, 직접 수집한 첫날까지 이어서 끊겨 보이지 않게 한다.
+  const estimatedLine = estimated.length > 0 ? path([...estimated, points[0]]) : null
   const gained = points[points.length - 1].stars - points[0].stars
 
   return (
     <>
       <p className="history-summary">
-        {points[0].date} → {points[points.length - 1].date} · {t('chart.days', { days: points.length })}{' '}
+        {points[0].date} → {lastDate} · {t('chart.days', { days: points.length })}{' '}
         <span className="gained">+{numberFormat.format(gained)}</span>
       </p>
       <svg className="history-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('chart.aria', { name: fullName })}>
@@ -42,12 +57,13 @@ function Chart({ fullName, points }: { fullName: string; points: HistoryPoint[] 
         <text x={PAD.left - 8} y={y(min) + 4} textAnchor="end" className="tick">
           {numberFormat.format(min)}
         </text>
-        <text x={x(points[0].date)} y={H - 8} textAnchor="start" className="tick">
-          {points[0].date}
+        <text x={x(firstDate)} y={H - 8} textAnchor="start" className="tick">
+          {firstDate}
         </text>
-        <text x={x(points[points.length - 1].date)} y={H - 8} textAnchor="end" className="tick">
-          {points[points.length - 1].date}
+        <text x={x(lastDate)} y={H - 8} textAnchor="end" className="tick">
+          {lastDate}
         </text>
+        {estimatedLine && <path d={estimatedLine} className="line estimated" />}
         <path d={line} className="line" />
         {points.map((p) => (
           <circle key={p.date} cx={x(p.date)} cy={y(p.stars)} r={3} className="dot">
@@ -57,6 +73,7 @@ function Chart({ fullName, points }: { fullName: string; points: HistoryPoint[] 
           </circle>
         ))}
       </svg>
+      {estimatedLine && <p className="history-note">{t('chart.estimated', { date: estimated[0].date })}</p>}
     </>
   )
 }
@@ -191,7 +208,7 @@ function RepoHistory({
               <StandingCell label="standing.week" standing={detail.week} />
               <StandingCell label="standing.month" standing={detail.month} />
             </div>
-            <Chart fullName={detail.fullName} points={detail.points} />
+            <Chart fullName={detail.fullName} points={detail.points} estimated={detail.estimated} />
             <RankHistory detail={detail} />
             <Related detail={detail} onShowHistory={onShowHistory} />
           </>

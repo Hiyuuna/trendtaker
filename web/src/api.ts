@@ -108,6 +108,12 @@ export type HistoryPoint = {
   forks: number
 }
 
+// 직접 수집하기 전 구간. GitHub의 별 누른 시각으로 추정한 누적 별 수.
+export type EstimatedPoint = {
+  date: string
+  stars: number
+}
+
 export type RepoHistory = {
   fullName: string
   htmlUrl: string
@@ -142,6 +148,7 @@ export type RepoDetail = {
   rankedDays: number
   relatedGroup: string | null
   related: TopicGroupRepo[]
+  estimated?: EstimatedPoint[]
 }
 
 export type PickItem = {

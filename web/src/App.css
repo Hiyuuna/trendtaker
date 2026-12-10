@@ -428,8 +428,19 @@
   stroke-width: 2;
 }
 
+.history-chart .line.estimated {
+  stroke-dasharray: 4 4;
+  opacity: 0.6;
+}
+
 .history-chart .dot {
   fill: var(--accent);
+}
+
+.history-note {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .topics .period {

@@ -2,11 +2,17 @@ package io.github.hiyuuna.trendtaker.repo
 
 
 import io.github.hiyuuna.trendtaker.github.GitHubRepo
+import jakarta.persistence.CollectionTable
+import jakarta.persistence.Column
+import jakarta.persistence.ElementCollection
 import jakarta.persistence.Entity
+import jakarta.persistence.FetchType
 import jakarta.persistence.Id
+import jakarta.persistence.JoinColumn
+import jakarta.persistence.OrderColumn
 import jakarta.persistence.Table
-import org.hibernate.annotations.JdbcTypeCode
-import org.hibernate.type.SqlTypes
+import org.hibernate.annotations.Fetch
+import org.hibernate.annotations.FetchMode
 import java.time.Instant
 
 @Entity
@@ -18,7 +24,13 @@ class Repo(
     var description: String?,
     var language: String?,
     var htmlUrl: String,
-    @JdbcTypeCode(SqlTypes.JSON)
+    // 토픽은 repo_topics 테이블에 한 행씩 둔다(제1정규형). 순서는 GitHub가 준 그대로 topic_order로 지킨다.
+    // 화면과 수집이 트랜잭션 밖에서 읽어서 함께 불러오고(EAGER), 여러 리포를 읽을 때는 토픽을 한 번의 쿼리로 가져온다(SUBSELECT).
+    @ElementCollection(fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SUBSELECT)
+    @CollectionTable(name = "repo_topics", joinColumns = [JoinColumn(name = "repo_id")])
+    @OrderColumn(name = "topic_order")
+    @Column(name = "topic")
     var topics: List<String>,
     var fork: Boolean,
     var archived: Boolean,

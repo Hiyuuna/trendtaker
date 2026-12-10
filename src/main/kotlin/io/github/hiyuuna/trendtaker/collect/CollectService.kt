@@ -164,7 +164,8 @@ class CollectService(
                 repo.description = item.description
                 repo.language = item.language
                 repo.htmlUrl = item.htmlUrl
-                repo.topics = item.topics
+                // 토픽이 바뀐 리포만 다시 쓴다. 목록을 통째로 바꾸면 repo_topics 행을 지우고 다시 넣기 때문이다.
+                if (repo.topics != item.topics) repo.topics = item.topics
                 repo.fork = item.fork
                 repo.archived = item.archived
                 repo.pushedAt = item.pushedAt

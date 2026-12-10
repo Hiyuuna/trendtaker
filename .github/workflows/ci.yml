@@ -94,9 +94,11 @@ jobs:
           image=ghcr.io/hiyuuna/trendtaker
           if [ "$head" = "$GITHUB_SHA" ]; then
             echo "tags=$image:latest,$image:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+            echo "latest=true" >> "$GITHUB_OUTPUT"
           else
             echo "latest 건너뜀: main 최신은 $head"
             echo "tags=$image:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+            echo "latest=false" >> "$GITHUB_OUTPUT"
           fi
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -111,6 +113,30 @@ jobs:
           tags: ${{ steps.tags.outputs.tags }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # 이미지가 준비됐는지, latest가 붙었는지를 Slack으로 알린다. latest가 안 붙으면 서버가 새 버전을 받지 않아서
+      # 수동 실행으로 다시 빌드해야 한다. 웹훅 secret이 없으면 건너뛴다.
+      - name: Slack 알림
+        if: always()
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_ALERT_WEBHOOK_URL: ${{ secrets.SLACK_ALERT_WEBHOOK_URL }}
+          JOB_STATUS: ${{ job.status }}
+          LATEST: ${{ steps.tags.outputs.latest }}
+        run: |
+          short=${GITHUB_SHA:0:7}
+          # 정상은 기록 채널, 실패와 latest 누락은 장애 채널(없으면 기록 채널)로 보낸다.
+          url=${SLACK_ALERT_WEBHOOK_URL:-$SLACK_WEBHOOK_URL}
+          if [ "$JOB_STATUS" != "success" ]; then
+            text="이미지 빌드 실패: $short"
+          elif [ "$LATEST" = "true" ]; then
+            text="이미지 준비됨: $short (latest, 5분 안에 서버가 받음)"
+            url=$SLACK_WEBHOOK_URL
+          else
+            text="이미지 준비됨: $short (latest 아님, main 최신 커밋이 아니라 서버는 받지 않음)"
+          fi
+          [ -n "$url" ] || exit 0
+          jq -n --arg text "[trendtaker] $text" '{text: $text}' |
+            curl -fsS -X POST -H 'Content-Type: application/json' --data @- "$url" > /dev/null || echo "Slack 알림 실패"
 
   # 올린 이미지를 Trivy로 검사해서 결과를 저장소 Security 탭에 올린다. 배포는 막지 않는다.
   image-scan:

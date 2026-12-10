@@ -1,0 +1,2 @@
+# 5분마다 새 이미지가 있으면 배포하고, 응답이 없으면 이전 이미지로 되돌린다.
+*/5 * * * * root @APP_DIR@/deploy/auto-deploy.sh >> /var/log/trendtaker-deploy.log 2>&1

@@ -1,0 +1,2 @@
+# 10분마다 앱 밖에서 응답, 데이터 멈춤, 디스크를 확인한다.
+*/10 * * * * root @APP_DIR@/deploy/watchdog.sh >> /var/log/trendtaker-watchdog.log 2>&1

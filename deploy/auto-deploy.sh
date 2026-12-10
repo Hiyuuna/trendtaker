@@ -68,27 +68,27 @@ rollback() {
     echo "$after" > "$FAILED_FILE"
     if [[ "$before" == none ]]; then
         log "no previous image, cannot roll back"
-        notify "배포 롤백 실패: 이전 이미지 없음 ($2)"
+        notify_alert "배포 롤백 실패: 이전 이미지 없음 ($2)"
         exit 1
     fi
     if ! docker tag "$PREVIOUS" "$IMAGE" || ! "${COMPOSE[@]}" up -d app; then
         log "rollback start failed"
-        notify "배포 롤백 실패: 재시작 실패"
+        notify_alert "배포 롤백 실패: 재시작 실패"
         exit 1
     fi
     if ! wait_ready; then
         log "rollback did not respond"
-        notify "배포 롤백 실패: 응답 없음"
+        notify_alert "배포 롤백 실패: 응답 없음"
         exit 1
     fi
     local version
     version=$(status_version)
     if [[ -n "$running" && "$version" == "$running" ]]; then
         log "rolled back to $before, verified"
-        notify "배포 롤백 완료(응답 확인): $2"
+        notify_alert "배포 롤백 완료(응답 확인): $2"
     else
         log "rolled back, version unverified (before ${running:-unknown}, now ${version:-unknown})"
-        notify "배포 롤백 완료(버전 미확인): $2"
+        notify_alert "배포 롤백 완료(버전 미확인): $2"
     fi
     exit 1
 }

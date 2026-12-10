@@ -11,5 +11,7 @@ interface DailyPickRepository : JpaRepository<DailyPick, Long> {
     @Query("select p.repoId from DailyPick p")
     fun findAllRepoIds(): List<Long>
 
+    fun findAllByPickedOnOrderBySlot(pickedOn: LocalDate): List<DailyPick>
+
     fun findAllByOrderByPickedOnDescSlotDesc(pageable: Pageable): List<DailyPick>
 }

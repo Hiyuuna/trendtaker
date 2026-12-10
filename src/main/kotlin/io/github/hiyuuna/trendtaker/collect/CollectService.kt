@@ -91,7 +91,7 @@ class CollectService(
             run.finishedAt = Instant.now()
             run.error = shorten(e.message ?: e.javaClass.simpleName)
             collectRunRepository.save(run)
-            slackNotifier.send("수집 실패: ${run.error}")
+            slackNotifier.alert("수집 실패: ${run.error}")
             throw e
         } finally {
             trendCache.evictAll()
@@ -248,7 +248,8 @@ class CollectService(
     }
 
     private fun report(result: CollectResult, elapsed: Duration) {
-        slackNotifier.send(reportMessage(result, elapsed))
+        val message = reportMessage(result, elapsed)
+        if (isClean(result)) slackNotifier.send(message) else slackNotifier.alert(message)
     }
 
     // 데이터가 많이 빠진 수집으로 오늘의 리포를 고르면 하루 종일 틀린 리포가 걸린다.
@@ -256,11 +257,14 @@ class CollectService(
     private fun pickIfReliable(result: CollectResult, now: Instant) {
         val reason = PickHoldRule.reason(result)
         if (reason == null) {
-            dailyPickService.pickSafely(now)
+            // 보류만 알리면 정상으로 골랐는지는 사이트에 들어가야 안다. 고른 날은 무엇을 골랐는지 기록 채널로 남긴다.
+            dailyPickService.pickSafely(now)?.let { pick ->
+                slackNotifier.send(pickMessage(pick.pickedOn, dailyPickService.namesOn(pick.pickedOn)))
+            }
             return
         }
         log.warn("daily pick held: {}", reason)
-        slackNotifier.send("오늘의 리포 보류: $reason, 재수집 때 다시 확인")
+        slackNotifier.alert("오늘의 리포 보류: $reason, 재수집 때 다시 확인")
     }
 
     // 실패 기록은 원인을 볼 때만 쓰는데 지우는 곳이 없어 계속 쌓였다. 보관 기간이 지난 것은 수집 끝에 지운다.
@@ -335,6 +339,14 @@ class CollectService(
         const val FAILURE_KEEP_DAYS = 90L
 
         // 문제가 없는데도 "()"가 붙던 일부 실패 메시지를 고치고, 걸린 시간을 같이 남긴다.
+        fun pickMessage(day: LocalDate, names: List<String>): String =
+            "오늘의 리포 선정 ($day): " + names.withIndex().joinToString(", ") { (i, name) -> "${i + 1}) $name" } +
+                if (names.size > 1) " (6시간 간격으로 공개)" else ""
+
+        /** 실패, 탐색 오류, 한도 중단이 하나도 없는 수집. 완료 알림은 기록 채널로, 아니면 장애 채널로 보낸다. */
+        fun isClean(result: CollectResult): Boolean =
+            result.failed == 0 && result.discoverError == null && !result.stoppedByRateLimit
+
         fun reportMessage(result: CollectResult, elapsed: Duration): String {
             // 같은 날 재수집은 남은 몇 개만 가져와서 추적 수가 작게 나온다. 알림만 보고 수집이 망가졌다고 오해하지 않게 따로 적는다.
             val retry = result.alreadyCaptured > 0
@@ -346,7 +358,7 @@ class CollectService(
                 "API 한도로 중단".takeIf { result.stoppedByRateLimit },
             )
             val kind = if (retry) "재수집" else "수집"
-            if (result.failed == 0 && problems.isEmpty()) return "$kind 완료: $summary"
+            if (isClean(result)) return "$kind 완료: $summary"
             val detail = if (problems.isEmpty()) "" else problems.joinToString(prefix = " (", postfix = ")")
             return "$kind 일부 실패: $summary$detail"
         }

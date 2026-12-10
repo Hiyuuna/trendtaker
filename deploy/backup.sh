@@ -23,7 +23,7 @@ name="$stamp.sql.gz"
 counts="$stamp.counts"
 tmp="$BACKUP_DIR/.$name.tmp"
 # shellcheck disable=SC2154
-trap 'status=$?; rm -f "$tmp"; if (( status != 0 )); then notify "백업 실패 (exit $status)"; fi' EXIT
+trap 'status=$?; rm -f "$tmp"; if (( status != 0 )); then notify_alert "백업 실패 (exit $status)"; fi' EXIT
 
 "${COMPOSE[@]}" exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --no-tablespaces --routines --set-gtid-purged=OFF "$MYSQL_DATABASE"' | gzip > "$tmp"
 

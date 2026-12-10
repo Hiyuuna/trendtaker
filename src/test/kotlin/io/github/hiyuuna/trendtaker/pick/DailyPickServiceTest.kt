@@ -159,6 +159,14 @@ class DailyPickServiceTest {
     }
 
     @Test
+    fun namesOnListsPicksInSlotOrder() {
+        saveRisingAndSteady()
+        dailyPickService.pickLatest(now)
+
+        assertEquals(listOf("octocat/pick-930001", "octocat/pick-930002"), dailyPickService.namesOn(LocalDate.parse(today)))
+    }
+
+    @Test
     fun picksNothingWithoutData() {
         assertNull(dailyPickService.pickLatest(now))
     }

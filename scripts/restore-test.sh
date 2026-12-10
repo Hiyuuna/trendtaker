@@ -28,12 +28,24 @@ cleanup() {
 }
 trap cleanup EXIT
 
-name=$(rclone -q lsf "$BACKUP_REMOTE" --include 'trendtaker-*.sql.gz' | sort | tail -n 1)
+# 암호화된 백업(.sql.gz.age)과 예전 백업(.sql.gz) 중 가장 최근 것을 고른다.
+name=$(rclone -q lsf "$BACKUP_REMOTE" --include 'trendtaker-*.sql.gz' --include 'trendtaker-*.sql.gz.age' | sort | tail -n 1)
 [[ -n "$name" ]] || { log "no backup found in $BACKUP_REMOTE"; exit 1; }
-stamp="${name%.sql.gz}"
+stamp="${name%.age}"
+stamp="${stamp%.sql.gz}"
 
-file="$work/$name"
-rclone -q copyto "$BACKUP_REMOTE/$name" "$file"
+file="$work/$stamp.sql.gz"
+if [[ "$name" == *.age ]]; then
+    # 비밀 키는 이 맥에만 있다(age-keygen으로 만든 파일).
+    AGE_KEY="${TRENDTAKER_AGE_KEY:-$HOME/.config/trendtaker/age-key.txt}"
+    command -v age > /dev/null || { log "age is not installed"; exit 1; }
+    [[ -f "$AGE_KEY" ]] || { log "missing $AGE_KEY"; exit 1; }
+    rclone -q copyto "$BACKUP_REMOTE/$name" "$work/$name"
+    age -d -i "$AGE_KEY" -o "$file" "$work/$name"
+    rm -f "$work/$name"
+else
+    rclone -q copyto "$BACKUP_REMOTE/$name" "$file"
+fi
 gzip -t "$file"
 log "backup $name $(du -h "$file" | cut -f1)"
 
@@ -66,7 +78,7 @@ seconds=$(( $(date +%s) - start ))
 log "restored in ${seconds}s"
 
 query=""
-for table in "${TABLES[@]}"; do
+for table in "${ALL_TABLES[@]}"; do
     query+="SELECT '$table', COUNT(1) FROM $table; "
 done
 docker exec -e MYSQL_PWD="$password" "$CONTAINER" mysql -uroot -N -e "$query" trendtaker > "$work/restored.txt"
@@ -83,7 +95,7 @@ if [[ ! -f "$expected" ]]; then
 fi
 
 match=true
-for table in "${TABLES[@]}"; do
+for table in "${ALL_TABLES[@]}"; do
     restored=$(awk -v t="$table" '$1 == t { print $2 }' "$work/restored.txt")
     backed=$(awk -v t="$table" '$1 == t { print $2 }' "$expected")
     if [[ -n "$restored" && "$restored" == "$backed" ]]; then

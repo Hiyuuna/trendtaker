@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchSaved, type SavedFeedResponse, type SavedItem } from './api'
 import { useT } from './i18n'
+import Account from './Account'
 import SaveButton from './SaveButton'
 import { clearSaved, exportLink, useSaved } from './saved'
 
@@ -64,6 +65,7 @@ function Saved({ onShowHistory }: { onShowHistory: (fullName: string) => void })
 
   return (
     <section className="saved">
+      <Account />
       <p className="saved-note">{t('saved.note')}</p>
       {saved.length === 0 && <p className="message">{t('saved.empty')}</p>}
       {error && <p className="message">{t('loadFailed', { error })}</p>}

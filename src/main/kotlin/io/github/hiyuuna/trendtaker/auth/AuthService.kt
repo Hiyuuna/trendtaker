@@ -1,0 +1,120 @@
+package io.github.hiyuuna.trendtaker.auth
+
+import io.github.hiyuuna.trendtaker.repo.RepoName
+import org.springframework.beans.factory.annotation.Value
+import org.springframework.stereotype.Service
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.time.Duration
+import java.time.Instant
+import java.util.Base64
+
+sealed interface SignupResult {
+    data class Created(val token: String) : SignupResult
+    data object InvalidUsername : SignupResult
+    data class WeakPassword(val problem: PasswordProblem) : SignupResult
+    data object Taken : SignupResult
+    data object TooManyAttempts : SignupResult
+}
+
+sealed interface LoginResult {
+    data class Success(val token: String) : LoginResult
+    data object Failed : LoginResult
+    data object TooManyAttempts : LoginResult
+}
+
+/**
+ * 가입, 로그인, 로그아웃, 탈퇴와 담은 리포 동기화.
+ * 로그인 토큰은 256비트 무작위 값이고, 브라우저 쿠키에만 원문이 있다. 서버는 SHA-256 해시만 저장한다.
+ */
+@Service
+class AuthService(
+    private val store: AuthStore,
+    private val passwords: Passwords,
+    @Value("\${auth.password-min-length:15}") private val minPasswordLength: Int = 15,
+    @Value("\${auth.session-days:30}") sessionDays: Long = 30,
+) {
+    private val random = SecureRandom()
+    private val sessionLength = Duration.ofDays(sessionDays)
+
+    // 봇이 계정을 대량으로 만들지 못하게 IP당 가입 횟수를 제한한다. 다계정 자체는 막지 않는다.
+    private val signupsPerIp = AttemptLimiter(limit = 5, window = Duration.ofHours(1))
+    // 한 아이디에 비밀번호를 계속 대입하지 못하게 5번 틀리면 15분 동안 막는다.
+    private val failuresPerUsername = AttemptLimiter(limit = 5, window = Duration.ofMinutes(15))
+    // 여러 아이디를 돌아가며 대입하는 것도 막으려고 IP당 실패 횟수도 센다.
+    private val failuresPerIp = AttemptLimiter(limit = 30, window = Duration.ofMinutes(15))
+
+    val passwordMinLength: Int get() = minPasswordLength
+
+    fun signup(rawUsername: String, password: String, ip: String, now: Instant = Instant.now()): SignupResult {
+        if (signupsPerIp.isBlocked(ip)) return SignupResult.TooManyAttempts
+        val username = Username.normalize(rawUsername)
+        if (!Username.isValid(username)) return SignupResult.InvalidUsername
+        PasswordPolicy.problem(username, password, minPasswordLength)?.let { return SignupResult.WeakPassword(it) }
+        signupsPerIp.record(ip)
+        val id = store.createAccount(username, passwords.hash(password), now) ?: return SignupResult.Taken
+        return SignupResult.Created(newSession(id, now))
+    }
+
+    fun login(rawUsername: String, password: String, ip: String, now: Instant = Instant.now()): LoginResult {
+        val username = Username.normalize(rawUsername)
+        if (failuresPerUsername.isBlocked(username) || failuresPerIp.isBlocked(ip)) return LoginResult.TooManyAttempts
+        if (password.length > PasswordPolicy.MAX_LENGTH * 2) return LoginResult.Failed
+        val account = store.findByUsername(username)
+        // 없는 아이디여도 해시를 한 번 계산해서, 응답 시간으로 아이디가 있는지 알 수 없게 한다.
+        if (!passwords.matches(password, account?.passwordHash) || account == null) {
+            failuresPerUsername.record(username)
+            failuresPerIp.record(ip)
+            return LoginResult.Failed
+        }
+        failuresPerUsername.reset(username)
+        val upgraded = if (passwords.needsUpgrade(account.passwordHash)) passwords.hash(password) else null
+        store.recordLogin(account.id, now, upgraded)
+        return LoginResult.Success(newSession(account.id, now))
+    }
+
+    fun accountOf(token: String?, now: Instant = Instant.now()): Account? {
+        val hash = token?.let(::hashToken) ?: return null
+        return store.findSessionAccount(hash, now)
+    }
+
+    fun logout(token: String?) {
+        token?.let(::hashToken)?.let(store::deleteSession)
+    }
+
+    /** 비밀번호를 한 번 더 확인하고 계정과 담은 리포를 바로 지운다. */
+    fun deleteAccount(account: Account, password: String): Boolean {
+        if (!passwords.matches(password, account.passwordHash)) return false
+        store.deleteAccount(account.id)
+        return true
+    }
+
+    fun savedRepos(account: Account): List<String> = store.savedRepos(account.id)
+
+    /** 잘못된 이름과 중복을 빼고 앞에서부터 최대 개수까지만 저장한다. 저장한 목록을 돌려준다. */
+    fun replaceSavedRepos(account: Account, names: List<String>, now: Instant = Instant.now()): List<String> {
+        val valid = names.map { it.trim() }
+            .filter { name -> name.split("/").let { it.size == 2 && RepoName.isPlausible(it[0], it[1]) } }
+            .distinctBy { it.lowercase() }
+            .take(MAX_SAVED)
+        store.replaceSavedRepos(account.id, valid, now)
+        return store.savedRepos(account.id)
+    }
+
+    fun deleteExpiredSessions(now: Instant = Instant.now()): Int = store.deleteExpiredSessions(now)
+
+    private fun newSession(userId: Long, now: Instant): String {
+        val bytes = ByteArray(TOKEN_BYTES).also(random::nextBytes)
+        val token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        store.createSession(hashToken(token), userId, now, now.plus(sessionLength))
+        return token
+    }
+
+    companion object {
+        const val TOKEN_BYTES = 32
+        const val MAX_SAVED = 200
+
+        fun hashToken(token: String): ByteArray =
+            MessageDigest.getInstance("SHA-256").digest(token.toByteArray(Charsets.US_ASCII))
+    }
+}

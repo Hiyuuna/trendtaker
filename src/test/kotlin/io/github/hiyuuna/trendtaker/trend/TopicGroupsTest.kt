@@ -10,12 +10,12 @@ class TopicGroupsTest {
         RankedRepo(rank, "owner/repo-$rank", "https://github.com/owner/repo-$rank", topics.toList())
 
     @Test
-    fun reposSharingTwoTopicsAreGroupedThroughChains() {
+    fun reposAreGroupedByTheTopicThatCoversMost() {
         val repos = listOf(
-            repo(1, "mcp", "llm", "agent"),
+            repo(1, "mcp", "rag", "agent"),
             repo(2, "rust", "cli"),
-            repo(3, "mcp", "llm"),
-            repo(4, "llm", "agent", "python"),
+            repo(3, "mcp", "rag"),
+            repo(4, "rag", "agent", "python"),
             repo(5, "rust", "cli", "terminal"),
             repo(6, "game"),
         )
@@ -23,28 +23,71 @@ class TopicGroupsTest {
         val groups = TopicGroups.group(repos)
 
         assertEquals(2, groups.size)
+        assertEquals("rag", groups[0].name)
         assertEquals(listOf(1, 3, 4), groups[0].repos.map { it.rank })
-        assertEquals("llm", groups[0].name)
-        assertEquals(listOf("llm", "agent", "mcp"), groups[0].topics)
+        assertEquals(listOf("rag", "agent", "mcp"), groups[0].topics)
         assertEquals(listOf(2, 5), groups[1].repos.map { it.rank })
         assertEquals(listOf("cli", "rust"), groups[1].topics)
     }
 
     @Test
-    fun oneSharedTopicIsNotEnough() {
+    fun chainOfOverlappingReposIsNotMergedIntoOneGroup() {
+        // 이웃끼리는 토픽이 두 개씩 겹치지만 1번과 5번은 전혀 다르다. 예전 방식은 다섯 개를 한 그룹으로 묶었다.
+        val repos = listOf(
+            repo(1, "claude-code", "agent"),
+            repo(2, "claude-code", "agent", "mcp"),
+            repo(3, "agent", "mcp", "rag"),
+            repo(4, "mcp", "rag", "vector-db"),
+            repo(5, "rag", "vector-db"),
+        )
+
+        val groups = TopicGroups.group(repos)
+
+        assertEquals(listOf("agent", "rag"), groups.map { it.name })
+        assertEquals(listOf(listOf(1, 2, 3), listOf(4, 5)), groups.map { group -> group.repos.map { it.rank } })
+    }
+
+    @Test
+    fun topicOnMostTopReposDoesNotSwallowEveryField() {
+        // tool이 모든 리포에 붙어 있어도 분야(rust, homelab)별로 나뉜다. 절반인 rust, homelab은 남는다.
+        val repos = (1..20).map { rank -> if (rank % 2 == 1) repo(rank, "tool", "rust") else repo(rank, "tool", "homelab") }
+
+        val groups = TopicGroups.group(repos)
+
+        assertEquals(listOf("rust", "homelab"), groups.map { it.name })
+        assertTrue(groups.none { "tool" in it.topics })
+        assertEquals(setOf("tool"), TopicGroups.genericTopics(repos.map { it.topics.toSet() }))
+    }
+
+    @Test
+    fun umbrellaAiTopicsNeverMakeAGroup() {
+        val repos = listOf(repo(1, "AI", "llm", "claude-code"), repo(2, "ai", "LLM"), repo(3, "ai", "llm", "claude-code"))
+
+        assertEquals(listOf("claude-code"), TopicGroups.group(repos).map { it.name })
+    }
+
+    @Test
+    fun commonTopicsAreKeptWhenThereAreFewRepos() {
         val repos = listOf(repo(1, "python", "web"), repo(2, "python", "ml"))
+
+        assertEquals(listOf("python"), TopicGroups.group(repos).map { it.name })
+    }
+
+    @Test
+    fun unrelatedTopicsAreIgnored() {
+        val repos = listOf(repo(1, "hacktoberfest2026", "awesome"), repo(2, "Hacktoberfest", "awesome"))
 
         assertTrue(TopicGroups.group(repos).isEmpty())
     }
 
     @Test
     fun topicsAreComparedIgnoringCase() {
-        val repos = listOf(repo(1, "MCP", "LLM"), repo(2, "mcp", "llm"))
+        val repos = listOf(repo(1, "MCP", "RAG"), repo(2, "mcp", "rag"))
 
         val groups = TopicGroups.group(repos)
 
         assertEquals(listOf(1, 2), groups.single().repos.map { it.rank })
-        assertEquals("llm", groups.single().name)
+        assertEquals("mcp", groups.single().name)
     }
 
     @Test
@@ -59,5 +102,12 @@ class TopicGroupsTest {
         val groups = TopicGroups.group(repos)
 
         assertEquals(listOf(listOf(1, 4), listOf(2, 3)), groups.map { group -> group.repos.map { it.rank } })
+    }
+
+    @Test
+    fun numberOfGroupsIsLimited() {
+        val repos = (0 until 30).map { i -> repo(i + 1, "topic-${i / 2}") }
+
+        assertEquals(TopicGroups.MAX_GROUPS, TopicGroups.group(repos).size)
     }
 }

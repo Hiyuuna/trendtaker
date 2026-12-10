@@ -133,7 +133,79 @@
 }
 
 .repo {
-  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+
+.repo a {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: top;
+  text-decoration: none;
+}
+
+.repo-main {
+  font-weight: 600;
+}
+
+.repo a:hover .repo-main {
+  text-decoration: underline;
+}
+
+.repo-owner {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: normal;
+}
+
+.repo-actions {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.rank-change {
+  display: none;
+}
+
+/* 줄을 눌러 펼치는 칸은 좁은 화면에서만 쓴다. */
+.row-more {
+  display: none;
+}
+
+.row-more-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--row);
+  font-size: 13px;
+  animation: row-more-open 0.25s ease-out both;
+}
+
+.row-more-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.row-more-list dt {
+  color: var(--muted);
+}
+
+.row-more-list dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes row-more-open {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-more-list { animation: none; }
 }
 
 .gained {
@@ -1365,4 +1437,161 @@
   /* 옆 칸은 좁아서 막대를 빼고 이름에 자리를 준다. */
   .layout.with-side .keywords-meter { display: none; }
   .layout.with-side .keywords-count { min-width: 0; }
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 24px 14px;
+  }
+
+  /* 칸을 순위, 리포, 증가만 남긴다. 나머지는 상세에서 본다. */
+  .table .col-opt {
+    display: none;
+  }
+
+  .table {
+    margin-top: 12px;
+    font-size: 14px;
+  }
+
+  .table th,
+  .table td {
+    padding: 10px 4px;
+  }
+
+  .table .rank {
+    width: 28px;
+    vertical-align: top;
+  }
+
+  .rank-change {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+  }
+
+  .rank-change .change {
+    font-size: 11px;
+  }
+
+  .table .gained,
+  .table .ratio {
+    vertical-align: top;
+  }
+
+  .table .row {
+    cursor: pointer;
+  }
+
+  .row-more {
+    display: table-row;
+  }
+
+  .table .row.open td {
+    border-bottom: none;
+  }
+
+  .row-more td {
+    padding: 0 4px 12px 32px;
+  }
+
+  /* 탭이 여러 줄로 쌓이지 않게 한 줄로 두고 옆으로 밀어 넘긴다. */
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-right: -14px;
+    padding: 12px 14px 4px 0;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tabs .tab {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .language {
+    margin-left: 0;
+  }
+}
+
+.detail-section {
+  margin-top: 14px;
+}
+
+.detail-section-title {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.detail-section .detail-standings {
+  margin-top: 0;
+}
+
+.detail-rate {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.owner-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--row);
+}
+
+.owner-card-avatar {
+  flex: none;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.owner-card-avatar.org {
+  border-radius: 8px;
+}
+
+.owner-card-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.owner-card-name {
+  overflow: hidden;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.owner-card-name:hover {
+  color: var(--link);
+}
+
+.owner-card-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.owner-card-home {
+  flex: none;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.owner-card-home:hover {
+  border-color: var(--link);
+  color: var(--link);
 }

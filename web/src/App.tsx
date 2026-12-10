@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import {
   fetchLanguages,
   fetchPicks,
@@ -85,6 +85,18 @@ function growthRate(item: TrendItem) {
   return `${((item.gained / before) * 100).toFixed(1)}%`
 }
 
+// 리포 이름을 크게, 주인을 그 밑에 작은 회색으로 보여 준다. 주인이 따로 보여서 누가 만들었는지 바로 알 수 있다.
+function RepoName({ fullName }: { fullName: string }) {
+  const slash = fullName.indexOf('/')
+  if (slash < 0) return <span className="repo-main">{fullName}</span>
+  return (
+    <>
+      <span className="repo-main">{fullName.slice(slash + 1)}</span>
+      <span className="repo-owner">{fullName.slice(0, slash)}</span>
+    </>
+  )
+}
+
 function rankChange(item: TrendItem, compared: boolean) {
   if (!compared) return null
   if (item.previousRank == null) return <span className="change new">NEW</span>
@@ -117,6 +129,7 @@ function App() {
   const [opened, setOpened] = useState<string | null>(openedPick)
   const [keywords, setKeywords] = useState<TopicKeyword[]>([])
   const [owners, setOwners] = useState<OwnerRankResponse | null>(null)
+  const [expanded, setExpanded] = useState<string | null>(null)
   const [sideBySide] = useState(() => window.matchMedia(SIDE_QUERY).matches)
   const [searchRequest, setSearchRequest] = useState<{ query: string; id: number } | null>(null)
   const savedList = useSaved()
@@ -177,6 +190,19 @@ function App() {
   const freshness = status?.freshness ?? null
   const latestPick = picks?.[0] ?? null
   const showPickBadge = latestPick != null && opened !== latestPick.pickedOn && view !== 'pick'
+
+  // 이름을 누르면 GitHub가 아니라 상세 화면을 연다. Cmd, Ctrl, Shift나 가운데 클릭은 원래대로 새 탭에서 GitHub를 연다.
+  function openDetail(e: React.MouseEvent, fullName: string) {
+    e.stopPropagation()
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+    e.preventDefault()
+    setSelected(fullName)
+  }
+
+  // 좁은 화면에서 줄을 누르면 숨긴 값을 그 줄 밑에 펼친다. 넓은 화면에서는 펼칠 칸이 CSS로 숨어 있다.
+  function toggleRow(fullName: string) {
+    setExpanded((prev) => (prev === fullName ? null : fullName))
+  }
 
   function searchKeyword(query: string) {
     setSearchRequest((prev) => ({ query, id: (prev?.id ?? 0) + 1 }))
@@ -354,30 +380,45 @@ function App() {
               <tr>
                 <th className="num">#</th>
                 <th>{t('col.repo')}</th>
-                <th className="num">{t('col.stars')}</th>
+                <th className="num col-opt">{t('col.stars')}</th>
                 <th className="num">{t('col.gained')}</th>
-                <th className="num">{t('col.usual')}</th>
+                <th className="num col-opt">{t('col.usual')}</th>
                 <th className="num">{t('col.ratio')}</th>
               </tr>
             </thead>
             <tbody>
               {rising.items.map((item) => (
-                <tr key={item.fullName}>
+                <Fragment key={item.fullName}>
+                <tr
+                  className={expanded === item.fullName ? 'row open' : 'row'}
+                  aria-expanded={expanded === item.fullName}
+                  onClick={() => toggleRow(item.fullName)}
+                >
                   <td className="num rank">{item.rank}</td>
                   <td className="repo">
-                    <a href={item.htmlUrl} target="_blank" rel="noreferrer">
-                      {item.fullName}
+                    <a href={item.htmlUrl} target="_blank" rel="noreferrer" onClick={(e) => openDetail(e, item.fullName)}>
+                      <RepoName fullName={item.fullName} />
                     </a>
-                    <button type="button" className="history-btn" onClick={() => setSelected(item.fullName)}>
-                      {t('detail')}
-                    </button>
-                    <SaveButton fullName={item.fullName} />
+                    <span className="repo-actions" onClick={(e) => e.stopPropagation()}>
+                      <SaveButton fullName={item.fullName} />
+                    </span>
                   </td>
-                  <td className="num">{numberFormat.format(item.stars)}</td>
+                  <td className="num col-opt">{numberFormat.format(item.stars)}</td>
                   <td className="num gained">+{numberFormat.format(item.gained)}</td>
-                  <td className="num">{numberFormat.format(item.usualDaily)}</td>
+                  <td className="num col-opt">{numberFormat.format(item.usualDaily)}</td>
                   <td className="num ratio">×{item.ratio.toFixed(1)}</td>
                 </tr>
+                {expanded === item.fullName && (
+                  <tr className="row-more">
+                    <td colSpan={6}>
+                      <dl className="row-more-list">
+                        <div><dt>{t('col.stars')}</dt><dd>{numberFormat.format(item.stars)}</dd></div>
+                        <div><dt>{t('col.usual')}</dt><dd>{numberFormat.format(item.usualDaily)}</dd></div>
+                      </dl>
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -388,37 +429,62 @@ function App() {
             <thead>
               <tr>
                 <th className="num">#</th>
-                <th className="num">{t('col.change')}</th>
+                <th className="num col-opt">{t('col.change')}</th>
                 <th>{t('col.repo')}</th>
-                <th className="num">{t('col.stars')}</th>
+                <th className="num col-opt">{t('col.stars')}</th>
                 <th className="num">{t('col.gained')}</th>
-                <th className="num">{t('col.rate')}</th>
-                <th className="num">{t('col.forks')}</th>
-                {sort === 'interest' && <th className="num">{t('col.watchers')}</th>}
-                {sort === 'issues' && <th className="num">{t('col.issues')}</th>}
+                <th className="num col-opt">{t('col.rate')}</th>
+                <th className="num col-opt">{t('col.forks')}</th>
+                {sort === 'interest' && <th className="num col-opt">{t('col.watchers')}</th>}
+                {sort === 'issues' && <th className="num col-opt">{t('col.issues')}</th>}
               </tr>
             </thead>
             <tbody>
               {trend.items.map((item) => (
-                <tr key={item.fullName}>
-                  <td className="num rank">{item.rank}</td>
-                  <td className="num">{rankChange(item, trend.previousFrom != null)}</td>
-                  <td className="repo">
-                    <a href={item.htmlUrl} target="_blank" rel="noreferrer">
-                      {item.fullName}
-                    </a>
-                    <button type="button" className="history-btn" onClick={() => setSelected(item.fullName)}>
-                      {t('detail')}
-                    </button>
-                    <SaveButton fullName={item.fullName} />
+                <Fragment key={item.fullName}>
+                <tr
+                  className={expanded === item.fullName ? 'row open' : 'row'}
+                  aria-expanded={expanded === item.fullName}
+                  onClick={() => toggleRow(item.fullName)}
+                >
+                  <td className="num rank">
+                    {item.rank}
+                    {/* 좁은 화면에서는 변동 칸을 숨기고 순위 밑에 작게 붙인다. */}
+                    <span className="rank-change">{rankChange(item, trend.previousFrom != null)}</span>
                   </td>
-                  <td className="num">{numberFormat.format(item.stars)}</td>
+                  <td className="num col-opt">{rankChange(item, trend.previousFrom != null)}</td>
+                  <td className="repo">
+                    <a href={item.htmlUrl} target="_blank" rel="noreferrer" onClick={(e) => openDetail(e, item.fullName)}>
+                      <RepoName fullName={item.fullName} />
+                    </a>
+                    <span className="repo-actions" onClick={(e) => e.stopPropagation()}>
+                      <SaveButton fullName={item.fullName} />
+                    </span>
+                  </td>
+                  <td className="num col-opt">{numberFormat.format(item.stars)}</td>
                   <td className="num gained">+{numberFormat.format(item.gained)}</td>
-                  <td className="num">{growthRate(item)}</td>
-                  <td className="num">+{numberFormat.format(item.forksGained)}</td>
-                  {sort === 'interest' && <td className="num">{signed(item.watchersGained)}</td>}
-                  {sort === 'issues' && <td className="num">{signed(item.issuesGained)}</td>}
+                  <td className="num col-opt">{growthRate(item)}</td>
+                  <td className="num col-opt">+{numberFormat.format(item.forksGained)}</td>
+                  {sort === 'interest' && <td className="num col-opt">{signed(item.watchersGained)}</td>}
+                  {sort === 'issues' && <td className="num col-opt">{signed(item.issuesGained)}</td>}
                 </tr>
+                {expanded === item.fullName && (
+                  <tr className="row-more">
+                    <td colSpan={9}>
+                      <dl className="row-more-list">
+                        {trend.previousFrom != null && (
+                          <div><dt>{t('col.change')}</dt><dd>{rankChange(item, true)}</dd></div>
+                        )}
+                        <div><dt>{t('col.stars')}</dt><dd>{numberFormat.format(item.stars)}</dd></div>
+                        <div><dt>{t('col.rate')}</dt><dd>{growthRate(item)}</dd></div>
+                        <div><dt>{t('col.forks')}</dt><dd>+{numberFormat.format(item.forksGained)}</dd></div>
+                        {sort === 'interest' && <div><dt>{t('col.watchers')}</dt><dd>{signed(item.watchersGained)}</dd></div>}
+                        {sort === 'issues' && <div><dt>{t('col.issues')}</dt><dd>{signed(item.issuesGained)}</dd></div>}
+                      </dl>
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>

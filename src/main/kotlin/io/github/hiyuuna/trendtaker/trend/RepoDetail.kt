@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
+import java.time.Instant
 import java.time.LocalDate
 
 data class Standing(val rank: Int?, val gained: Int?)
@@ -38,6 +39,10 @@ data class RepoDetailResponse(
     val related: List<TopicGroupRepo> = emptyList(),
     // 직접 수집하기 전의 별 추이. GitHub에서 별 누른 시각으로 추정한 값이라 points와 따로 준다.
     val estimated: List<EstimatedPoint> = emptyList(),
+    // 만든 곳 칸에 쓰는 값. 수집할 때 이미 받는 응답에 들어 있어서 따로 부르지 않는다. 예전 리포는 비어 있을 수 있다.
+    val ownerType: String? = null,
+    val createdAt: Instant? = null,
+    val license: String? = null,
 )
 
 @Service
@@ -83,6 +88,9 @@ class RepoDetailService(
             relatedGroup = group?.name,
             related = related,
             estimated = StarSampling.beforeObserved(starHistoryStore.points(repo.id), points.firstOrNull()?.date),
+            ownerType = repo.ownerType,
+            createdAt = repo.createdAt,
+            license = repo.license,
         )
     }
 

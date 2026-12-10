@@ -47,6 +47,8 @@ class RepoDetailServiceTest {
                 createdAt = now,
                 firstSeenAt = now,
                 updatedAt = now,
+                license = "MIT",
+                ownerType = "User",
             ),
         )
         listOf("2099-01-01", "2099-01-02", "2099-01-03").zip(stars).forEach { (day, count) ->
@@ -80,6 +82,9 @@ class RepoDetailServiceTest {
         assertEquals(listOf("cli", "kotlin"), result.topics)
         assertEquals(160, result.stars)
         assertEquals(listOf(100, 150, 160), result.points.map { it.stars })
+        assertEquals("User", result.ownerType)
+        assertEquals("MIT", result.license)
+        assertEquals(now, result.createdAt)
     }
 
     @Test

@@ -32,7 +32,7 @@ function OwnerList({ owners, value }: { owners: OwnerRank[]; value: (owner: Owne
 
 /**
  * 수집한 리포를 주인별로 더한 순위 두 가지.
- * 핫 스타는 누적 별, 라이징 스타는 이번 주에 늘어난 별로 매긴다.
+ * 모스트 스타드는 누적 별, 라이징 스타는 이번 주에 늘어난 별로 매긴다.
  */
 function Owners({ data }: { data: OwnerRankResponse | null }) {
   const { t } = useT()

@@ -182,6 +182,10 @@ export type RepoDetail = {
   relatedGroup: string | null
   related: TopicGroupRepo[]
   estimated?: EstimatedPoint[]
+  // 예전 서버 응답이나 예전에 수집한 리포에는 없을 수 있다
+  ownerType?: string | null
+  createdAt?: string | null
+  license?: string | null
 }
 
 export type PickItem = {

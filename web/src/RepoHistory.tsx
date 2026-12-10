@@ -78,8 +78,17 @@ function Chart({
   )
 }
 
-function StandingCell({ label, standing }: { label: Key; standing: Standing }) {
+// 기간 시작 때 별 수 대비 늘어난 비율. 시작 때 별이 없으면 비율을 낼 수 없다.
+function growthRate(stars: number | null, gained: number | null) {
+  if (stars == null || gained == null) return null
+  const before = stars - gained
+  if (before <= 0) return null
+  return ((gained / before) * 100).toFixed(1)
+}
+
+function StandingCell({ label, standing, stars }: { label: Key; standing: Standing; stars: number | null }) {
   const { t } = useT()
+  const rate = growthRate(stars, standing.gained)
   return (
     <div className="detail-standing">
       <span className="detail-label">{t(label)}</span>
@@ -90,7 +99,47 @@ function StandingCell({ label, standing }: { label: Key; standing: Standing }) {
           {numberFormat.format(standing.gained)}
         </span>
       )}
+      {rate !== null && <span className="detail-rate">{t('standing.rate', { rate })}</span>}
     </div>
+  )
+}
+
+function daysSince(iso: string) {
+  return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000))
+}
+
+// 주인 프로필 칸. 사진은 GitHub 주소로 바로 받아서 API 한도를 쓰지 않는다.
+function OwnerCard({ detail }: { detail: RepoDetail }) {
+  const { t } = useT()
+  const owner = detail.fullName.split('/')[0]
+  const org = detail.ownerType === 'Organization'
+  const kind = detail.ownerType === 'Organization' ? t('owner.org') : detail.ownerType === 'User' ? t('owner.user') : null
+  return (
+    <section className="detail-section">
+      <p className="detail-section-title">{t('section.owner')}</p>
+      <div className="owner-card">
+        <img
+          className={org ? 'owner-card-avatar org' : 'owner-card-avatar'}
+          src={`https://github.com/${encodeURIComponent(owner)}.png?size=80`}
+          alt=""
+          width="40"
+          height="40"
+        />
+        <div className="owner-card-body">
+          <a className="owner-card-name" href={`https://github.com/${encodeURIComponent(owner)}`} target="_blank" rel="noreferrer">
+            {owner}
+          </a>
+          <span className="owner-card-meta">
+            {[kind, detail.createdAt ? t('owner.created', { days: daysSince(detail.createdAt) }) : null, detail.license]
+              .filter(Boolean)
+              .join(', ')}
+          </span>
+        </div>
+        <a className="owner-card-home" href={`https://github.com/${encodeURIComponent(owner)}`} target="_blank" rel="noreferrer">
+          GitHub
+        </a>
+      </div>
+    </section>
   )
 }
 
@@ -203,11 +252,15 @@ function RepoHistory({
         {!error && !detail && <p className="message">{t('loading')}</p>}
         {detail && (
           <>
-            <div className="detail-standings">
-              <StandingCell label="standing.day" standing={detail.day} />
-              <StandingCell label="standing.week" standing={detail.week} />
-              <StandingCell label="standing.month" standing={detail.month} />
-            </div>
+            <OwnerCard detail={detail} />
+            <section className="detail-section">
+              <p className="detail-section-title">{t('section.standing')}</p>
+              <div className="detail-standings">
+                <StandingCell label="standing.day" standing={detail.day} stars={detail.stars} />
+                <StandingCell label="standing.week" standing={detail.week} stars={detail.stars} />
+                <StandingCell label="standing.month" standing={detail.month} stars={detail.stars} />
+              </div>
+            </section>
             <Chart fullName={detail.fullName} points={detail.points} estimated={detail.estimated} />
             <RankHistory detail={detail} />
             <Related detail={detail} onShowHistory={onShowHistory} />

@@ -11,6 +11,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.http.MediaType
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
@@ -63,6 +64,15 @@ class AuthControllerTest(@Autowired val mockMvc: MockMvc) {
             contentType = MediaType.APPLICATION_JSON
             content = """{"repos":["octo/app"]}"""
         }.andExpect { status { isForbidden() } }
+        mockMvc.post("/auth/password") {
+            header("Origin", "https://evil.example")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"currentPassword":"a","newPassword":"b"}"""
+        }.andExpect { status { isForbidden() } }
+        mockMvc.delete("/me/sessions/1") {
+            header("Origin", "https://evil.example")
+        }.andExpect { status { isForbidden() } }
+        mockMvc.post("/me/sessions/revoke-others").andExpect { status { isForbidden() } }
 
         verify(authService, never()).login(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any(Instant::class.java) ?: Instant.EPOCH)
     }

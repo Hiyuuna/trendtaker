@@ -121,4 +121,50 @@ class AuthServiceTest {
         assertNull(authService.accountOf(token, now))
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM saved_repos WHERE user_id = ?", Int::class.java, account.id))
     }
+
+    @Test
+    fun changingPasswordNeedsCurrentPasswordAndLogsOutOtherDevices() {
+        val here = signup("change-pw")
+        val elsewhere = (authService.login("change-pw", password, "10.3.0.1", now) as LoginResult.Success).token
+        val account = authService.accountOf(here, now)!!
+        val newPassword = "green lake behind the hill"
+
+        assertEquals(PasswordChangeResult.WrongPassword, authService.changePassword(account, "wrong password here!!", newPassword, here, now))
+        assertEquals(PasswordChangeResult.SameAsBefore, authService.changePassword(account, password, password, here, now))
+        assertIs<PasswordChangeResult.WeakPassword>(authService.changePassword(account, password, "short", here, now))
+        assertEquals(PasswordChangeResult.Changed, authService.changePassword(account, password, newPassword, here, now))
+
+        assertEquals("change-pw", authService.accountOf(here, now)?.username)
+        assertNull(authService.accountOf(elsewhere, now))
+        assertEquals(LoginResult.Failed, authService.login("change-pw", password, "10.3.0.2", now))
+        assertIs<LoginResult.Success>(authService.login("change-pw", newPassword, "10.3.0.3", now))
+    }
+
+    @Test
+    fun sessionListMarksCurrentDeviceAndOnlyOwnerCanRevoke() {
+        val mine = signup("devices-a")
+        val other = (authService.login("devices-a", password, "10.4.0.1", now) as LoginResult.Success).token
+        val stranger = authService.accountOf(signup("devices-b"), now)!!
+        val account = authService.accountOf(mine, now)!!
+
+        val sessions = authService.sessions(account, mine, now)
+        assertEquals(2, sessions.size)
+        assertEquals(1, sessions.count { it.current })
+        val otherId = sessions.single { !it.current }.id
+
+        assertFalse(authService.revokeSession(stranger, otherId))
+        assertTrue(authService.revokeSession(account, otherId))
+        assertNull(authService.accountOf(other, now))
+    }
+
+    @Test
+    fun revokingOthersKeepsOnlyThisDevice() {
+        val mine = signup("devices-c")
+        repeat(2) { authService.login("devices-c", password, "10.5.0.$it", now) }
+        val account = authService.accountOf(mine, now)!!
+
+        assertEquals(2, authService.revokeOtherSessions(account, mine))
+
+        assertEquals(listOf(true), authService.sessions(account, mine, now).map { it.current })
+    }
 }

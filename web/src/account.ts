@@ -140,6 +140,30 @@ export async function logout() {
   setState({ status: 'loggedOut', passwordMinLength: min })
 }
 
+export type DeviceSession = { id: number; createdAt: string; lastUsedAt: string | null; current: boolean }
+
+// 비밀번호를 바꾸면 서버가 이 기기만 남기고 모두 로그아웃시킨다.
+export async function changePassword(currentPassword: string, newPassword: string) {
+  const response = await send('POST', '/auth/password', { currentPassword, newPassword })
+  if (!response.ok) return failure(response)
+}
+
+export async function listSessions(): Promise<DeviceSession[]> {
+  const response = await send('GET', '/me/sessions')
+  if (!response.ok) return failure(response)
+  return (await response.json()) as DeviceSession[]
+}
+
+export async function revokeSession(id: number) {
+  const response = await send('DELETE', `/me/sessions/${id}`)
+  if (!response.ok) return failure(response)
+}
+
+export async function revokeOtherSessions() {
+  const response = await send('POST', '/me/sessions/revoke-others')
+  if (!response.ok) return failure(response)
+}
+
 export async function deleteAccount(password: string) {
   const response = await send('POST', '/auth/delete', { password })
   if (!response.ok) return failure(response)

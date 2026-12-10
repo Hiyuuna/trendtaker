@@ -17,6 +17,16 @@ sealed interface SignupResult {
     data object TooManyAttempts : SignupResult
 }
 
+sealed interface PasswordChangeResult {
+    data object Changed : PasswordChangeResult
+    data object WrongPassword : PasswordChangeResult
+    data class WeakPassword(val problem: PasswordProblem) : PasswordChangeResult
+    data object SameAsBefore : PasswordChangeResult
+    data object TooManyAttempts : PasswordChangeResult
+}
+
+data class SessionInfo(val id: Long, val createdAt: Instant, val lastUsedAt: Instant?, val current: Boolean)
+
 sealed interface LoginResult {
     data class Success(val token: String) : LoginResult
     data object Failed : LoginResult
@@ -75,7 +85,46 @@ class AuthService(
 
     fun accountOf(token: String?, now: Instant = Instant.now()): Account? {
         val hash = token?.let(::hashToken) ?: return null
-        return store.findSessionAccount(hash, now)
+        val account = store.findSessionAccount(hash, now) ?: return null
+        store.touchSession(hash, now)
+        return account
+    }
+
+    /** 로그인된 기기 목록. 지금 요청한 기기를 표시한다. */
+    fun sessions(account: Account, currentToken: String?, now: Instant = Instant.now()): List<SessionInfo> {
+        val current = currentToken?.let(::hashToken)
+        return store.sessions(account.id, now).map { row ->
+            SessionInfo(row.id, row.createdAt, row.lastUsedAt, current != null && row.tokenHash.contentEquals(current))
+        }
+    }
+
+    /** 다른 사람의 세션 번호를 넣어도 지워지지 않는다. 지웠으면 true. */
+    fun revokeSession(account: Account, sessionId: Long): Boolean = store.deleteSessionById(account.id, sessionId) > 0
+
+    fun revokeOtherSessions(account: Account, currentToken: String?): Int =
+        store.deleteOtherSessions(account.id, currentToken?.let(::hashToken))
+
+    /**
+     * 현재 비밀번호를 확인하고 바꾼다. 틀린 횟수는 로그인과 같은 제한을 쓴다(훔친 세션으로 비밀번호를 대입하지 못하게).
+     * 바꾸면 지금 기기를 빼고 모두 로그아웃시킨다. 비밀번호가 새서 바꾸는 경우가 많기 때문이다.
+     */
+    fun changePassword(
+        account: Account,
+        currentPassword: String,
+        newPassword: String,
+        currentToken: String?,
+        now: Instant = Instant.now(),
+    ): PasswordChangeResult {
+        if (failuresPerUsername.isBlocked(account.username)) return PasswordChangeResult.TooManyAttempts
+        if (!passwords.matches(currentPassword, account.passwordHash)) {
+            failuresPerUsername.record(account.username)
+            return PasswordChangeResult.WrongPassword
+        }
+        if (newPassword == currentPassword) return PasswordChangeResult.SameAsBefore
+        PasswordPolicy.problem(account.username, newPassword, minPasswordLength)?.let { return PasswordChangeResult.WeakPassword(it) }
+        store.changePassword(account.id, passwords.hash(newPassword), now)
+        store.deleteOtherSessions(account.id, currentToken?.let(::hashToken))
+        return PasswordChangeResult.Changed
     }
 
     fun logout(token: String?) {

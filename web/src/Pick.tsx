@@ -58,9 +58,9 @@ function Pick({ picks, error, onShowHistory }: Props) {
         <h2 className="pick-title">{title}</h2>
         <p className="pick-meta">
           <span className="pick-name">{today.fullName}</span>
-          {today.language && ` · ${today.language}`}
-          {days != null && ` · ${t('pick.age', { days })}`}
-          {` · ${t('pick.totalStars', { count: pickNumber.format(today.stars) })}`}
+          {today.language && `, ${today.language}`}
+          {days != null && `, ${t('pick.age', { days })}`}
+          {`, ${t('pick.totalStars', { count: pickNumber.format(today.stars) })}`}
         </p>
         {today.descriptionKo && today.description && <p className="pick-original">{today.description}</p>}
 
@@ -154,8 +154,8 @@ function Pick({ picks, error, onShowHistory }: Props) {
               return (
                 <li key={pick.pickedOn} className={isSeen ? 'pick-past-card seen' : 'pick-past-card'}>
                   <div className="pick-past-meta">
-                    {pick.pickedOn.slice(5).replace('-', '.')} · {badge(pick)}
-                    {isSeen && ` · ${t('pick.seen')}`}
+                    {pick.pickedOn.slice(5).replace('-', '.')}, {badge(pick)}
+                    {isSeen && `, ${t('pick.seen')}`}
                   </div>
                   {pastUrl ? (
                     <a className="pick-past-name" href={pastUrl} target="_blank" rel="noreferrer" onClick={() => markSeen(pick.fullName)}>

@@ -20,10 +20,13 @@ import RepoHistory from './RepoHistory'
 import Pick from './Pick'
 import { markPickOpened, openedPick } from './pickUtil'
 import Search from './Search'
+import Saved from './Saved'
+import SaveButton from './SaveButton'
+import { importedOnLoad, useSaved } from './saved'
 import Topics from './Topics'
 import './App.css'
 
-type View = TrendPeriod | 'rising' | 'pick' | 'topics' | 'search'
+type View = TrendPeriod | 'rising' | 'pick' | 'topics' | 'search' | 'saved'
 
 const VIEWS: { value: View; label: Key; subtitle: Key }[] = [
   { value: 'day', label: 'view.day', subtitle: 'sub.day' },
@@ -33,6 +36,7 @@ const VIEWS: { value: View; label: Key; subtitle: Key }[] = [
   { value: 'pick', label: 'view.pick', subtitle: 'sub.pick' },
   { value: 'topics', label: 'view.topics', subtitle: 'sub.topics' },
   { value: 'search', label: 'view.search', subtitle: 'sub.search' },
+  { value: 'saved', label: 'view.saved', subtitle: 'sub.saved' },
 ]
 
 const SORTS: { value: TrendSort; label: Key }[] = [
@@ -80,7 +84,8 @@ function rankChange(item: TrendItem, compared: boolean) {
 function App() {
   const { lang, setLang, locale, t } = useT()
   const { theme, toggle: toggleTheme } = useTheme()
-  const [view, setView] = useState<View>('day')
+  // 다른 기기에서 만든 링크(?saved=)로 들어오면 관심 리포 탭부터 연다.
+  const [view, setView] = useState<View>(importedOnLoad > 0 ? 'saved' : 'day')
   const [selected, setSelected] = useState<string | null>(null)
   const [chosenSort, setSort] = useState<TrendSort>('gained')
   const [language, setLanguage] = useState('')
@@ -96,6 +101,7 @@ function App() {
   const [picks, setPicks] = useState<PickItem[] | null>(null)
   const [picksError, setPicksError] = useState<string | null>(null)
   const [opened, setOpened] = useState<string | null>(openedPick)
+  const savedList = useSaved()
 
   useEffect(() => {
     fetchStatus()
@@ -110,7 +116,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (view === 'search' || view === 'topics' || view === 'pick') return
+    if (view === 'search' || view === 'topics' || view === 'pick' || view === 'saved') return
     let cancelled = false
     const key = `${view}:${sort}:${language}:${newOnly}`
     const load =
@@ -136,7 +142,7 @@ function App() {
   }, [view, sort, language, newOnly])
 
   const current = VIEWS.find((v) => v.value === view) ?? VIEWS[0]
-  const standalone = view === 'search' || view === 'topics' || view === 'pick'
+  const standalone = view === 'search' || view === 'topics' || view === 'pick' || view === 'saved'
   const loading = !standalone && !error && loaded !== `${view}:${sort}:${language}:${newOnly}`
   const shown = view === 'rising' ? rising : standalone ? null : trend
 
@@ -215,6 +221,7 @@ function App() {
             onClick={() => setView(v.value)}
           >
             {t(v.label)}
+            {v.value === 'saved' && savedList.length > 0 && ` ${savedList.length}`}
           </button>
         ))}
       </nav>
@@ -269,6 +276,9 @@ function App() {
 
       {view === 'pick' && <Pick picks={picks} error={picksError} onShowHistory={setSelected} />}
 
+      {view === 'saved' && importedOnLoad > 0 && <p className="period">{t('saved.imported', { count: importedOnLoad })}</p>}
+      {view === 'saved' && <Saved onShowHistory={setSelected} />}
+
       {!standalone && (
         <>
         {error && <p className="message">{t('loadFailed', { error })}</p>}
@@ -306,6 +316,7 @@ function App() {
                     <button type="button" className="history-btn" onClick={() => setSelected(item.fullName)}>
                       {t('detail')}
                     </button>
+                    <SaveButton fullName={item.fullName} />
                   </td>
                   <td className="num">{numberFormat.format(item.stars)}</td>
                   <td className="num gained">+{numberFormat.format(item.gained)}</td>
@@ -344,6 +355,7 @@ function App() {
                     <button type="button" className="history-btn" onClick={() => setSelected(item.fullName)}>
                       {t('detail')}
                     </button>
+                    <SaveButton fullName={item.fullName} />
                   </td>
                   <td className="num">{numberFormat.format(item.stars)}</td>
                   <td className="num gained">+{numberFormat.format(item.gained)}</td>

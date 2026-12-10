@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchDetail, type HistoryPoint, type RepoDetail, type Standing } from './api'
 import { useT, type Key } from './i18n'
+import SaveButton from './SaveButton'
 
 const W = 640
 const H = 240
@@ -165,6 +166,7 @@ function RepoHistory({
           {detail?.stars !== null && detail?.stars !== undefined && (
             <span className="card-stars">★ {numberFormat.format(detail.stars)}</span>
           )}
+          <SaveButton fullName={fullName} />
           <button type="button" className="close" aria-label={t('close')} onClick={onClose}>
             ×
           </button>

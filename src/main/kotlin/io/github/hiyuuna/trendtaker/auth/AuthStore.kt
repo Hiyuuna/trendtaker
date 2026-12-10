@@ -131,6 +131,18 @@ class AuthStore(private val jdbc: JdbcTemplate) {
         jdbc.queryForList("SELECT full_name FROM saved_repos WHERE user_id = ? ORDER BY saved_at DESC, full_name", String::class.java, userId)
             .filterNotNull()
 
+    /** 메모가 있는 담은 리포만, 리포 이름과 메모. */
+    fun savedNotes(userId: Long): Map<String, String> =
+        jdbc.query(
+            "SELECT full_name, note FROM saved_repos WHERE user_id = ? AND note IS NOT NULL",
+            RowMapper { rs, _ -> rs.getString("full_name") to rs.getString("note") },
+            userId,
+        ).toMap()
+
+    /** 담은 리포에만 메모를 단다. 담지 않은 리포면 0을 돌려준다. null이면 메모를 지운다. */
+    fun setNote(userId: Long, fullName: String, note: String?): Int =
+        jdbc.update("UPDATE saved_repos SET note = ? WHERE user_id = ? AND full_name = ?", note, userId, fullName)
+
     /**
      * 담은 목록을 통째로 바꾼다. 남아 있는 리포는 처음 담은 날짜를 지키고, 새로 담은 리포만 지금 날짜로 넣는다.
      * names는 앞에 있을수록 최근에 담은 것이라, 같은 시각에 넣을 때 순서를 지키려고 1마이크로초씩 차이를 둔다.

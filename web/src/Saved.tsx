@@ -3,7 +3,7 @@ import { fetchSaved, type SavedFeedResponse, type SavedItem } from './api'
 import { useT } from './i18n'
 import Account from './Account'
 import SaveButton from './SaveButton'
-import { clearSaved, exportLink, useSaved } from './saved'
+import { MAX_NOTE, clearSaved, exportLink, noteOf, setNote, useNotes, useSaved } from './saved'
 
 const numberFormat = new Intl.NumberFormat('ko-KR')
 
@@ -21,6 +21,63 @@ function sortItems(items: SavedItem[], sort: SavedSort) {
   if (sort === 'saved') return items
   const value = (item: SavedItem) => (sort === 'day' ? item.gainedDay : item.gainedWeek)
   return [...items].sort((a, b) => (value(b) ?? Number.NEGATIVE_INFINITY) - (value(a) ?? Number.NEGATIVE_INFINITY))
+}
+
+// 담은 리포에 나만 보는 메모. 글자 그대로만 보여 주고, 다른 사람에게는 보이지 않는다.
+function NoteEditor({ fullName }: { fullName: string }) {
+  const { t } = useT()
+  useNotes()
+  const saved = noteOf(fullName)
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState(saved)
+
+  if (!open) {
+    return (
+      <div className="note">
+        {saved && <p className="note-text">{saved}</p>}
+        <button
+          type="button"
+          className="history-btn"
+          onClick={() => {
+            setDraft(saved)
+            setOpen(true)
+          }}
+        >
+          {saved ? t('note.edit') : t('note.add')}
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div className="note">
+      <textarea
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        maxLength={MAX_NOTE}
+        rows={3}
+        placeholder={t('note.placeholder')}
+        aria-label={t('note.add')}
+      />
+      <div className="note-actions">
+        <button
+          type="button"
+          className="sort active"
+          onClick={() => {
+            setNote(fullName, draft)
+            setOpen(false)
+          }}
+        >
+          {t('note.save')}
+        </button>
+        <button type="button" className="sort" onClick={() => setOpen(false)}>
+          {t('note.cancel')}
+        </button>
+        <span className="note-count">
+          {draft.length}/{MAX_NOTE}
+        </span>
+      </div>
+    </div>
+  )
 }
 
 function Saved({ onShowHistory }: { onShowHistory: (fullName: string) => void }) {
@@ -107,6 +164,7 @@ function Saved({ onShowHistory }: { onShowHistory: (fullName: string) => void })
                   <SaveButton fullName={item.fullName} />
                 </div>
                 {item.description && <p className="card-desc">{item.description}</p>}
+                <NoteEditor fullName={item.fullName} />
                 {item.tracked ? (
                   <div className="card-meta">
                     {item.language && <span className="tag lang">{item.language}</span>}

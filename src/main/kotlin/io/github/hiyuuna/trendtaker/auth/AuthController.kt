@@ -28,7 +28,9 @@ data class PasswordChange(val currentPassword: String = "", val newPassword: Str
 
 data class SessionView(val id: Long, val createdAt: java.time.Instant, val lastUsedAt: java.time.Instant?, val current: Boolean)
 
-data class SavedList(val repos: List<String> = emptyList())
+data class SavedList(val repos: List<String> = emptyList(), val notes: Map<String, String> = emptyMap())
+
+data class NoteRequest(val fullName: String = "", val note: String? = null)
 
 data class AuthState(val username: String?, val passwordMinLength: Int)
 
@@ -137,7 +139,16 @@ class AuthController(
     @GetMapping("/me/saved")
     fun saved(request: HttpServletRequest): ResponseEntity<Any> {
         val account = authService.accountOf(tokenOf(request)) ?: return error(HttpStatus.UNAUTHORIZED, "not_logged_in")
-        return noStore(HttpStatus.OK).body(SavedList(authService.savedRepos(account)))
+        return noStore(HttpStatus.OK).body(SavedList(authService.savedRepos(account), authService.savedNotes(account)))
+    }
+
+    /** 담은 리포 하나의 메모를 바꾼다. 빈 메모는 지운다. */
+    @PutMapping("/me/notes")
+    fun setNote(@RequestBody body: NoteRequest, request: HttpServletRequest): ResponseEntity<Any> {
+        checkOrigin(request)?.let { return it }
+        val account = authService.accountOf(tokenOf(request)) ?: return error(HttpStatus.UNAUTHORIZED, "not_logged_in")
+        if (!authService.setNote(account, body.fullName, body.note)) return error(HttpStatus.BAD_REQUEST, "note_rejected")
+        return noStore(HttpStatus.NO_CONTENT).build()
     }
 
     @PutMapping("/me/saved")
@@ -145,7 +156,8 @@ class AuthController(
         checkOrigin(request)?.let { return it }
         val account = authService.accountOf(tokenOf(request)) ?: return error(HttpStatus.UNAUTHORIZED, "not_logged_in")
         if (body.repos.size > AuthService.MAX_SAVED) return error(HttpStatus.BAD_REQUEST, "too_many_repos")
-        return noStore(HttpStatus.OK).body(SavedList(authService.replaceSavedRepos(account, body.repos)))
+        val repos = authService.replaceSavedRepos(account, body.repos)
+        return noStore(HttpStatus.OK).body(SavedList(repos, authService.savedNotes(account)))
     }
 
     private fun checkOrigin(request: HttpServletRequest): ResponseEntity<Any>? {

@@ -7,3 +7,6 @@ AUTH_TABLES=(users sessions saved_repos notices feedback repo_requests)
 ALL_TABLES=("${TABLES[@]}" "${AUTH_TABLES[@]}")
 # Metabase가 읽는 숫자 뷰(V18). 계정, 건의 테이블 대신 이 뷰만 읽게 한다.
 STATS_VIEWS=(member_stats member_signups_daily community_stats)
+# 1분마다 쌓이는 지표 테이블(V19). 백업 파일에는 들어가지만, 덤프와 행 수 세기 사이에도 계속 늘어서 행 수 검증에서는 뺀다.
+# Metabase는 읽을 수 있다.
+METRICS_TABLES=(request_stats request_stats_hourly system_stats)

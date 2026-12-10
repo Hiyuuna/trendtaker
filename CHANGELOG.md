@@ -1,5 +1,68 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- Added repository insights (`/repos/{owner}/{name}/insights`): unusual star days (modified Z-score above 3.5), a 14-day trend slope, an exponentially weighted average, a next-day estimate, the day a rise started (CUSUM), percentile among tracked repositories, similar repositories by topics and likely mirrors. It also lists a recent gain seen after a long skipped period.
+- Added search suggestions by repository name (`/search/suggest`) and spelling suggestions when a search has no results.
+- Added a topic feed (`/feed.xml?topic=`): this week's top repositories with that topic.
+- Added collection history (`/status/runs`): the last 14 runs with failure rates, durations and how many repositories were already captured earlier that day.
+- Ranking items include the language, topics and description, so a preview needs no extra request.
+- The daily pick API includes the stars gained in the 7 days after a repository was picked.
+- Three repositories are picked each day instead of one. The first is shown right after collection and the next two open 6 and 12 hours later (`slot`, `visibleFrom`).
+- Added saved repositories. The ♡ button in the rankings, search, detail view and daily pick saves a repository in the browser, without starring it on GitHub. The Saved tab shows each saved repository's stars, gains over a day and 7 days, and today's rank (`POST /saved`). The list is sent in the request body so it does not appear in access logs, the response is not cached, and nothing is stored on the server. A link copies the list to another device.
+- Repository topics moved from a JSON column to a `repo_topics` table (one row per topic, in GitHub's order), so topics can be counted with SQL. The `V12` migration copies existing topics and drops the JSON column.
+- Collection also stores each repository's license, owner type, homepage, default branch and whether discussions are enabled, and the repository size in each snapshot.
+- The star chart in the detail view shows the period before collection started as a dashed line, estimated from when GitHub users starred the repository. A scheduled job reads up to 20 evenly spaced pages of each repository's stargazer list and stores the estimate apart from collected snapshots (`star_history`). It is off by default and is turned on with `BACKFILL_CRON`.
+- The Saved tab can be sorted by save order, today's gain or 7-day gain, and shows how many saved repositories are in today's ranking.
+- Added optional accounts, off by default (`AUTH_ENABLED`). Signing up needs only a username and a password, with no email. Passwords must be at least 15 characters by default (NIST SP 800-63B), with no composition rules, and common passwords or passwords that contain the username are rejected. Passwords are stored as Argon2id hashes and login tokens as SHA-256 hashes. Logged-in users keep their saved repositories in their account, and the first login asks whether to add the list saved in the browser. An account can be deleted at any time, together with its saved list.
+- Logged-in users can change their password, which logs out every other device, and can see their logged-in devices by login date and last use, then log out one or all of the others. No browser or IP details are stored.
+- Saved repositories can have a private note of up to 500 characters. Notes are kept in the browser and, when logged in, in the account, and are deleted with the saved repository.
+- Added a Community tab with notices, a form for suggestions, bug reports and questions, and a form to suggest a repository to track. Messages are read only by the operator; when a sender allows it, the message and its answer appear in a public Q&A once answered. Suggested repositories are checked on GitHub and, once approved, are tracked and ranked by the same rule as every other repository. Notices, answers and approvals are managed only with a server script (`deploy/community.sh`); there is no admin page on the web.
+- The footer shows how many people are viewing the site, and how many of them are logged in, when at least 5 tabs are open (`PRESENCE_PUBLIC_MIN`). Each tab sends a random ID once a minute; IDs stay in memory, and only the daily number of tabs and the peak are saved (`/status/visitors`).
+
+### Improvements
+
+- On days when the daily pick is held, collection runs again at 01:05, 02:05 and 03:05 UTC and fetches only the repositories that failed. The failure rate is counted over the whole day, also after a restart.
+- Added an index on snapshot date and repository.
+- Repository requests send the previous ETag, so unchanged repositories come back as 304 and do not count against the hourly limit.
+- When the API limit stops collection early, repositories with larger recent gains go first, and one in three places goes to the repository that has waited longest. Recent gains are scaled to 7 days.
+- Skipped inactive repositories are checked again once a week.
+- Transient GitHub errors (5xx, timeouts) are retried once after a short random wait, during discovery and tracking.
+- API responses are cached by browsers for 5 minutes (`/status` is never cached) and answered with 304 when unchanged (ETag). Hashed web assets are cached for a year.
+- Spelling suggestions stop computing edit distance once it exceeds the limit, and name suggestions take the highest weights first instead of sorting every match.
+- Request value checks shared by several controllers are in one place.
+- Slack collection messages show the elapsed time and how many repositories were already captured.
+- Separators in the web UI are commas instead of middle dots.
+- Trending topic groups no longer merge into one or two large groups. Grouping linked repositories that shared two topics, so broad topics such as `ai` and `llm` chained most AI repositories into a single group. Now broad AI topics, topics on more than half of the top repositories and unrelated topics such as `hacktoberfest` are not used, and each repository joins only one group, starting from the topic that covers the most remaining repositories (up to 12 groups).
+
+### Fixes
+
+- Collection failure records older than 90 days are deleted after each collection.
+- Slack messages no longer end with an empty `()` when only some repositories failed.
+- Repository paths made only of dots are rejected.
+- `.env.example` now comments out settings that have defaults. An empty value replaces the default and could stop the app from starting.
+
+### Operations
+
+- The image job sends a Slack message saying whether the new image was tagged `latest` (needs the `SLACK_WEBHOOK_URL` secret in GitHub).
+- Slack messages are split into a log channel (completed collections, deploys, backups, daily picks) and an alert channel (failures, rollbacks, held picks). `SLACK_ALERT_WEBHOOK_URL` sets the alert channel; without it, alerts go to `SLACK_WEBHOOK_URL`.
+- The daily pick sends a Slack message listing the picked repositories.
+- Added a watchdog script (`deploy/watchdog.sh`) that runs outside the app. It alerts once when `/status` has not responded twice in a row, when the data is stale, or when disk usage reaches 85%, and again when each recovers.
+- Server cron entries (deploy, backup, watchdog) are kept in `deploy/cron/`. `deploy/install.sh` installs them, creates the state folders and restricts the permissions of the `.env` files. It shows the difference instead of overwriting an entry that was changed on the server.
+- `.env.example` lists every setting the server reads, grouped by file. The retry collection time can be set with `COLLECT_RETRY_CRON`.
+- MySQL records queries slower than 0.5 seconds in `mysql.slow_log`, and `deploy/slow-queries.sh` groups them by shape with counts, average and maximum time. The MySQL container must be recreated once to apply it.
+- Added an optional Metabase setup (`compose.metabase.yaml`) that listens only on localhost, with its image version set by `METABASE_TAG`. A script creates a read-only MySQL user that can read only the service tables, not the account tables (`deploy/metabase/create-reader.sh`), and SQL questions cover data volume, collection runs, data quality and slow queries (`deploy/metabase/questions.sql`).
+- Backups uploaded to R2 are encrypted with age when `BACKUP_AGE_RECIPIENT` is set. Only the public key is kept on the server, and `scripts/restore-test.sh` decrypts them with the private key on the machine that runs it.
+- The app saves request counts, 4xx and 5xx errors and p50, p95 and p99 latency per API group every minute, along with JVM heap, GC time, CPU, disk space, threads and database pool usage. Minute data is kept for 7 days and then rolled into hourly data kept for 90 days; resource data is kept for 30 days.
+- Added views with only counts for members, sign-ups and community messages, so the read-only Metabase user can chart them without reading account tables, and 10 more Metabase questions for visits, members, traffic and server resources.
+- A Slack message every morning (08:03 KST) sums up the previous day: visits, new members, API requests and errors, the slowest minute's p99, cache hit rate, unanswered messages, pending repository suggestions and the last collection.
+- The app container runs in UTC explicitly.
+- Added `/status/caches`, which shows hits, misses, hit rate and size for each in-memory cache since the server started.
+- Added a k6 load test (`scripts/load-test.js`) that ramps up to 200 concurrent users over the main APIs and fails when p99 latency reaches 500 ms or the error rate reaches 0.1%.
+- Added `deploy/nginx-sync.sh`, which compares the server's Nginx config with the one in the repository and can apply it with a backup and a syntax check.
+
 ## v0.7.0 (2026-12-09)
 
 ### Features

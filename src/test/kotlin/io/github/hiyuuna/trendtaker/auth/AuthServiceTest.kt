@@ -167,4 +167,18 @@ class AuthServiceTest {
 
         assertEquals(listOf(true), authService.sessions(account, mine, now).map { it.current })
     }
+
+    @Test
+    fun notesBelongToSavedReposOnly() {
+        val account = authService.accountOf(signup("note-owner"), now)!!
+        authService.replaceSavedRepos(account, listOf("octo/noted", "octo/plain"), now)
+
+        assertTrue(authService.setNote(account, "octo/noted", "  회사 프로젝트에 써 볼 것  "))
+        assertFalse(authService.setNote(account, "octo/not-saved", "담지 않은 리포"))
+        assertFalse(authService.setNote(account, "octo/plain", "가".repeat(501)))
+        assertEquals(mapOf("octo/noted" to "회사 프로젝트에 써 볼 것"), authService.savedNotes(account))
+
+        authService.replaceSavedRepos(account, listOf("octo/plain"), now)
+        assertEquals(emptyMap(), authService.savedNotes(account))
+    }
 }

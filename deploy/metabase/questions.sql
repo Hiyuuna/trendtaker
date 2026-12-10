@@ -124,3 +124,71 @@ WHERE start_time >= NOW() - INTERVAL 7 DAY
 GROUP BY shape
 ORDER BY times DESC
 LIMIT 20;
+
+-- ===== 5. 방문 =====
+
+-- [5-1] 날짜별 방문 탭 수와 최고 동시 접속 (선 그래프). 사람이 아니라 탭을 센 숫자다
+SELECT day, visitors, peak_online
+FROM daily_visitors
+ORDER BY day;
+
+-- ===== 6. 회원과 소통 (숫자만 담은 뷰) =====
+
+-- [6-1] 전체 회원과 최근 활동 회원 (숫자 카드)
+SELECT members, active_7d, active_30d FROM member_stats;
+
+-- [6-2] 날짜별 가입 (막대 그래프)
+SELECT day, signups FROM member_signups_daily ORDER BY day;
+
+-- [6-3] 답 안 한 건의, Q&A 공개 수, 리포 제보 대기, 공지 수 (숫자 카드)
+SELECT unanswered, feedback_total, qna_public, pending_requests, notices FROM community_stats;
+
+-- ===== 7. 트래픽 =====
+
+-- [7-1] 최근 24시간 1분별 초당 요청 수 (선 그래프)
+SELECT minute, ROUND(SUM(requests) / 60, 2) AS rps
+FROM request_stats
+WHERE minute >= UTC_TIMESTAMP() - INTERVAL 1 DAY
+GROUP BY minute
+ORDER BY minute;
+
+-- [7-2] 최근 24시간 오류율(%) (선 그래프). 5xx는 서버 문제, 4xx는 잘못된 요청이나 요청 제한
+SELECT minute,
+       ROUND(100 * SUM(errors_5xx) / SUM(requests), 2) AS error_5xx_pct,
+       ROUND(100 * SUM(errors_4xx) / SUM(requests), 2) AS error_4xx_pct
+FROM request_stats
+WHERE minute >= UTC_TIMESTAMP() - INTERVAL 1 DAY
+GROUP BY minute
+ORDER BY minute;
+
+-- [7-3] 최근 24시간 API 묶음별 요청 수와 가장 나빴던 p95, p99 (표). 느린 API를 찾는다
+SELECT route, SUM(requests) AS requests, SUM(errors_5xx) AS errors_5xx, MAX(p95_ms) AS worst_p95_ms, MAX(p99_ms) AS worst_p99_ms
+FROM request_stats
+WHERE minute >= UTC_TIMESTAMP() - INTERVAL 1 DAY
+GROUP BY route
+ORDER BY requests DESC;
+
+-- [7-4] 최근 90일 시간별 요청 수 (선 그래프). 7일 안쪽은 1분 기록을, 그 전은 합친 기록을 쓴다
+SELECT DATE_FORMAT(minute, '%Y-%m-%d %H:00:00') AS hour, SUM(requests) AS requests
+FROM request_stats
+GROUP BY DATE_FORMAT(minute, '%Y-%m-%d %H:00:00')
+UNION ALL
+SELECT hour, SUM(requests)
+FROM request_stats_hourly
+WHERE hour >= UTC_TIMESTAMP() - INTERVAL 90 DAY
+GROUP BY hour
+ORDER BY hour;
+
+-- ===== 8. 서버 자원 =====
+
+-- [8-1] 최근 24시간 JVM 힙, CPU, DB 연결 풀 (선 그래프)
+SELECT minute, heap_used_mb, heap_max_mb, ROUND(process_cpu, 1) AS cpu_pct, db_active, db_max, db_waiting
+FROM system_stats
+WHERE minute >= UTC_TIMESTAMP() - INTERVAL 1 DAY
+ORDER BY minute;
+
+-- [8-2] 최근 7일 1분마다 GC에 쓴 시간(ms)과 디스크 여유(MB) (선 그래프)
+SELECT minute, gc_ms, disk_free_mb
+FROM system_stats
+WHERE minute >= UTC_TIMESTAMP() - INTERVAL 7 DAY
+ORDER BY minute;

@@ -21,6 +21,8 @@
 - Saved repositories can have a private note of up to 500 characters. Notes are kept in the browser and, when logged in, in the account, and are deleted with the saved repository.
 - Added a Community tab with notices, a form for suggestions, bug reports and questions, and a form to suggest a repository to track. Messages are read only by the operator; when a sender allows it, the message and its answer appear in a public Q&A once answered. Suggested repositories are checked on GitHub and, once approved, are tracked and ranked by the same rule as every other repository. Notices, answers and approvals are managed only with a server script (`deploy/community.sh`); there is no admin page on the web.
 - The footer shows how many people are viewing the site, and how many of them are logged in, when at least 5 tabs are open (`PRESENCE_PUBLIC_MIN`). Each tab sends a random ID once a minute; IDs stay in memory, and only the daily number of tabs and the peak are saved (`/status/visitors`).
+- Added this week's keywords, the most common topics in this week's top 100, with the change from last week (`/trending/topics`).
+- Added Most Starred and Rising Stars, owners ranked by total stars and by this week's gain (`/trending/owners`). Organizations can be hidden.
 
 ### Improvements
 
@@ -36,6 +38,8 @@
 - Slack collection messages show the elapsed time and how many repositories were already captured.
 - Separators in the web UI are commas instead of middle dots.
 - Trending topic groups no longer merge into one or two large groups. Grouping linked repositories that shared two topics, so broad topics such as `ai` and `llm` chained most AI repositories into a single group. Now broad AI topics, topics on more than half of the top repositories and unrelated topics such as `hacktoberfest` are not used, and each repository joins only one group, starting from the topic that covers the most remaining repositories (up to 12 groups).
+- On wide screens, keywords, Most Starred and Rising Stars sit beside the rankings. Gains and rank changes use the theme colors. Search examples come from this week's keywords, and repositories created within 30 days are marked.
+- CI gives Gradle and the Kotlin compiler 2 GB of memory. CodeQL analysis had been failing with out-of-memory errors.
 
 ### Fixes
 

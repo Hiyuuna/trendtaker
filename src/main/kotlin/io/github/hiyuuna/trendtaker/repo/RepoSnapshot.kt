@@ -18,6 +18,8 @@ class RepoSnapshot(
     var openIssues: Int,
     var capturedAt: Instant,
     var watchers: Int? = null,
+    // GitHub가 주는 저장소 크기(KB). 날마다 바뀌어서 리포가 아니라 스냅샷에 둔다.
+    var sizeKb: Int? = null,
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long? = null,

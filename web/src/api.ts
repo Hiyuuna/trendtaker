@@ -8,6 +8,9 @@ export type TrendItem = {
   forksGained: number
   issuesGained: number
   watchersGained: number | null
+  language?: string | null
+  topics?: string[]
+  description?: string | null
 }
 
 export type TrendPeriod = 'day' | 'week' | 'month'
@@ -161,6 +164,9 @@ export type PickItem = {
   openPrs: number | null
   openIssues: number | null
   sponsors: number | null
+  gainedWeekAfter?: number | null
+  slot?: number
+  visibleFrom?: string | null
 }
 
 export type LastCollect = {

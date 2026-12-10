@@ -125,7 +125,7 @@ class CollectService(
                             pushedAt = item.pushedAt,
                             firstSeenAt = now,
                             updatedAt = now,
-                        )
+                        ).apply { applyMetadata(item) }
                     )
                     discovered++
                 }
@@ -168,6 +168,7 @@ class CollectService(
                 repo.fork = item.fork
                 repo.archived = item.archived
                 repo.pushedAt = item.pushedAt
+                repo.applyMetadata(item)
                 repo.updatedAt = now
                 repoRepository.save(repo)
 
@@ -180,6 +181,7 @@ class CollectService(
                         openIssues = item.openIssuesCount,
                         capturedAt = now,
                         watchers = item.subscribersCount,
+                        sizeKb = item.size,
                     )
                 )
                 result.tracked++

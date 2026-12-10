@@ -124,7 +124,38 @@ class DailyPickServiceTest {
 
         assertNotNull(dailyPickService.pickLatest(now))
         assertNull(dailyPickService.pickLatest(now))
-        assertEquals(1, pickRepository.count())
+        // 후보가 둘뿐이라 두 몫만 고르고, 두 번째 호출은 아무것도 더하지 않는다.
+        assertEquals(2, pickRepository.count())
+    }
+
+    @Test
+    fun picksUpToThreeReposPerDayRisingFirst() {
+        saveRisingAndSteady()
+        saveStars(930003, base to 500, before to 850, today to 900)
+        saveStars(930004, base to 300, before to 510, today to 540)
+
+        val first = assertNotNull(dailyPickService.pickLatest(now))
+
+        val picks = pickRepository.findAll().sortedBy { it.slot }
+        assertEquals(listOf(1, 2, 3), picks.map { it.slot })
+        assertEquals(first.id, picks[0].id)
+        assertEquals(930001L, picks[0].repoId)
+        assertEquals(PickSource.RISING, picks[0].source)
+        assertEquals(setOf(930002L, 930003L), picks.drop(1).map { it.repoId }.toSet())
+        assertEquals(listOf(PickSource.DAILY, PickSource.DAILY), picks.drop(1).map { it.source })
+        assertEquals(1, picks.map { it.pickedOn }.toSet().size)
+    }
+
+    @Test
+    fun recentListsLaterSlotsFirst() {
+        saveRisingAndSteady()
+        saveStars(930003, base to 500, before to 850, today to 900)
+        dailyPickService.pickLatest(now)
+
+        val items = dailyPickService.recent(10)
+
+        assertEquals(listOf(3, 2, 1), items.map { it.slot })
+        assertEquals(now.plus(DailyPickService.SLOT_GAP.multipliedBy(2)), items[0].visibleFrom)
     }
 
     @Test
@@ -139,11 +170,13 @@ class DailyPickServiceTest {
 
         val items = dailyPickService.recent(10)
 
-        assertEquals(1, items.size)
-        assertEquals("octocat/pick-930001", items[0].fullName)
-        assertEquals("rising", items[0].source)
-        assertNull(items[0].descriptionKo)
-        assertEquals(listOf("cli"), items[0].topics)
+        assertEquals(2, items.size)
+        val first = items.single { it.slot == 1 }
+        assertEquals("octocat/pick-930001", first.fullName)
+        assertEquals("rising", first.source)
+        assertNull(first.descriptionKo)
+        assertEquals(listOf("cli"), first.topics)
+        assertEquals(now, first.visibleFrom)
     }
 
     @Test
@@ -154,7 +187,7 @@ class DailyPickServiceTest {
         val pick = assertNotNull(dailyPickService.pickLatest(now))
 
         assertEquals("리포 930001", pick.descriptionKo)
-        assertEquals("리포 930001", dailyPickService.recent(1)[0].descriptionKo)
+        assertEquals("리포 930001", dailyPickService.recent(10).single { it.slot == 1 }.descriptionKo)
     }
 
     @Test

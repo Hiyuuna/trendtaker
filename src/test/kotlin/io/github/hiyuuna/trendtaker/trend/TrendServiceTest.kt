@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @SpringBootTest
@@ -38,12 +39,13 @@ class TrendServiceTest {
         pushedAt: Instant? = null,
         language: String? = "Kotlin",
         createdAt: Instant = now,
+        description: String? = null,
     ) {
         repoRepository.save(
             Repo(
                 id = id,
                 fullName = "octocat/hello-$id",
-                description = null,
+                description = description,
                 language = language,
                 htmlUrl = "https://github.com/octocat/hello-$id",
                 topics = emptyList(),
@@ -96,6 +98,21 @@ class TrendServiceTest {
         assertEquals(listOf(1, 2), result.items.map { it.rank })
         assertEquals(listOf(200, 50), result.items.map { it.gained })
         assertEquals(300, result.items.first().stars)
+    }
+
+    @Test
+    fun itemCarriesRepositoryDescription() {
+        saveRepo(first, description = "Query log files with SQL")
+        saveRepo(second)
+        saveSnapshot(first, day1, 100)
+        saveSnapshot(second, day1, 100)
+        saveSnapshot(first, day2, 300)
+        saveSnapshot(second, day2, 150)
+
+        val items = trendService.trending(20).items
+
+        assertEquals("Query log files with SQL", items.first { it.fullName == "octocat/hello-$first" }.description)
+        assertNull(items.first { it.fullName == "octocat/hello-$second" }.description)
     }
 
     @Test

@@ -3,6 +3,8 @@ package io.github.hiyuuna.trendtaker.collect
 import io.github.hiyuuna.trendtaker.github.GitHubClient
 import io.github.hiyuuna.trendtaker.github.GitHubRateLimitException
 import io.github.hiyuuna.trendtaker.github.GitHubRepo
+import io.github.hiyuuna.trendtaker.github.License
+import io.github.hiyuuna.trendtaker.github.Owner
 import io.github.hiyuuna.trendtaker.github.SearchResponse
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
@@ -108,6 +110,41 @@ class CollectServiceTest {
         collectService.collect(day1)
 
         assertEquals(42, snapshotRepository.findByRepoIdAndCapturedOn(repoId, LocalDate.parse("2026-11-23"))?.watchers)
+    }
+
+    @Test
+    fun repoMetadataAndSizeAreSaved() {
+        val item = repo().copy(
+            size = 2048,
+            license = License("MIT"),
+            owner = Owner("Organization"),
+            homepage = "  https://example.dev  ",
+            defaultBranch = "main",
+            hasDiscussions = true,
+        )
+        searchReturns(item)
+        given(gitHubClient.getRepository(repoId)).willReturn(item)
+
+        collectService.collect(day1)
+
+        val saved = repoRepository.findById(repoId).get()
+        assertEquals("MIT", saved.license)
+        assertEquals("Organization", saved.ownerType)
+        assertEquals("https://example.dev", saved.homepage)
+        assertEquals("main", saved.defaultBranch)
+        assertEquals(true, saved.hasDiscussions)
+        assertEquals(2048, snapshotRepository.findByRepoIdAndCapturedOn(repoId, LocalDate.parse("2026-11-23"))?.sizeKb)
+    }
+
+    @Test
+    fun blankHomepageIsStoredAsNull() {
+        val item = repo().copy(homepage = "   ")
+        searchReturns(item)
+        given(gitHubClient.getRepository(repoId)).willReturn(item)
+
+        collectService.collect(day1)
+
+        assertNull(repoRepository.findById(repoId).get().homepage)
     }
 
     @Test

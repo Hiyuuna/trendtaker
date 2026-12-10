@@ -48,7 +48,10 @@ function Pick({ picks, error, onShowHistory }: Props) {
       <article className="pick-card">
         <div className="pick-card-head">
           <span>{t('pick.header')}</span>
-          <span>{today.pickedOn.replaceAll('-', '.')}</span>
+          <span>
+            {today.pickedOn.replaceAll('-', '.')}
+            {today.slot != null && `, ${today.slot}/3`}
+          </span>
         </div>
         <span className="pick-badge">{badge(today)}</span>
         <h2 className="pick-title">{title}</h2>

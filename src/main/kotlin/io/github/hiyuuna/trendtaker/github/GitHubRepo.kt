@@ -28,8 +28,20 @@ data class GitHubRepo(
     val fork: Boolean,
     val archived: Boolean,
     val subscribersCount: Int? = null,
+    // 아래는 순위에는 아직 안 쓰지만, 나중에 분석할 수 있게 같은 응답에 있는 값을 함께 쌓는다.
+    val size: Int? = null,
+    val license: License? = null,
+    val owner: Owner? = null,
+    val homepage: String? = null,
+    val defaultBranch: String? = null,
+    val hasDiscussions: Boolean? = null,
+)
 
-    )
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy::class)
+data class License(val spdxId: String?)
+
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy::class)
+data class Owner(val type: String?)
 
 
 

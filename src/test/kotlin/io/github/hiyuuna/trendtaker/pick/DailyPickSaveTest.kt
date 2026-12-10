@@ -91,7 +91,9 @@ class DailyPickSaveTest {
 
         assertNotNull(dailyPickService.pickSafely(now))
 
-        val saved = pickRepository.findAll().single()
+        // 후보 둘이 모두 뽑히고, 급상승 리포가 첫 번째 몫이 된다.
+        assertEquals(2, pickRepository.count())
+        val saved = pickRepository.findAll().single { it.slot == 1 }
         assertEquals(940001L, saved.repoId)
         assertEquals("리포 940001", saved.descriptionKo)
         assertEquals(5, saved.forksGained)

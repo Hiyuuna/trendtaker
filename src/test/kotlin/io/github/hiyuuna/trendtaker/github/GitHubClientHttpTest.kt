@@ -52,6 +52,46 @@ class GitHubClientHttpTest {
     }
 
     @Test
+    fun repositoryMetadataIsRead() {
+        respond(
+            200,
+            """
+            {"id":1,"full_name":"octo/app","description":null,"language":"Kotlin","stargazers_count":10,
+             "forks_count":2,"open_issues_count":1,"created_at":"2020-01-01T00:00:00Z","pushed_at":null,
+             "html_url":"https://github.com/octo/app","topics":[],"fork":false,"archived":false,
+             "size":512,"license":{"key":"apache-2.0","spdx_id":"Apache-2.0"},"owner":{"login":"octo","type":"User"},
+             "homepage":"https://octo.dev","default_branch":"trunk","has_discussions":false}
+            """.trimIndent(),
+        )
+
+        val repo = client().getRepository(1L)
+
+        assertEquals(512, repo?.size)
+        assertEquals("Apache-2.0", repo?.license?.spdxId)
+        assertEquals("User", repo?.owner?.type)
+        assertEquals("https://octo.dev", repo?.homepage)
+        assertEquals("trunk", repo?.defaultBranch)
+        assertEquals(false, repo?.hasDiscussions)
+    }
+
+    @Test
+    fun repositoryWithoutLicenseIsRead() {
+        respond(
+            200,
+            """
+            {"id":1,"full_name":"octo/app","description":null,"language":null,"stargazers_count":10,
+             "forks_count":2,"open_issues_count":1,"created_at":"2020-01-01T00:00:00Z","pushed_at":null,
+             "html_url":"https://github.com/octo/app","topics":[],"fork":false,"archived":false,"license":null}
+            """.trimIndent(),
+        )
+
+        val repo = client().getRepository(1L)
+
+        assertNull(repo?.license)
+        assertNull(repo?.size)
+    }
+
+    @Test
     fun deletedRepositoryReturnsNull() {
         respond(404, """{"message":"Not Found"}""")
 

@@ -134,9 +134,9 @@ class CommunityService(
 
     /**
      * 운영자가 승인한 제보 리포를 수집 대상에 넣는다. 다음 수집부터 다른 리포와 같은 기준(별 증가)으로만 순위에 오른다.
-     * 한 시간마다 돌고, 한도에 걸리면 다음에 이어 한다.
+     * 5분마다 돈다. 승인된 제보가 없으면 GitHub 요청 없이 DB만 한 번 보고 끝난다. 한도에 걸리면 다음에 이어 한다.
      */
-    @Scheduled(fixedDelay = 60 * 60 * 1000L, initialDelay = 5 * 60 * 1000L)
+    @Scheduled(fixedDelay = 5 * 60 * 1000L, initialDelay = 5 * 60 * 1000L)
     fun addApprovedRepos() {
         val approved = jdbc.queryForList("SELECT full_name FROM repo_requests WHERE status = 'approved' LIMIT 50", String::class.java)
             .filterNotNull()

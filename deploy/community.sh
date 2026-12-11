@@ -9,7 +9,7 @@ set -euo pipefail
 #   sudo deploy/community.sh answer 12 < 답변.txt     답변 달기(공개 동의한 글은 이때 Q&A로 공개됨)
 #   sudo deploy/community.sh hide 12                 글 숨기기(스팸, 개인정보가 섞인 글)
 #   sudo deploy/community.sh requests                승인 기다리는 리포 제보(제보 많은 순)
-#   sudo deploy/community.sh approve owner/name      리포 제보 승인(한 시간 안에 수집 대상에 들어감)
+#   sudo deploy/community.sh approve owner/name      리포 제보 승인(5분 안에 수집 대상에 들어감)
 #   sudo deploy/community.sh reject owner/name       리포 제보 거절
 # 사용자가 쓴 글이나 입력한 값은 16진수로 바꿔 SQL에 넣어서, 따옴표가 섞여도 SQL이 깨지거나 주입되지 않는다.
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"

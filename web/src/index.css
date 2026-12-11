@@ -1,36 +1,6 @@
 :root {
   font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Segoe UI', sans-serif;
   line-height: 1.5;
-  color: #1f2328;
-  background: #ffffff;
-  --bg: #ffffff;
-  --fg: #1f2328;
-  --muted: #656d76;
-  --border: #d0d7de;
-  --row: #f6f8fa;
-  --link: #0969da;
-  --accent: #0c8599;
-  --up: #bf3989;
-  --down: #6639ba;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    color: #e6edf3;
-    background: #0d1117;
-    --bg: #0d1117;
-    --fg: #e6edf3;
-    --muted: #8d96a0;
-    --border: #30363d;
-    --row: #161b22;
-    --link: #4493f8;
-    --accent: #3bc9db;
-    --up: #db61a2;
-    --down: #a371f7;
-  }
-}
-
-:root[data-theme='dark'] {
   color: #e6edf3;
   background: #0d1117;
   --bg: #0d1117;
@@ -42,6 +12,20 @@
   --accent: #3bc9db;
   --up: #db61a2;
   --down: #a371f7;
+}
+
+:root[data-theme='light'] {
+  color: #1f2328;
+  background: #ffffff;
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --muted: #656d76;
+  --border: #d0d7de;
+  --row: #f6f8fa;
+  --link: #0969da;
+  --accent: #0c8599;
+  --up: #bf3989;
+  --down: #6639ba;
 }
 
 * {

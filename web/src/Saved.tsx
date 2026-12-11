@@ -61,7 +61,7 @@ function NoteEditor({ fullName }: { fullName: string }) {
       <div className="note-actions">
         <button
           type="button"
-          className="sort active"
+          className="note-save"
           onClick={() => {
             setNote(fullName, draft)
             setOpen(false)

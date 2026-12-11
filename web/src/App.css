@@ -722,32 +722,6 @@
 }
 
 :root {
-  --pick-card-bg: #ffffff;
-  --pick-faint: #8c959f;
-  --pick-teal: #0ca678;
-  --pick-teal-bg: #e6fcf5;
-  --pick-teal-fg: #087f5b;
-  --pick-blue: #1c7ed6;
-  --pick-blue-bg: #e7f5ff;
-  --pick-blue-fg: #1864ab;
-  --pick-pink: #db61a2;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --pick-card-bg: #000000;
-    --pick-faint: #6e7681;
-    --pick-teal: #38d9a9;
-    --pick-teal-bg: #0b3b2e;
-    --pick-teal-fg: #63e6be;
-    --pick-blue: #74c0fc;
-    --pick-blue-bg: #0c2a44;
-    --pick-blue-fg: #a5d8ff;
-    --pick-pink: #f778ba;
-  }
-}
-
-:root[data-theme='dark'] {
   --pick-card-bg: #000000;
   --pick-faint: #6e7681;
   --pick-teal: #38d9a9;
@@ -757,6 +731,18 @@
   --pick-blue-bg: #0c2a44;
   --pick-blue-fg: #a5d8ff;
   --pick-pink: #f778ba;
+}
+
+:root[data-theme='light'] {
+  --pick-card-bg: #ffffff;
+  --pick-faint: #8c959f;
+  --pick-teal: #0ca678;
+  --pick-teal-bg: #e6fcf5;
+  --pick-teal-fg: #087f5b;
+  --pick-blue: #1c7ed6;
+  --pick-blue-bg: #e7f5ff;
+  --pick-blue-fg: #1864ab;
+  --pick-pink: #db61a2;
 }
 
 .pick {
@@ -1140,6 +1126,21 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.note-save {
+  padding: 4px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.note-save:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .note-count {

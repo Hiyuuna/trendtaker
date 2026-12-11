@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 export type Theme = 'light' | 'dark'
 
 const STORAGE_KEY = 'trendtaker.theme'
-const DARK_QUERY = '(prefers-color-scheme: dark)'
 
 export const THEME_ICON: Record<Theme, string> = { light: '☀', dark: '☾' }
 
@@ -12,34 +11,20 @@ function savedTheme(): Theme | null {
     const saved = localStorage.getItem(STORAGE_KEY)
     if (saved === 'light' || saved === 'dark') return saved
   } catch {
-    // 저장소를 못 쓰면 시스템 설정을 따름
+    // 저장소를 못 쓰면 기본(다크)으로 보여 줌
   }
   return null
 }
 
-function systemTheme(): Theme {
-  return window.matchMedia?.(DARK_QUERY).matches ? 'dark' : 'light'
-}
-
-// 저장한 값이 없으면 속성을 붙이지 않고 CSS의 prefers-color-scheme이 정하게 둔다.
+// 저장한 값이 없으면 속성을 붙이지 않는다. CSS 기본값이 다크라서 처음부터 어둡게 열리고 밝은 화면이 번쩍이지 않는다.
 export function applySavedTheme() {
   const saved = savedTheme()
   if (saved) document.documentElement.dataset.theme = saved
 }
 
-// 버튼은 지금 보이는 테마의 반대로 바로 바꾼다. 한 번 누르면 항상 화면이 바뀐다.
+// 처음엔 항상 다크로 시작하고, 버튼으로 바꾸면 그 선택을 저장해 다음에도 쓴다.
 export function useTheme() {
-  const [theme, setTheme] = useState<Theme>(() => savedTheme() ?? systemTheme())
-
-  useEffect(() => {
-    if (savedTheme() || !window.matchMedia) return
-    const query = window.matchMedia(DARK_QUERY)
-    const follow = () => {
-      if (!savedTheme()) setTheme(query.matches ? 'dark' : 'light')
-    }
-    query.addEventListener('change', follow)
-    return () => query.removeEventListener('change', follow)
-  }, [])
+  const [theme, setTheme] = useState<Theme>(() => savedTheme() ?? 'dark')
 
   function toggle() {
     const next: Theme = theme === 'dark' ? 'light' : 'dark'

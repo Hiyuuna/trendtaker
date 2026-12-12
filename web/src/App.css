@@ -1600,3 +1600,405 @@
   border-color: var(--link);
   color: var(--link);
 }
+
+/* 탭 앞 아이콘 (검색, 소통) */
+.tab-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  vertical-align: -2px;
+}
+
+/* 수집 현황(data) 버튼: 탭 줄 맨 오른쪽의 작은 핑크 네모 */
+.tab.data-tab {
+  margin-left: auto;
+  padding: 3px 8px;
+  border: none;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #f783ac, #b197fc);
+  color: #1a0d1f;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.tab.data-tab.active {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px #f783ac;
+  color: #1a0d1f;
+}
+
+/* 수집 현황 화면 */
+.data-view {
+  margin-top: 30px;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 36px;
+  align-items: start;
+}
+
+.data-label-text {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.data-label-text span {
+  display: block;
+  margin-top: 2px;
+  color: var(--pick-faint);
+  font-size: 11px;
+}
+
+.data-big {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.data-num {
+  font-size: 44px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.data-unit {
+  margin-left: 2px;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.data-delta {
+  color: #f783ac;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.data-delta span {
+  margin-left: 3px;
+  color: var(--pick-faint);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.data-chart,
+.data-mini {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 20px;
+  overflow: visible;
+}
+
+.data-mini {
+  max-width: 340px;
+  margin-top: 12px;
+}
+
+.data-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.data-line {
+  fill: none;
+  stroke: #f783ac;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.data-grass {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  max-width: 340px;
+  margin-top: 40px;
+}
+
+.data-cell {
+  aspect-ratio: 1;
+  max-width: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: #b197fc;
+  cursor: pointer;
+}
+
+.data-cell.picked {
+  outline: 1.5px solid var(--fg);
+  outline-offset: 1.5px;
+}
+
+.data-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--row);
+  color: var(--fg);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.data-span {
+  fill: color-mix(in srgb, #b197fc 45%, transparent);
+}
+
+.data-span.last {
+  fill: #b197fc;
+}
+
+.data-dot {
+  fill: var(--bg);
+  stroke: #f783ac;
+  stroke-width: 1.5;
+}
+
+.data-dot.last {
+  fill: #f783ac;
+}
+
+.data-axis {
+  fill: var(--pick-faint);
+  font-size: 10px;
+}
+
+.data-label {
+  fill: var(--fg);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.data-donut {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.data-donut svg {
+  width: 150px;
+  height: 150px;
+}
+
+.data-donut-num {
+  fill: var(--fg);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.data-donut-sub {
+  fill: var(--pick-faint);
+  font-size: 9px;
+}
+
+.data-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 18px;
+  width: 100%;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.data-legend div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.data-legend i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.data-legend b {
+  margin-left: auto;
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.data-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+  margin-top: 30px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+}
+
+.data-small-num {
+  margin-top: 10px;
+  font-size: 22px;
+  font-weight: 650;
+}
+
+.data-small-num .data-unit {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.data-receipt {
+  max-width: 640px;
+  margin-top: 30px;
+}
+
+.data-latest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  padding: 12px 0 14px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1.5px dashed color-mix(in srgb, var(--muted) 35%, transparent);
+  font-size: 14px;
+}
+
+.data-latest b {
+  font-weight: 600;
+}
+
+.data-latest em {
+  margin-right: 6px;
+  color: var(--muted);
+  font-style: normal;
+}
+
+.data-row {
+  display: grid;
+  grid-template-columns: 1fr 70px 64px 80px;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  font-size: 14px;
+}
+
+.data-row.head {
+  margin-top: 18px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--pick-faint);
+  font-size: 11px;
+}
+
+.data-row > :not(:first-child) {
+  text-align: right;
+}
+
+.data-row .dim {
+  color: var(--muted);
+}
+
+/* 추적에서 빠진 리포의 이유별 비율 */
+.data-untracked {
+  margin-top: 30px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+}
+
+.data-split {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+.data-split i {
+  display: block;
+  min-width: 4px;
+}
+
+.data-reasons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 28px;
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+.data-reasons div {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.data-reasons em {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+}
+
+.data-reasons small {
+  display: block;
+  margin-top: 1px;
+  color: var(--pick-faint);
+  font-size: 11px;
+}
+
+.data-reasons b {
+  margin-left: auto;
+  font-weight: 650;
+  text-align: right;
+}
+
+.data-reasons b small {
+  font-weight: 400;
+}
+
+/* 실패가 있던 날만 핑크 점과 작은 글씨로 표시한다. */
+.data-row.warn .dim:first-child {
+  color: var(--fg);
+}
+
+.data-row.warn .dim:first-child::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 7px 2px -12px;
+  border-radius: 50%;
+  background: #f783ac;
+  vertical-align: middle;
+}
+
+.data-flag {
+  margin-left: 8px;
+  color: color-mix(in srgb, #f783ac 75%, var(--muted));
+  font-size: 11px;
+}
+
+@media (max-width: 760px) {
+  .data-top,
+  .data-pair {
+    grid-template-columns: 1fr;
+  }
+
+  .data-row {
+    grid-template-columns: 1fr 56px 52px 72px;
+    font-size: 13px;
+  }
+
+  /* 좁은 화면에서는 탭 줄을 옆으로 밀어 넘기므로 data 버튼을 오른쪽 끝에 붙이지 않는다. */
+  .tab.data-tab {
+    margin-left: 0;
+  }
+}

@@ -69,6 +69,9 @@ class CollectService(
     private fun collectOnce(now: Instant): CollectResult {
         val run = collectRunRepository.save(CollectRun(startedAt = now))
         val startedNanos = System.nanoTime()
+        // 같은 시간에 리포 제보 확인 같은 다른 요청이 섞일 수 있지만, 수집 요청 수천 개에 비하면 작아서 그대로 센다.
+        val requestsBefore = gitHubClient.requestCount()
+        val notModifiedBefore = gitHubClient.notModifiedCount()
         try {
             val today = LocalDate.ofInstant(now, ZoneOffset.UTC)
 
@@ -79,6 +82,8 @@ class CollectService(
                 discover.discovered, track.tracked, track.failed, discover.error, track.stoppedByRateLimit,
                 track.inactive, track.alreadyCaptured,
             )
+            run.githubRequests = (gitHubClient.requestCount() - requestsBefore).toInt()
+            run.githubNotModified = (gitHubClient.notModifiedCount() - notModifiedBefore).toInt()
             finish(run, result)
             report(result, Duration.ofNanos(System.nanoTime() - startedNanos))
             deleteOldFailures(now)
@@ -89,6 +94,8 @@ class CollectService(
         } catch (e: Exception) {
             run.status = CollectStatus.FAILED
             run.finishedAt = Instant.now()
+            run.githubRequests = (gitHubClient.requestCount() - requestsBefore).toInt()
+            run.githubNotModified = (gitHubClient.notModifiedCount() - notModifiedBefore).toInt()
             run.error = shorten(e.message ?: e.javaClass.simpleName)
             collectRunRepository.save(run)
             slackNotifier.alert("수집 실패: ${run.error}")
@@ -334,7 +341,7 @@ class CollectService(
         private const val DISCOVER_DAYS = 30L
         private const val DISCOVER_MIN_STARS = 50
         private const val DISCOVER_PER_PAGE = 100
-        private const val INACTIVE_DAYS = 30L
+        const val INACTIVE_DAYS = 30L
         private const val ID_CHUNK = 1000
         private val TRANSIENT_RETRY_DELAY = Duration.ofSeconds(3)
         const val FAILURE_KEEP_DAYS = 90L

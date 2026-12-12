@@ -3,6 +3,7 @@ package io.github.hiyuuna.trendtaker
 import io.github.hiyuuna.trendtaker.collect.CollectRun
 import io.github.hiyuuna.trendtaker.collect.CollectRunRepository
 import io.github.hiyuuna.trendtaker.collect.CollectStatus
+import io.github.hiyuuna.trendtaker.repo.DayCount
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyCollection
@@ -140,6 +141,8 @@ class StatusControllerTest(@Autowired val mockMvc: MockMvc) {
                     tracked = 90,
                     failed = 10,
                     error = "secret detail",
+                    githubRequests = 120,
+                    githubNotModified = 80,
                 ),
             ),
         )
@@ -149,6 +152,33 @@ class StatusControllerTest(@Autowired val mockMvc: MockMvc) {
             jsonPath("$[0].failureRatio") { value(0.1) }
             jsonPath("$[0].durationSeconds") { value(630) }
             jsonPath("$[0].error") { doesNotExist() }
+            jsonPath("$[0].githubRequests") { value(120) }
+            jsonPath("$[0].githubNotModified") { value(80) }
+        }
+    }
+
+    @Test
+    fun daysCountBackNinetyDaysFromLatestCollect() {
+        val latest = LocalDate.parse("2026-12-12")
+        given(repoSnapshotRepository.findLatestCapturedOn()).willReturn(latest)
+        given(repoSnapshotRepository.countPerDaySince(latest.minusDays(89))).willReturn(
+            listOf(DayCount(LocalDate.parse("2026-12-11"), 740), DayCount(latest, 767)),
+        )
+
+        mockMvc.get("/status/days").andExpect {
+            status { isOk() }
+            jsonPath("$[0].day") { value("2026-12-11") }
+            jsonPath("$[1].count") { value(767) }
+        }
+    }
+
+    @Test
+    fun daysAreEmptyBeforeFirstCollect() {
+        given(repoSnapshotRepository.findLatestCapturedOn()).willReturn(null)
+
+        mockMvc.get("/status/days").andExpect {
+            status { isOk() }
+            jsonPath("$.length()") { value(0) }
         }
     }
 }

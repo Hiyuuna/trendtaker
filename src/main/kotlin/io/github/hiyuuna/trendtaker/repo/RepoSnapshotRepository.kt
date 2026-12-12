@@ -33,6 +33,18 @@ interface RepoSnapshotRepository : JpaRepository<RepoSnapshot, Long> {
     @Query("select max(s.capturedOn) from RepoSnapshot s")
     fun findLatestCapturedOn(): LocalDate?
 
+    // (captured_on, repo_id) 인덱스로 날짜 범위만 읽어서 센다.
+    @Query(
+        """
+        select new io.github.hiyuuna.trendtaker.repo.DayCount(s.capturedOn, count(s))
+        from RepoSnapshot s
+        where s.capturedOn >= :since
+        group by s.capturedOn
+        order by s.capturedOn
+        """,
+    )
+    fun countPerDaySince(@Param("since") since: LocalDate): List<DayCount>
+
     @Query("select min(s.capturedOn) from RepoSnapshot s")
     fun findEarliestCapturedOn(): LocalDate?
 

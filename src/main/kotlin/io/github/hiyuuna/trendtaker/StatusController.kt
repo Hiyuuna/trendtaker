@@ -3,6 +3,7 @@ package io.github.hiyuuna.trendtaker
 import io.github.hiyuuna.trendtaker.collect.CollectRun
 import io.github.hiyuuna.trendtaker.collect.CollectRunRepository
 import io.github.hiyuuna.trendtaker.collect.CollectStatus
+import io.github.hiyuuna.trendtaker.repo.DayCount
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import org.springframework.boot.info.BuildProperties
 import org.springframework.web.bind.annotation.GetMapping
@@ -40,6 +41,9 @@ data class RunSummary(
     val durationSeconds: Long?,
     // 같은 날 앞선 수집에서 이미 찍어 이번에 건너뛴 리포 수. 0보다 크면 재수집이다.
     val alreadyCaptured: Int? = null,
+    // GitHub에 보낸 요청 수와 그중 304(바뀌지 않음) 수. 기록 전 수집은 null.
+    val githubRequests: Int? = null,
+    val githubNotModified: Int? = null,
 )
 
 data class Freshness(
@@ -71,6 +75,13 @@ class StatusController(
     @GetMapping("/status/runs")
     fun runs(): List<RunSummary> = collectRunRepository.findTop14ByOrderByStartedAtDesc().map { it.toSummary() }
 
+    /** 마지막 수집일부터 거슬러 90일 동안, 날짜마다 찍은 리포 수. 수집이 없으면 빈 목록. */
+    @GetMapping("/status/days")
+    fun days(): List<DayCount> {
+        val latest = repoSnapshotRepository.findLatestCapturedOn() ?: return emptyList()
+        return repoSnapshotRepository.countPerDaySince(latest.minusDays(DAYS_SHOWN - 1))
+    }
+
     private fun CollectRun.toSummary(): RunSummary {
         // 오늘의 리포 보류 규칙과 같은 분모(이번에 가져온 것 + 실패 + 앞서 이미 찍은 것)로 보여 준다.
         val attempted = (tracked ?: 0) + (failed ?: 0) + (alreadyCaptured ?: 0)
@@ -84,6 +95,8 @@ class StatusController(
             failureRatio = if (attempted == 0) null else (failed ?: 0).toDouble() / attempted,
             durationSeconds = finishedAt?.let { Duration.between(startedAt, it).seconds },
             alreadyCaptured = alreadyCaptured,
+            githubRequests = githubRequests,
+            githubNotModified = githubNotModified,
         )
     }
 
@@ -103,6 +116,7 @@ class StatusController(
 
     companion object {
         val STALE_AFTER: Duration = Duration.ofHours(26)
+        const val DAYS_SHOWN = 90L
         private val SUCCESS_STATUSES = listOf(CollectStatus.SUCCEEDED, CollectStatus.PARTIAL)
     }
 }

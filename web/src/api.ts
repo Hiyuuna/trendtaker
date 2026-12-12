@@ -255,8 +255,8 @@ export function fetchTrending(
   return get<TrendResponse>(`/trending?${params}`)
 }
 
-export function fetchLanguages() {
-  return get<LanguageCount[]>('/trending/languages')
+export function fetchLanguages(limit?: number) {
+  return get<LanguageCount[]>(limit ? `/trending/languages?limit=${limit}` : '/trending/languages')
 }
 
 export function fetchRising(limit = 30) {
@@ -296,6 +296,45 @@ export function fetchDetail(fullName: string) {
 
 export function fetchStatus() {
   return get<StatusResponse>('/status')
+}
+
+// 수집 현황(data) 화면용
+export type RunSummary = {
+  status: string
+  startedAt: string
+  finishedAt: string | null
+  tracked: number | null
+  failed: number | null
+  discovered: number | null
+  failureRatio: number | null
+  durationSeconds: number | null
+  alreadyCaptured: number | null
+}
+
+export type DayCount = {
+  day: string
+  count: number
+}
+
+export function fetchRuns() {
+  return get<RunSummary[]>('/status/runs')
+}
+
+export function fetchDays() {
+  return get<DayCount[]>('/status/days')
+}
+
+export type UntrackedReason = 'QUIET' | 'FAILED' | 'RATE_LIMITED' | 'GONE'
+
+export type UntrackedResponse = {
+  day: string | null
+  repos: number
+  captured: number
+  reasons: { reason: UntrackedReason; count: number }[]
+}
+
+export function fetchUntracked() {
+  return get<UntrackedResponse>('/status/untracked')
 }
 
 export type SavedItem = {

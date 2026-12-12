@@ -129,6 +129,33 @@ class GitHubClientHttpTest {
     }
 
     @Test
+    fun requestsAndNotModifiedAreCounted() {
+        val body = """{"id":1,"full_name":"a/b","description":null,"language":"Kotlin","stargazers_count":10,
+            |"forks_count":0,"open_issues_count":0,"created_at":"2026-01-01T00:00:00Z","pushed_at":null,
+            |"html_url":"https://github.com/a/b","fork":false,"archived":false}""".trimMargin()
+        server.createContext("/") { exchange ->
+            if (exchange.requestHeaders.getFirst("If-None-Match") == "\"v1\"") {
+                exchange.sendResponseHeaders(304, -1)
+                exchange.close()
+            } else {
+                val bytes = body.toByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.responseHeaders.add("ETag", "\"v1\"")
+                exchange.sendResponseHeaders(200, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+            }
+        }
+        val client = client()
+
+        client.getRepository(1L)
+        client.getRepository(1L)
+        client.getRepository(1L)
+
+        assertEquals(3L, client.requestCount())
+        assertEquals(2L, client.notModifiedCount())
+    }
+
+    @Test
     fun firstStarredAtReadsTheFirstStargazerOfThePage() {
         respond(
             200,

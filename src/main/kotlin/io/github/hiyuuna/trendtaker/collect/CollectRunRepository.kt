@@ -10,5 +10,7 @@ interface CollectRunRepository : JpaRepository<CollectRun, Long> {
 
     fun findTopByStatusInOrderByStartedAtDesc(statuses: Collection<CollectStatus>): CollectRun?
 
+    fun findByStartedAtGreaterThanEqualAndStartedAtLessThan(from: Instant, to: Instant): List<CollectRun>
+
     fun findByStatusAndStartedAtBefore(status: CollectStatus, startedAt: Instant): List<CollectRun>
 }

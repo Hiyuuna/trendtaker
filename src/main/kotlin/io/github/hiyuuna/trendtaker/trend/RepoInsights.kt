@@ -52,6 +52,7 @@ class RepoInsightsService(
     private val repoRepository: RepoRepository,
     private val snapshotRepository: RepoSnapshotRepository,
     private val trendService: TrendService,
+    private val repoCatalog: RepoCatalog,
 ) {
 
     @Cacheable(TrendCache.INSIGHTS, key = "#p0.toLowerCase()", unless = "#result == null")
@@ -80,10 +81,10 @@ class RepoInsightsService(
             Statistics.percentileRank(stat.gained.toDouble(), today.values.map { it.gained.toDouble() })
         }
 
-        val others = repoRepository.findAll().filter { it.id != repo.id }
+        val others = repoCatalog.entries().filter { it.id != repo.id }
         val similar = Similarity.mostSimilar(
             repo.topics.toSet(),
-            others.filter { it.topics.isNotEmpty() }.associate { it.fullName to it.topics.toSet() },
+            others.filter { it.topics.isNotEmpty() }.associate { it.fullName to it.topics },
             SIMILAR_LIMIT,
         ).map { it.first }
         val duplicates = others.filter {

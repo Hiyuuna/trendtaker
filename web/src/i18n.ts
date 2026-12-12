@@ -131,6 +131,11 @@ const DICT = {
   'search.failed': { ko: '검색하지 못했습니다 ({error})', en: 'Search failed ({error})' },
   'search.loading': { ko: '검색 중', en: 'Searching' },
   'search.empty': { ko: '"{query}"에 맞는 리포가 없습니다', en: 'No repos match "{query}"' },
+  'search.notTracked': {
+    ko: '아직 수집하지 않은 리포일 수 있어요. 새로 뜬 리포만 자동으로 모으고, 나머지는 제보를 받아 추가해요.',
+    en: "It may be a repo we don't track yet. New repos are added automatically, and others are added from suggestions.",
+  },
+  'search.suggest': { ko: '리포 제보하기', en: 'Suggest a repo' },
   'compare.plain': { ko: 'BM25만', en: 'BM25 only', label: true },
   'compare.plainDesc': { ko: '이름, 토픽, 설명의 글자 일치로만 순위를 매깁니다', en: 'Ranked only by text match on name, topics and description' },
   'compare.trend': { ko: 'BM25 + 별 증가량', en: 'BM25 + star gains', label: true },

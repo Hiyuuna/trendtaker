@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAccount } from './account'
 import { useT, type Key } from './i18n'
 
@@ -38,7 +38,8 @@ async function post(path: string, body: unknown) {
 
 // 공지와 Q&A는 읽기만 하고, 건의와 리포 제보는 보내기만 한다. 공지 쓰기와 답변은 운영자가 서버 안에서만 한다.
 // 글은 모두 글자 그대로 보여 준다(React가 HTML로 해석하지 않음).
-function Community() {
+// focusRepo: 검색 결과가 없어서 넘어왔을 때 제보 칸으로 바로 이동한다.
+function Community({ initialRepo = '', focusRepo = false }: { initialRepo?: string; focusRepo?: boolean }) {
   const { t } = useT()
   const account = useAccount()
   const [notices, setNotices] = useState<Notice[] | null>(null)
@@ -47,7 +48,13 @@ function Community() {
   const [kind, setKind] = useState<(typeof KINDS)[number]>('suggestion')
   const [body, setBody] = useState('')
   const [publicOk, setPublicOk] = useState(false)
-  const [repo, setRepo] = useState('')
+  const [repo, setRepo] = useState(initialRepo)
+  const repoInput = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (!focusRepo) return
+    repoInput.current?.scrollIntoView({ block: 'center' })
+    repoInput.current?.focus({ preventScroll: true })
+  }, [focusRepo])
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -146,7 +153,7 @@ function Community() {
 
       <h2 className="community-title">{t('community.repoTitle')}</h2>
       <form className="community-form" onSubmit={sendRepo}>
-        <input value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/name" aria-label={t('community.repoTitle')} required />
+        <input ref={repoInput} value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/name" aria-label={t('community.repoTitle')} required />
         <p className="saved-note">{t('community.repoNote')}</p>
         <button type="submit" className="sort" disabled={busy}>
           {t('community.repoSubmit')}

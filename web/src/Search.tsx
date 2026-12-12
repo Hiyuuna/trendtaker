@@ -66,9 +66,13 @@ type Props = {
   keywords?: string[]
   // 다른 화면에서 키워드를 눌러 들어왔을 때 바로 검색할 말
   initialQuery?: string
+  // 결과가 없을 때 제보 화면으로 보낸다. 검색어가 owner/name 모양이면 그 이름을 넘긴다.
+  onSuggestRepo?: (fullName: string) => void
 }
 
-function Search({ onShowHistory, keywords = [], initialQuery = '' }: Props) {
+const REPO_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
+
+function Search({ onShowHistory, keywords = [], initialQuery = '', onSuggestRepo }: Props) {
   const { t } = useT()
   const examples = keywords.length >= SHOWN_EXAMPLES ? keywords.slice(0, SHOWN_EXAMPLES) : FALLBACK_EXAMPLES
   const [input, setInput] = useState(initialQuery)
@@ -161,7 +165,21 @@ function Search({ onShowHistory, keywords = [], initialQuery = '' }: Props) {
       {error && <p className="message">{t('search.failed', { error })}</p>}
       {loading && <p className="message">{t('search.loading')}</p>}
       {!loading && results && results.trend.items.length === 0 && (
-        <p className="message">{t('search.empty', { query: results.trend.query })}</p>
+        <div className="message">
+          <p>{t('search.empty', { query: results.trend.query })}</p>
+          {onSuggestRepo && (
+            <p>
+              {t('search.notTracked')}{' '}
+              <button
+                type="button"
+                className="history-btn"
+                onClick={() => onSuggestRepo(REPO_NAME.test(results.trend.query.trim()) ? results.trend.query.trim() : '')}
+              >
+                {t('search.suggest')}
+              </button>
+            </p>
+          )}
+        </div>
       )}
 
       {!loading && results && results.trend.items.length > 0 && !results.plain && (

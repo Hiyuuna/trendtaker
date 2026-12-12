@@ -129,6 +129,9 @@ class CommunityService(
             repo.fullName, repo.id, Timestamp.from(now),
         )
         val requesters = jdbc.queryForObject("SELECT requesters FROM repo_requests WHERE full_name = ?", Int::class.java, repo.fullName) ?: 1
+        // 처음 들어온 제보만 알린다. 같은 리포를 여러 번 제보해도 알림이 쌓이지 않게 한다.
+        // 리포 이름은 GitHub에 공개된 값이라 보내고, 제보한 사람 정보(IP 등)는 보내지 않는다.
+        if (requesters == 1) slackNotifier.send("문의가 들어왔어요! 새 리포 추가 요청이에요 (${repo.fullName})")
         return RepoRequestResult.Requested(requesters)
     }
 

@@ -132,6 +132,8 @@ function App() {
   const [expanded, setExpanded] = useState<string | null>(null)
   const [sideBySide] = useState(() => window.matchMedia(SIDE_QUERY).matches)
   const [searchRequest, setSearchRequest] = useState<{ query: string; id: number } | null>(null)
+  // 검색 결과가 없을 때 제보 화면으로 넘어가며 채워 둘 리포 이름
+  const [repoSuggestion, setRepoSuggestion] = useState<{ fullName: string; id: number } | null>(null)
   const savedList = useSaved()
 
   useEffect(() => {
@@ -209,6 +211,11 @@ function App() {
     setView('search')
   }
 
+  function suggestRepo(fullName: string) {
+    setRepoSuggestion((prev) => ({ fullName, id: (prev?.id ?? 0) + 1 }))
+    setView('community')
+  }
+
   function openPick() {
     setView('pick')
     if (latestPick) {
@@ -277,8 +284,9 @@ function App() {
             className={v.value === view ? 'tab active' : 'tab'}
             aria-pressed={v.value === view}
             onClick={() => {
-              // 탭으로 검색에 들어오면 전에 누른 키워드를 다시 검색하지 않는다.
+              // 탭으로 검색에 들어오면 전에 누른 키워드를 다시 검색하지 않는다. 제보 칸도 비우고 맨 위에서 연다.
               setSearchRequest(null)
+              setRepoSuggestion(null)
               setView(v.value)
             }}
           >
@@ -304,6 +312,7 @@ function App() {
           onShowHistory={setSelected}
           keywords={keywords.map((k) => k.name)}
           initialQuery={searchRequest?.query ?? ''}
+          onSuggestRepo={suggestRepo}
         />
       )}
 
@@ -314,7 +323,9 @@ function App() {
       {view === 'saved' && importedOnLoad > 0 && <p className="period">{t('saved.imported', { count: importedOnLoad })}</p>}
       {view === 'saved' && <Saved onShowHistory={setSelected} />}
 
-      {view === 'community' && <Community />}
+      {view === 'community' && (
+        <Community key={repoSuggestion?.id ?? 0} initialRepo={repoSuggestion?.fullName ?? ''} focusRepo={repoSuggestion !== null} />
+      )}
 
       {!standalone && (
         <div className={hasSide ? 'layout with-side' : 'layout'}>

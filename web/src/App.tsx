@@ -26,15 +26,16 @@ import { markPickOpened, openedPick } from './pickUtil'
 import Search from './Search'
 import Keywords from './Keywords'
 import Owners from './Owners'
-import Saved from './Saved'
+import Saved from './SavedView'
 import Community from './Community'
 import { useOnline } from './presence'
 import SaveButton from './SaveButton'
 import { importedOnLoad, useSaved } from './saved'
 import Topics from './Topics'
+import DataView from './DataView'
 import './App.css'
 
-type View = TrendPeriod | 'rising' | 'pick' | 'topics' | 'search' | 'saved' | 'community'
+type View = TrendPeriod | 'rising' | 'pick' | 'topics' | 'search' | 'saved' | 'community' | 'data'
 
 const VIEWS: { value: View; label: Key; subtitle: Key }[] = [
   { value: 'day', label: 'view.day', subtitle: 'sub.day' },
@@ -46,6 +47,7 @@ const VIEWS: { value: View; label: Key; subtitle: Key }[] = [
   { value: 'search', label: 'view.search', subtitle: 'sub.search' },
   { value: 'saved', label: 'view.saved', subtitle: 'sub.saved' },
   { value: 'community', label: 'view.community', subtitle: 'sub.community' },
+  { value: 'data', label: 'view.data', subtitle: 'sub.data' },
 ]
 
 const SORTS: { value: TrendSort; label: Key }[] = [
@@ -56,6 +58,39 @@ const SORTS: { value: TrendSort; label: Key }[] = [
   { value: 'forks', label: 'sort.forks' },
   { value: 'issues', label: 'sort.issues' },
 ]
+
+// 검색, 소통 탭 앞에 붙는 작은 아이콘. 선 색은 로고와 같은 하늘색에서 민트로 가는 그라데이션이다.
+function TabIcon({ children }: { children: React.ReactNode }) {
+  return (
+    <svg className="tab-icon" viewBox="0 0 24 24" fill="none" stroke="url(#tab-icon-gradient)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <defs>
+        <linearGradient id="tab-icon-gradient" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0" stopColor="#4dabf7" />
+          <stop offset="1" stopColor="#38d9a9" />
+        </linearGradient>
+      </defs>
+      {children}
+    </svg>
+  )
+}
+
+function SearchIcon() {
+  return (
+    <TabIcon>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4.5 4.5" />
+    </TabIcon>
+  )
+}
+
+function MailIcon() {
+  return (
+    <TabIcon>
+      <rect x="3" y="5.5" width="18" height="13" rx="2.5" />
+      <path d="m4 7.5 8 6 8-6" />
+    </TabIcon>
+  )
+}
 
 const numberFormat = new Intl.NumberFormat('ko-KR')
 
@@ -156,7 +191,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (view === 'search' || view === 'topics' || view === 'pick' || view === 'saved' || view === 'community') return
+    if (view === 'search' || view === 'topics' || view === 'pick' || view === 'saved' || view === 'community' || view === 'data') return
     let cancelled = false
     const key = `${view}:${sort}:${language}:${newOnly}`
     const load =
@@ -182,7 +217,8 @@ function App() {
   }, [view, sort, language, newOnly])
 
   const current = VIEWS.find((v) => v.value === view) ?? VIEWS[0]
-  const standalone = view === 'search' || view === 'topics' || view === 'pick' || view === 'saved' || view === 'community'
+  const standalone =
+    view === 'search' || view === 'topics' || view === 'pick' || view === 'saved' || view === 'community' || view === 'data'
   const loading = !standalone && !error && loaded !== `${view}:${sort}:${language}:${newOnly}`
   const shown = view === 'rising' ? rising : standalone ? null : trend
 
@@ -253,7 +289,7 @@ function App() {
             </button>
           </span>
         </h1>
-        <p className="subtitle">{t(current.subtitle)}</p>
+        {view !== 'data' && <p className="subtitle">{t(current.subtitle)}</p>}
         {!loading && shown?.from && shown.to && (
           <p className="period">
             {shown.from} → {shown.to}
@@ -277,7 +313,7 @@ function App() {
           {showPickBadge && <span className="pick-tab-badge">click!</span>}
         </button>
         <span className="tabs-divider" aria-hidden="true" />
-        {VIEWS.filter((v) => v.value !== 'pick').map((v) => (
+        {VIEWS.filter((v) => v.value !== 'pick' && v.value !== 'data').map((v) => (
           <button
             key={v.value}
             type="button"
@@ -290,10 +326,20 @@ function App() {
               setView(v.value)
             }}
           >
+            {v.value === 'search' && <SearchIcon />}
+            {v.value === 'community' && <MailIcon />}
             {t(v.label)}
             {v.value === 'saved' && savedList.length > 0 && ` ${savedList.length}`}
           </button>
         ))}
+        <button
+          type="button"
+          className={view === 'data' ? 'tab data-tab active' : 'tab data-tab'}
+          aria-pressed={view === 'data'}
+          onClick={() => setView('data')}
+        >
+          {t('view.data')}
+        </button>
       </nav>
 
       {latestPick && view !== 'pick' && (
@@ -322,6 +368,8 @@ function App() {
 
       {view === 'saved' && importedOnLoad > 0 && <p className="period">{t('saved.imported', { count: importedOnLoad })}</p>}
       {view === 'saved' && <Saved onShowHistory={setSelected} />}
+
+      {view === 'data' && <DataView />}
 
       {view === 'community' && (
         <Community key={repoSuggestion?.id ?? 0} initialRepo={repoSuggestion?.fullName ?? ''} focusRepo={repoSuggestion !== null} />

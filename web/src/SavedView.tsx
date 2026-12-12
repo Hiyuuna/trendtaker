@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchSaved, type SavedFeedResponse, type SavedItem } from './api'
 import { useT } from './i18n'
-import Account from './Account'
+import Account from './AccountPanel'
 import SaveButton from './SaveButton'
 import { MAX_NOTE, clearSaved, exportLink, noteOf, setNote, useNotes, useSaved } from './saved'
 

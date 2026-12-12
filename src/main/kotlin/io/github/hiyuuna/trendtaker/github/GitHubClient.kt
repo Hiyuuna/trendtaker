@@ -11,6 +11,7 @@ import tools.jackson.databind.PropertyNamingStrategies
 import tools.jackson.databind.annotation.JsonNaming
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicLong
 
 class GitHubRateLimitException(val resetAt: Instant) :
     RuntimeException("GitHub rate limit exceeded until $resetAt")
@@ -23,6 +24,14 @@ class GitHubClient(
     @Value("\${github.etag-cache-size:10000}") etagCacheSize: Int = 10_000,
 ) {
     private val log = org.slf4j.LoggerFactory.getLogger(javaClass)
+
+    // 서버가 켜진 뒤 GitHub에 보낸 요청 수와 그중 304로 끝난 수. 수집 전후 값의 차이로 수집 한 번의 요청 수를 잰다.
+    private val requests = AtomicLong()
+    private val notModified = AtomicLong()
+
+    fun requestCount(): Long = requests.get()
+
+    fun notModifiedCount(): Long = notModified.get()
 
     // 기본 클라이언트는 읽기 시간 제한이 없어서, GitHub 응답이 멈추면 수집이 끝나지 않고
     // running 플래그도 풀리지 않는다. 시간을 넘기면 예외로 끝나 실패 한 건으로 기록된다.
@@ -78,6 +87,7 @@ class GitHubClient(
                     .retrieve()
                     .toEntity(GitHubRepo::class.java)
                 if (response.statusCode.value() == NOT_MODIFIED && cached != null) {
+                    notModified.incrementAndGet()
                     cached.repo
                 } else {
                     val repo = response.body
@@ -138,6 +148,7 @@ class GitHubClient(
         val parts = fullName.split("/")
         if (parts.size != 2) return null
         return try {
+            requests.incrementAndGet()
             val body = mapOf(
                 "query" to EXTRAS_QUERY,
                 "variables" to mapOf("owner" to parts[0], "name" to parts[1]),
@@ -161,6 +172,8 @@ class GitHubClient(
     }
 
     private fun <T> call(request: () -> T): T {
+        // 실패한 요청도 한도를 쓰므로 보내기 전에 센다.
+        requests.incrementAndGet()
         try {
             return request()
         } catch (e: HttpClientErrorException) {

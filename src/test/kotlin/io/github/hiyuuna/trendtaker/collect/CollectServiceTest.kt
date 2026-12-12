@@ -113,6 +113,21 @@ class CollectServiceTest {
     }
 
     @Test
+    fun githubRequestsOfTheRunAreRecorded() {
+        searchReturns(repo())
+        given(gitHubClient.getRepository(repoId)).willReturn(repo())
+        // 서버가 켜진 뒤 누적된 값이라 수집 전후의 차이만 이번 수집 몫이다.
+        given(gitHubClient.requestCount()).willReturn(1_000L, 1_042L)
+        given(gitHubClient.notModifiedCount()).willReturn(300L, 330L)
+
+        collectService.collect(day1)
+
+        val run = collectRunRepository.findAll().single()
+        assertEquals(42, run.githubRequests)
+        assertEquals(30, run.githubNotModified)
+    }
+
+    @Test
     fun repoMetadataAndSizeAreSaved() {
         val item = repo().copy(
             size = 2048,

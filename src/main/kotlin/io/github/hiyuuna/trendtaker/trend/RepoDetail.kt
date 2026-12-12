@@ -61,7 +61,9 @@ class RepoDetailService(
         val repo = repoRepository.findFirstByFullNameIgnoreCaseOrderByUpdatedAtDesc(fullName) ?: return null
         val points = snapshotRepository.findByRepoIdOrderByCapturedOnAsc(repo.id)
             .map { HistoryPoint(it.capturedOn, it.stars, it.forks) }
-        val ranks = trendService.dailyRanks(repo.id, RANK_DAYS)
+        // 순위 표는 리포와 상관없이 구간마다 같아서 캐시된 표를 꺼내 이 리포 줄만 읽는다.
+        val ranks = trendService.recentDayPairs(RANK_DAYS)
+            .map { (to, from) -> DailyRank(to, trendService.rankTable(to, from)[repo.id]?.rank) }
         val ranked = ranks.mapNotNull { it.rank }
         // 이번 주 토픽 그룹(캐시됨)에서 이 리포가 속한 그룹을 찾아 나머지 리포를 보여 준다.
         val group = topicGroupService.weekly().groups.firstOrNull { g ->
@@ -78,9 +80,9 @@ class RepoDetailService(
             language = repo.language,
             topics = repo.topics,
             stars = points.lastOrNull()?.stars,
-            day = trendService.standing(repo.id, TrendPeriod.DAY),
-            week = trendService.standing(repo.id, TrendPeriod.WEEK),
-            month = trendService.standing(repo.id, TrendPeriod.MONTH),
+            day = standing(repo.id, TrendPeriod.DAY),
+            week = standing(repo.id, TrendPeriod.WEEK),
+            month = standing(repo.id, TrendPeriod.MONTH),
             points = points,
             ranks = ranks,
             bestRank = ranked.minOrNull(),
@@ -92,6 +94,11 @@ class RepoDetailService(
             createdAt = repo.createdAt,
             license = repo.license,
         )
+    }
+
+    private fun standing(repoId: Long, period: TrendPeriod): Standing {
+        val (to, from) = trendService.periodDays(period) ?: return Standing(null, null)
+        return trendService.rankTable(to, from)[repoId] ?: Standing(null, null)
     }
 
     companion object {

@@ -101,6 +101,24 @@ class TrendServiceTest {
     }
 
     @Test
+    fun rankTableHoldsEveryRepoStandingForTheSameDays() {
+        listOf(first, second).forEach { saveRepo(it) }
+        saveSnapshot(first, day1, 100)
+        saveSnapshot(second, day1, 100)
+        saveSnapshot(first, day2, 150)
+        saveSnapshot(second, day2, 300)
+
+        val table = trendService.rankTable(LocalDate.parse(day2), LocalDate.parse(day1))
+
+        assertEquals(Standing(1, 200), table[second])
+        assertEquals(Standing(2, 50), table[first])
+        assertNull(table[999999L])
+        // 상세 화면이 쓰던 계산과 같은 값이어야 한다.
+        assertEquals(trendService.standing(first, TrendPeriod.DAY), table[first])
+        assertEquals(listOf(DailyRank(LocalDate.parse(day2), 2)), trendService.dailyRanks(first, 30))
+    }
+
+    @Test
     fun itemCarriesRepositoryDescription() {
         saveRepo(first, description = "Query log files with SQL")
         saveRepo(second)

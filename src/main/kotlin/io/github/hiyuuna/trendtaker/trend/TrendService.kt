@@ -76,28 +76,49 @@ class TrendService(
     }
 
     fun standing(repoId: Long, period: TrendPeriod): Standing {
-        val to = latestDayUpTo(null) ?: return Standing(null, null)
-        val from = baselineDay(to, period) ?: return Standing(null, null)
+        val (to, from) = periodDays(period) ?: return Standing(null, null)
         return standingAt(repoId, to, from)
     }
 
-    fun dailyRanks(repoId: Long, days: Int): List<DailyRank> {
-        val ranks = mutableListOf<DailyRank>()
-        var to = snapshotRepository.findLatestCapturedOn() ?: return ranks
-        repeat(days) {
-            val from = snapshotRepository.findLatestCapturedOnBefore(to) ?: return ranks.reversed()
-            ranks += DailyRank(to, standingAt(repoId, to, from).rank)
-            to = from
-        }
-        return ranks.reversed()
+    fun dailyRanks(repoId: Long, days: Int): List<DailyRank> =
+        recentDayPairs(days).map { (to, from) -> DailyRank(to, standingAt(repoId, to, from).rank) }
+
+    /** 기간(일, 주, 월) 순위를 계산할 기준일과 비교일. 데이터가 모자라면 null. */
+    fun periodDays(period: TrendPeriod): Pair<LocalDate, LocalDate>? {
+        val to = latestDayUpTo(null) ?: return null
+        val from = baselineDay(to, period) ?: return null
+        return to to from
     }
 
-    private fun standingAt(repoId: Long, to: LocalDate, from: LocalDate): Standing {
-        val ordered = ranking(to, from, TrendSort.GAINED).all()
-        val index = ordered.indexOfFirst { it.repoId == repoId }
-        if (index < 0) return Standing(null, null)
-        return Standing(if (index < MAX_LIMIT) index + 1 else null, ordered[index].gained)
+    /** 최근 days개의 (기준일, 전날) 쌍을 오래된 날부터 돌려준다. 상세 화면의 30일 일간 순위에 쓴다. */
+    fun recentDayPairs(days: Int): List<Pair<LocalDate, LocalDate>> {
+        val pairs = mutableListOf<Pair<LocalDate, LocalDate>>()
+        var to = snapshotRepository.findLatestCapturedOn() ?: return pairs
+        repeat(days) {
+            val from = snapshotRepository.findLatestCapturedOnBefore(to) ?: return pairs.reversed()
+            pairs += to to from
+            to = from
+        }
+        return pairs.reversed()
     }
+
+    /**
+     * 한 구간(from → to)의 별 증가 순위를 리포 ID → (순위, 증가량) 표로 만든다.
+     * 이 표는 어느 리포 상세를 열든 같다. 그래서 리포마다 순위 전체를 다시 계산하지 않도록 구간별로 캐시하고,
+     * 수집이 끝나면 TrendCache.evictAll()이 다른 캐시와 함께 비운다.
+     * 같은 클래스 안에서 부르면 캐시를 거치지 않으니, 캐시를 쓰려면 다른 빈(RepoDetailService)에서 부른다.
+     */
+    @Cacheable(TrendCache.RANK_TABLE, key = "#to.toString() + '/' + #from.toString()")
+    fun rankTable(to: LocalDate, from: LocalDate): Map<Long, Standing> {
+        val table = HashMap<Long, Standing>()
+        ranking(to, from, TrendSort.GAINED).all().forEachIndexed { index, gain ->
+            table.putIfAbsent(gain.repoId, Standing(if (index < MAX_LIMIT) index + 1 else null, gain.gained))
+        }
+        return table
+    }
+
+    private fun standingAt(repoId: Long, to: LocalDate, from: LocalDate): Standing =
+        rankTable(to, from)[repoId] ?: Standing(null, null)
 
     @Cacheable(TrendCache.LANGUAGES)
     fun languages(limit: Int): List<LanguageCount> {

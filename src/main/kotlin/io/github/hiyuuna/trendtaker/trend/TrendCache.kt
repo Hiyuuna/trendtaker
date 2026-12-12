@@ -32,5 +32,6 @@ class TrendCache(private val cacheManager: CacheManager) {
         const val REPO_DETAIL = "repoDetail"
         const val INSIGHTS = "insights"
         const val CATALOG = "repoCatalog"
+        const val RANK_TABLE = "rankTable"
     }
 }

@@ -23,6 +23,9 @@
 - The footer shows how many people are viewing the site, and how many of them are logged in, when at least 5 tabs are open (`PRESENCE_PUBLIC_MIN`). Each tab sends a random ID once a minute; IDs stay in memory, and only the daily number of tabs and the peak are saved (`/status/visitors`).
 - Added this week's keywords, the most common topics in this week's top 100, with the change from last week (`/trending/topics`).
 - Added Most Starred and Rising Stars, owners ranked by total stars and by this week's gain (`/trending/owners`). Organizations can be hidden.
+- Added a data view, opened with a small `data` button at the right end of the tabs. It shows tracked repositories over the last 90 days, their languages, new repositories found in each run, when each run started and how long it took, why repositories were missed in the last collection (resting, failed, rate limited or gone), and recent runs (`/status/days`, `/status/untracked`). Repository names are not included.
+- A search with no results explains that the repository may not be tracked yet and links to the repository suggestion form.
+- Clicking a repository name opens the detail view instead of GitHub; Cmd, Ctrl or middle click still opens GitHub in a new tab. The detail view shows the owner, account type, age, license, ranks by period and growth rate.
 
 ### Improvements
 
@@ -40,6 +43,11 @@
 - Trending topic groups no longer merge into one or two large groups. Grouping linked repositories that shared two topics, so broad topics such as `ai` and `llm` chained most AI repositories into a single group. Now broad AI topics, topics on more than half of the top repositories and unrelated topics such as `hacktoberfest` are not used, and each repository joins only one group, starting from the topic that covers the most remaining repositories (up to 12 groups).
 - On wide screens, keywords, Most Starred and Rising Stars sit beside the rankings. Gains and rank changes use the theme colors. Search examples come from this week's keywords, and repositories created within 30 days are marked.
 - CI gives Gradle and the Kotlin compiler 2 GB of memory. CodeQL analysis had been failing with out-of-memory errors.
+- The first view of a repository's detail is faster. Rank tables and the repository list used for similar repositories are cached until the next collection instead of being read again for each repository.
+- Approved repository suggestions are picked up every 5 minutes instead of every hour.
+- On phones, the ranking shows three columns, and tapping a row shows the rest.
+- Large numbers in the English UI use k and M.
+- The Search and Community tabs have small icons.
 
 ### Fixes
 
@@ -47,6 +55,7 @@
 - Slack messages no longer end with an empty `()` when only some repositories failed.
 - Repository paths made only of dots are rejected.
 - `.env.example` now comments out settings that have defaults. An empty value replaces the default and could stop the app from starting.
+- The web app builds on case-insensitive file systems such as macOS. `Saved.tsx` and `Account.tsx` were renamed so that no two files differ only by case.
 
 ### Operations
 
@@ -66,6 +75,9 @@
 - Added `/status/caches`, which shows hits, misses, hit rate and size for each in-memory cache since the server started.
 - Added a k6 load test (`scripts/load-test.js`) that ramps up to 200 concurrent users over the main APIs and fails when p99 latency reaches 500 ms or the error rate reaches 0.1%.
 - Added `deploy/nginx-sync.sh`, which compares the server's Nginx config with the one in the repository and can apply it with a backup and a syntax check.
+- Each collection run records how many GitHub requests it made and how many came back as 304 (`V21` migration, shown in `/status/runs`).
+- A Slack message is sent when a new repository is suggested.
+- The Nginx config in the repository has the same CSP as the server.
 
 ## v0.7.0 (2026-12-09)
 

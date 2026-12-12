@@ -1,5 +1,12 @@
 # trendtaker
 
+[![ci](https://github.com/Hiyuuna/trendtaker/actions/workflows/ci.yml/badge.svg)](https://github.com/Hiyuuna/trendtaker/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/tag/Hiyuuna/trendtaker?label=release&color=38d9a9)](CHANGELOG.md)
+[![site](https://img.shields.io/website?url=https%3A%2F%2Ftrendtaker.dev&label=trendtaker.dev)](https://trendtaker.dev)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?logo=springboot&logoColor=white)
+![Java](https://img.shields.io/badge/Java-21-E76F00?logo=openjdk&logoColor=white)
+
 Tracks GitHub repository metrics day by day to find what is trending.
 
 Instead of scraping the trending page, it collects stars, forks and

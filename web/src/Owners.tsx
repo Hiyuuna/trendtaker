@@ -2,7 +2,13 @@ import { useState } from 'react'
 import type { OwnerRank, OwnerRankResponse } from './api'
 import { useT } from './i18n'
 
-const numberFormat = new Intl.NumberFormat('ko-KR', { notation: 'compact', maximumFractionDigits: 1 })
+// 큰 숫자를 줄여 쓴다. 영어 화면은 k, M 단위(5.1만 → 51.2k), 그 밖에는 만, 천 단위.
+const koCompact = new Intl.NumberFormat('ko-KR', { notation: 'compact', maximumFractionDigits: 1 })
+const enCompact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
+
+function compact(value: number, lang: string) {
+  return lang === 'en' ? enCompact.format(value).replace('K', 'k') : koCompact.format(value)
+}
 
 function OwnerList({ owners, value }: { owners: OwnerRank[]; value: (owner: OwnerRank) => string }) {
   const { t } = useT()
@@ -35,7 +41,7 @@ function OwnerList({ owners, value }: { owners: OwnerRank[]; value: (owner: Owne
  * 모스트 스타드는 누적 별, 라이징 스타는 이번 주에 늘어난 별로 매긴다.
  */
 function Owners({ data }: { data: OwnerRankResponse | null }) {
-  const { t } = useT()
+  const { t, lang } = useT()
   const [peopleOnly, setPeopleOnly] = useState(false)
   if (!data || (data.hot.length === 0 && data.rising.length === 0)) return null
   const hot = peopleOnly ? data.hotPeople : data.hot
@@ -51,9 +57,9 @@ function Owners({ data }: { data: OwnerRankResponse | null }) {
         </label>
       </div>
       <h2 className="owners-title">{t('owners.hot')}</h2>
-      <OwnerList owners={hot} value={(o) => `★ ${numberFormat.format(o.stars)}`} />
+      <OwnerList owners={hot} value={(o) => `★ ${compact(o.stars, lang)}`} />
       <h2 className="owners-title">{t('owners.rising')}</h2>
-      <OwnerList owners={rising} value={(o) => `+${numberFormat.format(o.gained)}`} />
+      <OwnerList owners={rising} value={(o) => `+${compact(o.gained, lang)}`} />
     </section>
   )
 }

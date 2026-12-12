@@ -1513,6 +1513,20 @@
     display: none;
   }
 
+  /* 폰에서는 탭 줄이 옆으로 넘어가 맨 끝의 data 버튼이 안 보이므로, 오늘의 리포 바로 옆으로 옮긴다. */
+  .tabs > * {
+    order: 2;
+  }
+
+  .tabs > .tab.pick-tab {
+    order: 0;
+  }
+
+  .tabs > .tab.data-tab {
+    order: 1;
+    align-self: center;
+  }
+
   .tabs .tab {
     flex: none;
     white-space: nowrap;

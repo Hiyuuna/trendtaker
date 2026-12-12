@@ -17,7 +17,9 @@ GitHub 리포 지표 기반 일간 트렌드 추적기
 
 https://trendtaker.dev
 
-<img alt="trendtaker 웹 화면" src="docs/images/web-1210.png">
+<img alt="trendtaker 웹 화면" src="docs/images/web-1213d.png">
+
+<img alt="trendtaker 수집 현황 화면" src="docs/images/data-1213.png">
 
 ## 기능
 
@@ -30,6 +32,7 @@ https://trendtaker.dev
 - 리포 상세: 순위 변화, 별 그래프, 같이 뜨는 리포
 - 관심 리포: GitHub에 별 안 남기고 담아 두기
 - 소통: 건의, 질문, 리포 제보
+- 수집 현황(data): 추적 리포 수 추이, 언어 비율, 매일 신규, 수집 소요 시간, 수집 기록
 - 폰, 다크 모드, 영어 지원
 
 ## CLI

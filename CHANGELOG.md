@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.8.0 (2026-12-13)
 
 ### Features
 
@@ -48,6 +48,7 @@
 - On phones, the ranking shows three columns, and tapping a row shows the rest.
 - Large numbers in the English UI use k and M.
 - The Search and Community tabs have small icons.
+- On phones, the `data` button sits next to Repo of the day so it is visible without scrolling the tabs.
 
 ### Fixes
 

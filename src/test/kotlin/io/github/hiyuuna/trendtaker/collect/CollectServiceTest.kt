@@ -15,6 +15,7 @@ import org.mockito.ArgumentMatchers.anyString
 import org.mockito.ArgumentMatchers.eq
 import org.mockito.BDDMockito.given
 import org.mockito.Mockito.never
+import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -321,6 +322,38 @@ class CollectServiceTest {
 
         assertEquals(0, result?.inactive)
         assertEquals(900, starsOn(repoId, "2026-11-05"))
+    }
+
+    @Test
+    fun goneRepoIsNotRequestedAgainWithinAWeek() {
+        // GitHub에서 사라진 리포에 매일 요청하면 404를 받으러 한도만 쓴다. 확인한 날부터 일주일은 묻지 않는다.
+        searchReturns(repo())
+        given(gitHubClient.getRepository(repoId)).willReturn(null)
+        val first = collectService.collect(day1)
+
+        assertEquals(1, first?.goneFound)
+        assertNotNull(repoRepository.findById(repoId).get().goneAt)
+
+        val second = collectService.collect(day2)
+
+        assertEquals(1, second?.goneSkipped)
+        assertEquals(0, second?.goneFound)
+        verify(gitHubClient, times(1)).getRepository(repoId)
+    }
+
+    @Test
+    fun goneRepoIsCheckedAgainAfterAWeekAndTrackedWhenBack() {
+        // 비공개였다가 다시 공개되는 리포도 있어서, 일주일이 지나면 한 번 다시 묻는다.
+        searchReturns(repo())
+        given(gitHubClient.getRepository(repoId)).willReturn(null)
+        collectService.collect(day1)
+
+        given(gitHubClient.getRepository(repoId)).willReturn(repo(stars = 300))
+        val result = collectService.collect(Instant.parse("2026-12-01T01:00:00Z"))
+
+        assertEquals(0, result?.goneSkipped)
+        assertEquals(300, starsOn(repoId, "2026-12-01"))
+        assertNull(repoRepository.findById(repoId).get().goneAt)
     }
 
     @Test

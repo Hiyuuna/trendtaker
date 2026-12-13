@@ -23,11 +23,12 @@ class UntrackedControllerTest(@Autowired val mockMvc: MockMvc) {
                 repos = 841,
                 captured = 767,
                 reasons = listOf(
-                    UntrackedCount(UntrackedReason.QUIET, 60),
+                    UntrackedCount(UntrackedReason.QUIET, 0),
                     UntrackedCount(UntrackedReason.FAILED, 0),
                     UntrackedCount(UntrackedReason.RATE_LIMITED, 0),
-                    UntrackedCount(UntrackedReason.GONE, 14),
+                    UntrackedCount(UntrackedReason.NEW, 2),
                 ),
+                gone = 74,
             ),
         )
 
@@ -35,7 +36,8 @@ class UntrackedControllerTest(@Autowired val mockMvc: MockMvc) {
             status { isOk() }
             jsonPath("$.captured") { value(767) }
             jsonPath("$.reasons[0].reason") { value("QUIET") }
-            jsonPath("$.reasons[3].count") { value(14) }
+            jsonPath("$.reasons[3].reason") { value("NEW") }
+            jsonPath("$.gone") { value(74) }
         }
     }
 }

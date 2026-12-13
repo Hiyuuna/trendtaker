@@ -43,9 +43,9 @@ class CollectScheduler(
                 return
             }
             log.info(
-                "collect finished: discovered={}, tracked={}, alreadyCaptured={}, inactive={}, failed={}, discoverError={}, stoppedByRateLimit={}",
-                result.discovered, result.tracked, result.alreadyCaptured, result.inactive, result.failed,
-                result.discoverError, result.stoppedByRateLimit,
+                "collect finished: discovered={}, tracked={}, alreadyCaptured={}, inactive={}, goneSkipped={}, goneFound={}, failed={}, discoverError={}, stoppedByRateLimit={}",
+                result.discovered, result.tracked, result.alreadyCaptured, result.inactive, result.goneSkipped, result.goneFound,
+                result.failed, result.discoverError, result.stoppedByRateLimit,
             )
         } catch (e: Exception) {
             log.error("collect failed", e)

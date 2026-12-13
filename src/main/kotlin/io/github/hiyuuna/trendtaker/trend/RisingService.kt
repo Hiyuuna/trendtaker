@@ -6,8 +6,10 @@ import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import org.springframework.stereotype.Service
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 @Service
 class RisingService(
@@ -48,11 +50,14 @@ class RisingService(
             val usualDays = ChronoUnit.DAYS.between(base.capturedOn, prev.capturedOn)
             if (usualDays <= 0) return@mapNotNull null
             val usualDaily = (prev.stars - base.stars).toDouble() / usualDays
-            val ratio = recentDaily / max(usualDaily, 1.0)
+            // 평소 증가가 거의 0인 리포는 분모가 작아 배율이 수십 배로 튄다. 평소를 최소 USUAL_FLOOR개로 본다.
+            val ratio = recentDaily / max(usualDaily, USUAL_FLOOR)
             if (recentDaily < MIN_DAILY || ratio < MIN_RATIO) null
             else RisingCandidate(now.repoId, now.stars, gained, round1(usualDaily), round1(ratio), ratio)
         }
-            .sortedWith(compareByDescending<RisingCandidate> { it.rawRatio }.thenByDescending { it.gained }.thenBy { it.repoId })
+            // 배율만 보면 작은 리포의 노이즈가, 증가량만 보면 큰 리포가 위를 차지한다.
+            // 증가량은 제곱근으로 눌러서 배율(로그)과 같이 본다.
+            .sortedWith(compareByDescending<RisingCandidate> { sqrt(it.gained.toDouble()) * ln(it.rawRatio) }.thenByDescending { it.gained }.thenBy { it.repoId })
             .take(limit.coerceIn(1, TrendService.MAX_LIMIT))
         return RisingCandidates(from, to, items)
     }
@@ -63,6 +68,7 @@ class RisingService(
         const val USUAL_DAYS = 7L
         const val MIN_DAILY = 20.0
         const val MIN_RATIO = 3.0
+        const val USUAL_FLOOR = 3.0
     }
 }
 

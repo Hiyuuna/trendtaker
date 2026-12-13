@@ -43,6 +43,8 @@ class Repo(
     var homepage: String? = null,
     var defaultBranch: String? = null,
     var hasDiscussions: Boolean? = null,
+    // GitHub에서 찾을 수 없다고 마지막으로 확인한 시각(삭제, 비공개 전환, 차단). 다시 찾으면 null로 돌린다.
+    var goneAt: Instant? = null,
 ) {
     /** GitHub 응답에서 리포 자체 정보(라이선스, 소유자 종류 등)를 옮긴다. 탐색과 추적이 같은 규칙을 쓴다. */
     fun applyMetadata(item: GitHubRepo) {

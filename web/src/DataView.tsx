@@ -214,20 +214,31 @@ function LanguageDonut({ slices, total }: { slices: { name: string; count: numbe
   )
 }
 
-const REASON_COLORS: Record<UntrackedReason, string> = { QUIET: '#b197fc', FAILED: '#f783ac', RATE_LIMITED: '#ffc078', GONE: '#868e96' }
+const REASON_COLORS: Record<UntrackedReason, string> = { QUIET: '#b197fc', FAILED: '#f783ac', RATE_LIMITED: '#ffc078', NEW: '#74c0fc' }
 const REASON_TEXT: Record<UntrackedReason, [Key, Key]> = {
   QUIET: ['data.reason.QUIET', 'data.reason.QUIET.note'],
   FAILED: ['data.reason.FAILED', 'data.reason.FAILED.note'],
   RATE_LIMITED: ['data.reason.RATE_LIMITED', 'data.reason.RATE_LIMITED.note'],
-  GONE: ['data.reason.GONE', 'data.reason.GONE.note'],
+  NEW: ['data.reason.NEW', 'data.reason.NEW.note'],
 }
 
 // 마지막 수집에서 빠진 리포를 이유별 비율로. 한 줄 막대를 이유 색으로 나누고, 아래에 개수와 설명을 붙인다.
+// GitHub에서 사라진 리포는 그날 빠진 게 아니라 쌓인 수라서 넣지 않는다.
 function UntrackedReasons({ data }: { data: UntrackedResponse }) {
   const { t, locale } = useT()
   const number = new Intl.NumberFormat(locale)
   const missing = data.reasons.reduce((sum, r) => sum + r.count, 0)
-  if (!data.day || missing === 0) return null
+  if (!data.day) return null
+  if (missing === 0) {
+    return (
+      <div className="data-untracked">
+        <div className="data-label-text">
+          {t('data.untracked')}
+          <span>{t('data.untrackedNone', { day: shortDay(data.day) })}</span>
+        </div>
+      </div>
+    )
+  }
   const shown = data.reasons.filter((r) => r.count > 0)
   return (
     <div className="data-untracked">

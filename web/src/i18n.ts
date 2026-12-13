@@ -226,8 +226,9 @@ const DICT = {
   'data.reason.FAILED.note': { ko: 'GitHub 응답 오류', en: 'GitHub returned an error' },
   'data.reason.RATE_LIMITED': { ko: '한도로 못 함', en: 'Rate limited' },
   'data.reason.RATE_LIMITED.note': { ko: 'GitHub 요청 한도에 걸려 차례가 오지 않음', en: 'Hit the GitHub rate limit' },
-  'data.reason.GONE': { ko: '사라짐', en: 'Gone' },
-  'data.reason.GONE.note': { ko: '삭제, 비공개 전환, 차단으로 찾을 수 없음', en: 'Deleted, made private or blocked' },
+  'data.reason.NEW': { ko: '첫 수집 전', en: 'Not collected yet' },
+  'data.reason.NEW.note': { ko: '수집이 끝난 뒤에 목록에 들어와 다음 수집을 기다림', en: 'Added after the run, waiting for the next one' },
+  'data.untrackedNone': { ko: '{day} 수집에서 빠진 리포 없음', en: 'Nothing missed on {day}' },
   'saved.add': { ko: '관심 리포에 담기', en: 'Save' },
   'saved.remove': { ko: '관심 리포에서 빼기', en: 'Remove from saved' },
   'saved.note': {

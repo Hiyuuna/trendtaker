@@ -324,13 +324,15 @@ export function fetchDays() {
   return get<DayCount[]>('/status/days')
 }
 
-export type UntrackedReason = 'QUIET' | 'FAILED' | 'RATE_LIMITED' | 'GONE'
+export type UntrackedReason = 'QUIET' | 'FAILED' | 'RATE_LIMITED' | 'NEW'
 
 export type UntrackedResponse = {
   day: string | null
   repos: number
   captured: number
   reasons: { reason: UntrackedReason; count: number }[]
+  // GitHub에서 사라진 리포 수(누적). 화면에는 띄우지 않는다.
+  gone?: number
 }
 
 export function fetchUntracked() {

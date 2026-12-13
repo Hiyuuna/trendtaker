@@ -15,9 +15,11 @@ import java.time.ZoneOffset
  * QUIET: 30일 동안 별이 늘지 않아 수집이 쉬어 가는 리포(CollectService.isInactive와 같은 규칙)
  * FAILED: 그날 수집에서 오류로 실패한 리포(collect_failures)
  * RATE_LIMITED: 그날 GitHub 한도에 걸려 수집이 멈춰서 차례가 오지 않은 리포
- * GONE: GitHub에서 더 찾을 수 없는 리포(삭제, 비공개 전환, 차단). 수집은 이런 리포를 실패로 세지 않고 건너뛴다.
+ * NEW: 그날 마지막 수집이 시작된 뒤에 목록에 들어와 아직 첫 수집 전인 리포(승인된 리포 제보 등)
+ *
+ * GitHub에서 더 찾을 수 없는 리포(삭제, 비공개 전환, 차단)는 그날 빠진 게 아니라 지금까지 쌓인 수라서 이유에 넣지 않고 gone으로 따로 센다.
  */
-enum class UntrackedReason { QUIET, FAILED, RATE_LIMITED, GONE }
+enum class UntrackedReason { QUIET, FAILED, RATE_LIMITED, NEW }
 
 data class UntrackedCount(val reason: UntrackedReason, val count: Int)
 
@@ -26,6 +28,8 @@ data class UntrackedResponse(
     val repos: Int,
     val captured: Int,
     val reasons: List<UntrackedCount>,
+    // GitHub에서 사라진 리포 수(지금까지 누적). 그날 빠진 리포와 섞으면 하루에 많이 빠진 것처럼 보여서 따로 둔다.
+    val gone: Int = 0,
 )
 
 @Service
@@ -50,28 +54,34 @@ class UntrackedService(
             .filter { it.stage == CollectStage.TRACK }
             .mapNotNullTo(HashSet()) { it.repoId }
         val rateLimited = runs.any { it.stoppedByRateLimit == true }
+        // 그날 마지막 수집이 시작된 뒤에 들어온 리포는 아직 차례가 없었다. 수집이 없었으면 그날이 끝난 시각으로 본다.
+        val lastRunStart = runs.mapNotNull { it.startedAt }.maxOrNull() ?: start.plus(Duration.ofDays(1))
 
         val watchedSince = start.plus(Duration.ofDays(1)).minus(Duration.ofDays(CollectService.INACTIVE_DAYS))
         val ids = missing.map { it.id }
         val before = latestPerRepo(ids, day.minusDays(CollectService.INACTIVE_DAYS))
         val latest = latestPerRepo(ids, day)
 
-        val counts = missing.groupingBy { repo ->
+        val reasons = missing.map { repo ->
             reasonOf(
                 failed = repo.id in failedIds,
                 rateLimited = rateLimited,
                 watchedLongEnough = !repo.firstSeenAt.isAfter(watchedSince),
+                addedAfterRun = repo.firstSeenAt.isAfter(lastRunStart),
+                gone = repo.goneAt != null,
                 old = before[repo.id],
                 current = latest[repo.id],
                 day = day,
             )
-        }.eachCount()
+        }
+        val counts = reasons.filterNotNull().groupingBy { it }.eachCount()
 
         return UntrackedResponse(
             day = day,
             repos = repos.size,
             captured = captured.size,
             reasons = UntrackedReason.entries.map { UntrackedCount(it, counts[it] ?: 0) },
+            gone = reasons.count { it == null },
         )
     }
 
@@ -83,19 +93,27 @@ class UntrackedService(
     companion object {
         private const val ID_CHUNK = 1000
 
-        /** 빠진 리포 하나의 이유. 실패 기록이 가장 확실하므로 먼저 보고, 쉬어 가는 리포, 한도, 사라짐 순서로 본다. */
+        /**
+         * 빠진 리포 하나의 이유. null이면 GitHub에서 사라진 리포다.
+         * 실패 기록이 가장 확실하므로 먼저 보고, 사라짐, 첫 수집 전, 쉬어 가는 리포, 한도 순서로 본다.
+         * 사라졌다고 기록되지 않았는데 이유도 없는 리포는 수집이 404를 받고 건너뛴 경우라서(gone_at을 넣기 전 기록 포함) 사라짐으로 본다.
+         */
         fun reasonOf(
             failed: Boolean,
             rateLimited: Boolean,
             watchedLongEnough: Boolean,
+            addedAfterRun: Boolean,
+            gone: Boolean,
             old: RepoSnapshot?,
             current: RepoSnapshot?,
             day: LocalDate,
-        ): UntrackedReason = when {
+        ): UntrackedReason? = when {
             failed -> UntrackedReason.FAILED
+            gone -> null
+            addedAfterRun -> UntrackedReason.NEW
             watchedLongEnough && CollectService.isInactive(old, current, day) -> UntrackedReason.QUIET
             rateLimited -> UntrackedReason.RATE_LIMITED
-            else -> UntrackedReason.GONE
+            else -> null
         }
     }
 }

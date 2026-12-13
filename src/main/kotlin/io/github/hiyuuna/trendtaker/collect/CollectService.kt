@@ -36,6 +36,9 @@ data class CollectResult(
     val inactive: Int = 0,
     // 같은 날 앞선 수집에서 이미 스냅샷을 찍어 이번에 건너뛴 리포 수. 재수집의 실패율을 하루 전체 기준으로 보려고 센다.
     val alreadyCaptured: Int = 0,
+    // GitHub에서 사라진 리포 중 일주일 안에 확인해서 이번에 요청하지 않은 수와, 이번에 새로 사라진 걸 확인한 수.
+    val goneSkipped: Int = 0,
+    val goneFound: Int = 0,
 )
 
 @Service
@@ -80,7 +83,7 @@ class CollectService(
             val track = track(runId, today, now)
             val result = CollectResult(
                 discover.discovered, track.tracked, track.failed, discover.error, track.stoppedByRateLimit,
-                track.inactive, track.alreadyCaptured,
+                track.inactive, track.alreadyCaptured, track.goneSkipped, track.goneFound,
             )
             run.githubRequests = (gitHubClient.requestCount() - requestsBefore).toInt()
             run.githubNotModified = (gitHubClient.notModifiedCount() - notModifiedBefore).toInt()
@@ -151,6 +154,8 @@ class CollectService(
         var failed: Int = 0,
         var inactive: Int = 0,
         var alreadyCaptured: Int = 0,
+        var goneSkipped: Int = 0,
+        var goneFound: Int = 0,
         var stoppedByRateLimit: Boolean = false,
     )
 
@@ -162,10 +167,22 @@ class CollectService(
         val inactiveIds = inactiveRepoIds(repos.filter { it.id !in capturedToday }, today, now)
         result.alreadyCaptured = repos.count { it.id in capturedToday }
         result.inactive = repos.count { it.id !in capturedToday && it.id in inactiveIds }
-        val pending = repos.filter { it.id !in capturedToday && it.id !in inactiveIds }
+        // 사라진 리포는 일주일 안에 확인했으면 요청하지 않는다. 매일 404를 받으러 한도를 쓰지 않기 위해서다.
+        val goneIds = repos.filter { it.id !in capturedToday && skipGone(it.goneAt, now) }.mapTo(HashSet()) { it.id }
+        result.goneSkipped = goneIds.size
+        val pending = repos.filter { it.id !in capturedToday && it.id !in inactiveIds && it.id !in goneIds }
         for (repo in prioritize(pending, today)) {
             try {
-                val item = fetchRepository(repo.id) ?: continue
+                val item = fetchRepository(repo.id)
+                if (item == null) {
+                    // 삭제, 비공개 전환, 차단. 실패로 세지 않고 확인한 시각만 남긴다.
+                    repo.goneAt = now
+                    repoRepository.save(repo)
+                    result.goneFound++
+                    continue
+                }
+
+                repo.goneAt = null
 
                 repo.fullName = item.fullName
                 repo.description = item.description
@@ -307,6 +324,10 @@ class CollectService(
     companion object {
         private const val PRIORITY_DAYS = 7L
         const val RECHECK_DAYS = 7L
+
+        /** 사라졌다고 확인한 지 RECHECK_DAYS가 안 지났으면 건너뛴다. 지나면 한 번 다시 물어서, 다시 공개된 리포를 놓치지 않는다. */
+        fun skipGone(goneAt: Instant?, now: Instant): Boolean =
+            goneAt != null && goneAt.isAfter(now.minus(Duration.ofDays(RECHECK_DAYS)))
 
         /**
          * 30일 전보다 별이 늘지 않았으면 건너뛴다. 그런데 건너뛰면 새 스냅샷이 없어서, 30일 뒤에는 "최신"과 "30일 전"이

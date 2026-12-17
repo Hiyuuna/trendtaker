@@ -161,6 +161,30 @@
   font-weight: normal;
 }
 
+/* 스트릭 배지: 별 증가 순위 Top 100(에메랄드), Top 10(루비) 안에 5일 이상 연속으로 든 리포 */
+.streak-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #62d39b, #64d3c3);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  vertical-align: 1px;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
+}
+
+.streak-badge.top {
+  background: linear-gradient(135deg, #e945a6, #eb3d82);
+}
+
+/* 끊긴 기록은 흐리게 보여 준다. */
+.streak-badge.ended {
+  opacity: 0.55;
+}
+
 /* AI 요약: 순위 줄과 오늘의 리포 카드 안에 작게 붙이는 두 문장 */
 .ai-summary {
   margin: 6px 0 0;

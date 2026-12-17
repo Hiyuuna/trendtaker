@@ -3,12 +3,14 @@ import {
   fetchLanguages,
   fetchPicks,
   fetchAiSummaries,
+  fetchStreaks,
   fetchRising,
   fetchStatus,
   fetchTrending,
   type LanguageCount,
   type PickItem,
   type RisingResponse,
+  type StreakItem,
   type StatusResponse,
   type TrendItem,
   type TrendPeriod,
@@ -133,6 +135,24 @@ function RepoName({ fullName }: { fullName: string }) {
   )
 }
 
+// 별 증가 순위 안에 5일 이상 연속으로 든 리포에 붙는 배지. 끊긴 기록은 끝난 날짜를 같이 보여 준다.
+function StreakBadge({ item }: { item?: StreakItem }) {
+  const { t } = useT()
+  if (!item) return null
+  const top = item.tier === 'TOP'
+  const [, month, day] = item.lastOn.split('-')
+  return (
+    <span
+      className={`streak-badge${top ? ' top' : ''}${item.active ? '' : ' ended'}`}
+      title={t(top ? 'streak.topNote' : 'streak.note')}
+    >
+      {item.active
+        ? t(top ? 'streak.top' : 'streak.days', { count: item.days })
+        : t(top ? 'streak.topEnded' : 'streak.daysEnded', { count: item.days, date: `${Number(month)}.${Number(day)}` })}
+    </span>
+  )
+}
+
 function rankChange(item: TrendItem, compared: boolean) {
   if (!compared) return null
   if (item.previousRank == null) return <span className="change new">NEW</span>
@@ -173,6 +193,8 @@ function App() {
   const savedList = useSaved()
   // 리포 이름으로 AI 요약을 찾는다. 보조 정보라 불러오지 못하면 요약 없이 보여 준다.
   const [aiSummaries, setAiSummaries] = useState<Map<string, string>>(new Map())
+  // 리포 이름으로 스트릭 배지를 찾는다. 보조 정보라 불러오지 못하면 배지 없이 보여 준다.
+  const [streaks, setStreaks] = useState<Map<string, StreakItem>>(new Map())
 
   useEffect(() => {
     fetchStatus()
@@ -194,6 +216,9 @@ function App() {
     fetchAiSummaries()
       .then((result) => setAiSummaries(new Map(result.items.map((item) => [item.fullName, item.summary]))))
       .catch(() => setAiSummaries(new Map()))
+    fetchStreaks()
+      .then((result) => setStreaks(new Map(result.items.map((item) => [item.fullName, item]))))
+      .catch(() => setStreaks(new Map()))
   }, [])
 
   useEffect(() => {
@@ -464,6 +489,7 @@ function App() {
                     <a href={item.htmlUrl} target="_blank" rel="noreferrer" onClick={(e) => openDetail(e, item.fullName)}>
                       <RepoName fullName={item.fullName} />
                     </a>
+                    <StreakBadge item={streaks.get(item.fullName)} />
                     <span className="repo-actions" onClick={(e) => e.stopPropagation()}>
                       <SaveButton fullName={item.fullName} />
                     </span>
@@ -522,6 +548,7 @@ function App() {
                     <a href={item.htmlUrl} target="_blank" rel="noreferrer" onClick={(e) => openDetail(e, item.fullName)}>
                       <RepoName fullName={item.fullName} />
                     </a>
+                    <StreakBadge item={streaks.get(item.fullName)} />
                     <span className="repo-actions" onClick={(e) => e.stopPropagation()}>
                       <SaveButton fullName={item.fullName} />
                     </span>

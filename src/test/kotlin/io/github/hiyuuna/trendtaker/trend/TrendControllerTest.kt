@@ -27,6 +27,9 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
     @MockitoBean
     lateinit var ownerRankService: OwnerRankService
 
+    @MockitoBean
+    lateinit var streakService: StreakService
+
     private val response = TrendResponse(
         period = "day",
         from = LocalDate.parse("2026-11-28"),

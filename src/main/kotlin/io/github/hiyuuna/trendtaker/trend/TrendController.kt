@@ -16,6 +16,7 @@ class TrendController(
     private val topicGroupService: TopicGroupService,
     private val languageTrendService: LanguageTrendService,
     private val ownerRankService: OwnerRankService,
+    private val streakService: StreakService,
 ) {
 
     @GetMapping("/trending")
@@ -56,6 +57,9 @@ class TrendController(
     @GetMapping("/trending/rising")
     fun rising(@RequestParam(defaultValue = "20") limit: Int): RisingResponse =
         risingService.rising(limit.coerceIn(1, TrendService.MAX_LIMIT))
+
+    @GetMapping("/trending/streaks")
+    fun streaks(): StreakResponse = streakService.streaks()
 
     companion object {
         private const val MAX_LANGUAGES = 50

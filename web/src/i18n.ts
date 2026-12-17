@@ -173,6 +173,8 @@ const DICT = {
   'sub.pick': { ko: '수집한 숫자로 매일 리포 하나를 골라 보여 줍니다', en: 'One repo a day, picked from the collected numbers' },
   'pick.empty': { ko: '아직 고른 리포가 없습니다', en: 'No repo picked yet' },
   'pick.header': { ko: '오늘의 리포', en: 'Repo of the day' },
+  'ai.tag': { ko: 'AI 요약', en: 'AI summary' },
+  'ai.note': { ko: '수집한 숫자와 README만 근거로 AI가 쓴 설명입니다', en: 'Written by AI from collected numbers and the README only' },
   'pick.risingBadge': { ko: '급상승, 평소의 {ratio}배', en: 'Rising, {ratio}x the usual pace' },
   'pick.dailyBadge': { ko: '하루 별 증가 {rank}위', en: '#{rank} in daily star gains' },
   'pick.today': { ko: '오늘은', en: 'Today:' },

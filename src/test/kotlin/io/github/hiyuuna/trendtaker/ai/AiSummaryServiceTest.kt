@@ -1,0 +1,192 @@
+package io.github.hiyuuna.trendtaker.ai
+
+import io.github.hiyuuna.trendtaker.github.GitHubClient
+import io.github.hiyuuna.trendtaker.github.GitHubRelease
+import io.github.hiyuuna.trendtaker.pick.DailyPick
+import io.github.hiyuuna.trendtaker.pick.DailyPickRepository
+import io.github.hiyuuna.trendtaker.pick.PickSource
+import io.github.hiyuuna.trendtaker.repo.Repo
+import io.github.hiyuuna.trendtaker.repo.RepoRepository
+import io.github.hiyuuna.trendtaker.repo.RepoSnapshot
+import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockito.ArgumentCaptor
+import org.mockito.ArgumentMatchers.anyInt
+import org.mockito.ArgumentMatchers.anyString
+import org.mockito.ArgumentMatchers.eq
+import org.mockito.BDDMockito.given
+import org.mockito.Mockito.never
+import org.mockito.Mockito.times
+import org.mockito.Mockito.verify
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
+import java.time.LocalDate
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+@SpringBootTest
+@Transactional
+class AiSummaryServiceTest {
+
+    @Autowired
+    lateinit var aiSummaryService: AiSummaryService
+
+    @Autowired
+    lateinit var aiSummaryController: AiSummaryController
+
+    @Autowired
+    lateinit var summaryRepository: AiSummaryRepository
+
+    @Autowired
+    lateinit var repoRepository: RepoRepository
+
+    @Autowired
+    lateinit var snapshotRepository: RepoSnapshotRepository
+
+    @Autowired
+    lateinit var pickRepository: DailyPickRepository
+
+    @MockitoBean
+    lateinit var aiChatClient: AiChatClient
+
+    @MockitoBean
+    lateinit var gitHubClient: GitHubClient
+
+    private val now = Instant.parse("2099-02-09T03:00:00Z")
+    private val day = LocalDate.parse("2099-02-09")
+    private val alpha = 930001L
+    private val beta = 930002L
+
+    @BeforeEach
+    fun setUp() {
+        snapshotRepository.deleteAllInBatch()
+        given(aiChatClient.enabled).willReturn(true)
+        given(aiChatClient.model).willReturn("main-model")
+        given(aiChatClient.fallbackModel).willReturn("backup-model")
+        given(gitHubClient.latestRelease(anyString())).willReturn(GitHubRelease(tagName = "v2.0", publishedAt = Instant.parse("2099-02-08T10:00:00Z")))
+        given(gitHubClient.readmeHead(anyString(), anyInt())).willReturn("# Alpha\nA fast tool.")
+        saveStars(alpha, "2099-02-01" to 100, "2099-02-08" to 170, "2099-02-09" to 900)
+        saveStars(beta, "2099-02-01" to 50, "2099-02-08" to 60, "2099-02-09" to 300)
+    }
+
+    private fun saveStars(id: Long, vararg stars: Pair<String, Int>) {
+        repoRepository.save(
+            Repo(
+                id = id,
+                fullName = "octocat/ai-$id",
+                description = "tool $id",
+                language = "Rust",
+                htmlUrl = "https://github.com/octocat/ai-$id",
+                topics = listOf("cli"),
+                fork = false,
+                archived = false,
+                createdAt = Instant.parse("2099-01-20T00:00:00Z"),
+                firstSeenAt = now,
+                updatedAt = now,
+            ),
+        )
+        stars.forEach { (on, count) ->
+            snapshotRepository.save(
+                RepoSnapshot(repoId = id, capturedOn = LocalDate.parse(on), stars = count, forks = 1, openIssues = 0, capturedAt = now),
+            )
+        }
+    }
+
+    private fun answer(vararg repos: Long) = repos.joinToString(",", "[", "]") {
+        """{"repo":"octocat/ai-$it","summary":"어제 v2.0 릴리스가 나왔습니다. 하루에 별이 많이 늘었습니다.","signals":["latest_release","stars_gained_today"]}"""
+    }
+
+    @Test
+    fun topReposAreSummarizedInOneRequest() {
+        given(aiChatClient.complete(eq("main-model"), anyString(), anyString())).willReturn(answer(alpha, beta))
+
+        val saved = aiSummaryService.generate(now)
+
+        assertEquals(2, saved)
+        verify(aiChatClient, times(1)).complete(eq("main-model"), anyString(), anyString())
+        val stored = summaryRepository.findAllBySummarizedOn(day)
+        assertEquals(setOf(alpha, beta), stored.map { it.repoId }.toSet())
+        assertEquals("latest_release,stars_gained_today", stored.first().signals)
+    }
+
+    @Test
+    fun promptCarriesComputedSignalsOnly() {
+        given(aiChatClient.complete(eq("main-model"), anyString(), anyString())).willReturn(answer(alpha, beta))
+        val user = ArgumentCaptor.forClass(String::class.java)
+
+        aiSummaryService.generate(now)
+
+        verify(aiChatClient).complete(eq("main-model"), anyString(), user.capture())
+        // alpha: 평소 하루 10개(100 -> 170, 7일), 오늘 +730, 배율 73
+        assertTrue(user.value.contains("\"stars_gained_today\":730"))
+        assertTrue(user.value.contains("\"ratio_vs_usual\":73.0"))
+        assertTrue(user.value.contains("\"latest_release\":\"v2.0\""))
+    }
+
+    @Test
+    fun secondRunOnTheSameDayDoesNotCallAgain() {
+        given(aiChatClient.complete(eq("main-model"), anyString(), anyString())).willReturn(answer(alpha, beta))
+        aiSummaryService.generate(now)
+
+        val saved = aiSummaryService.generate(now)
+
+        assertEquals(0, saved)
+        verify(aiChatClient, times(1)).complete(eq("main-model"), anyString(), anyString())
+    }
+
+    @Test
+    fun fallbackModelIsUsedAfterTwoFailures() {
+        given(aiChatClient.complete(eq("main-model"), anyString(), anyString())).willThrow(IllegalStateException("503"))
+        given(aiChatClient.complete(eq("backup-model"), anyString(), anyString())).willReturn(answer(alpha))
+
+        val saved = aiSummaryService.generate(now)
+
+        assertEquals(1, saved)
+        verify(aiChatClient, times(2)).complete(eq("main-model"), anyString(), anyString())
+        assertEquals("backup-model", summaryRepository.findAllBySummarizedOn(day).single().model)
+    }
+
+    @Test
+    fun allFailuresLeaveTheDayWithoutSummaries() {
+        given(aiChatClient.complete(anyString(), anyString(), anyString())).willReturn("오늘은 답할 수 없습니다")
+
+        assertEquals(0, aiSummaryService.generateSafely(now))
+        assertTrue(summaryRepository.findAllBySummarizedOn(day).isEmpty())
+    }
+
+    @Test
+    fun disabledAiSendsNothing() {
+        given(aiChatClient.enabled).willReturn(false)
+
+        assertEquals(0, aiSummaryService.generate(now))
+        verify(aiChatClient, never()).complete(anyString(), anyString(), anyString())
+    }
+
+    @Test
+    fun pickOutsideTheTopIsHiddenUntilItOpens() {
+        // 일간 순위에 없는 리포가 오늘의 리포 3번째 몫이면, 공개(12시간 뒤) 전에는 요약을 내보내지 않는다.
+        val gamma = 930003L
+        saveStars(gamma, "2099-02-08" to 10, "2099-02-09" to 11)
+        val extra = (930010L..930014L).toList()
+        extra.forEach { saveStars(it, "2099-02-08" to 0, "2099-02-09" to 1000 + it.toInt() % 100) }
+        pickRepository.save(
+            DailyPick(
+                pickedOn = day, repoId = gamma, source = PickSource.DAILY, sourceRank = 9, stars = 11, gained = 1,
+                usualDaily = null, ratio = null, gained7d = null, createdAt = now, slot = 3,
+            ),
+        )
+        given(aiChatClient.complete(eq("main-model"), anyString(), anyString()))
+            .willReturn(answer(*(extra + gamma).toLongArray()))
+
+        aiSummaryService.generate(now)
+
+        val beforeOpen = aiSummaryController.latest(now).items.map { it.fullName }
+        val afterOpen = aiSummaryController.latest(now.plusSeconds(13 * 3600)).items.map { it.fullName }
+        assertTrue("octocat/ai-$gamma" !in beforeOpen)
+        assertTrue("octocat/ai-$gamma" in afterOpen)
+    }
+}

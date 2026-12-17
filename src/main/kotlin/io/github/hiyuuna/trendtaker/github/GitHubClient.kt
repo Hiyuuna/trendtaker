@@ -171,6 +171,48 @@ class GitHubClient(
         }
     }
 
+    /**
+     * 가장 최근 정식 릴리스(초안, 사전 공개 제외). AI 요약의 근거로 하루 몇 개 리포에만 쓴다.
+     * 릴리스가 없거나 볼 수 없는 리포면 null. 다른 오류도 요약을 막지 않도록 null로 돌린다(한도는 그대로 위로 올린다).
+     */
+    fun latestRelease(fullName: String): GitHubRelease? {
+        val parts = fullName.split("/")
+        if (parts.size != 2) return null
+        return try {
+            call {
+                restClient.get()
+                    .uri("/repos/{owner}/{name}/releases/latest", parts[0], parts[1])
+                    .retrieve()
+                    .body(GitHubRelease::class.java)
+            }
+        } catch (e: GitHubRateLimitException) {
+            throw e
+        } catch (e: Exception) {
+            if (e !is HttpClientErrorException || !isUnavailable(e)) log.warn("latest release failed for {}: {}", fullName, e.message)
+            null
+        }
+    }
+
+    /** README 원문 앞부분. raw 형식으로 받아 maxChars까지만 남긴다. 없으면 null. */
+    fun readmeHead(fullName: String, maxChars: Int): String? {
+        val parts = fullName.split("/")
+        if (parts.size != 2) return null
+        return try {
+            call {
+                restClient.get()
+                    .uri("/repos/{owner}/{name}/readme", parts[0], parts[1])
+                    .header("Accept", "application/vnd.github.raw+json")
+                    .retrieve()
+                    .body(String::class.java)
+            }?.take(maxChars)
+        } catch (e: GitHubRateLimitException) {
+            throw e
+        } catch (e: Exception) {
+            if (e !is HttpClientErrorException || !isUnavailable(e)) log.warn("readme failed for {}: {}", fullName, e.message)
+            null
+        }
+    }
+
     private fun <T> call(request: () -> T): T {
         // 실패한 요청도 한도를 쓰므로 보내기 전에 센다.
         requests.incrementAndGet()
@@ -221,6 +263,9 @@ class GitHubClient(
 data class Stargazer(val starredAt: Instant? = null)
 
 data class RepoExtras(val openPrs: Int?, val openIssues: Int?, val sponsors: Int?)
+
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy::class)
+data class GitHubRelease(val tagName: String? = null, val name: String? = null, val publishedAt: Instant? = null)
 
 data class GraphQlResponse(val data: GraphQlData? = null)
 

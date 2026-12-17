@@ -1,0 +1,38 @@
+package io.github.hiyuuna.trendtaker.ai
+
+import jakarta.persistence.Entity
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
+import jakarta.persistence.Id
+import jakarta.persistence.Table
+import org.springframework.data.jpa.repository.JpaRepository
+import java.time.Instant
+import java.time.LocalDate
+
+/**
+ * 리포 하나가 그날 왜 떴는지에 대한 AI 요약. 화면은 저장된 것만 보여 주고, 요청할 때마다 AI를 부르지 않는다.
+ * signals는 AI에게 보낸 근거 중 요약이 실제로 쓴 항목(쉼표로 구분)이라, 문장이 무엇에 기대는지 확인할 수 있다.
+ * visibleFrom은 아직 공개되지 않은 오늘의 리포가 요약 때문에 미리 드러나지 않게, 그 시각 전에는 내보내지 않는다.
+ */
+@Entity
+@Table(name = "ai_summaries")
+class AiSummary(
+    val repoId: Long,
+    val summarizedOn: LocalDate,
+    val summary: String,
+    val signals: String,
+    val model: String,
+    val createdAt: Instant,
+    val visibleFrom: Instant? = null,
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    val id: Long? = null,
+)
+
+interface AiSummaryRepository : JpaRepository<AiSummary, Long> {
+    fun existsBySummarizedOn(summarizedOn: LocalDate): Boolean
+
+    fun findAllBySummarizedOn(summarizedOn: LocalDate): List<AiSummary>
+
+    fun findTopByOrderBySummarizedOnDesc(): AiSummary?
+}

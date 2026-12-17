@@ -8,6 +8,8 @@ type Props = {
   picks: PickItem[] | null
   error: string | null
   onShowHistory: (fullName: string) => void
+  // 리포 이름으로 찾는 AI 요약. 서버가 공개 시각이 지난 픽의 요약만 주므로 있는 그대로 보여 준다.
+  summaries?: Map<string, string>
 }
 
 function Heart({ active }: { active: boolean }) {
@@ -18,7 +20,7 @@ function Heart({ active }: { active: boolean }) {
   )
 }
 
-function Pick({ picks, error, onShowHistory }: Props) {
+function Pick({ picks, error, onShowHistory, summaries }: Props) {
   const { t } = useT()
   const [seen, setSeen] = useState<string[]>(loadSeen)
 
@@ -63,6 +65,12 @@ function Pick({ picks, error, onShowHistory }: Props) {
           {`, ${t('pick.totalStars', { count: pickNumber.format(today.stars) })}`}
         </p>
         {today.descriptionKo && today.description && <p className="pick-original">{today.description}</p>}
+        {summaries?.get(today.fullName) && (
+          <p className="ai-summary pick-ai" title={t('ai.note')}>
+            <span className="ai-tag">{t('ai.tag')}</span>
+            {summaries.get(today.fullName)}
+          </p>
+        )}
 
         <div className="pick-stats">
           <div className="pick-stat">

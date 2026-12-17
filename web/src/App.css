@@ -161,6 +161,35 @@
   font-weight: normal;
 }
 
+/* AI 요약: 순위 줄과 오늘의 리포 카드 안에 작게 붙이는 두 문장 */
+.ai-summary {
+  margin: 6px 0 0;
+  max-width: 560px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: normal;
+  /* 한국어가 낱말 중간에서 끊기지 않게 한다. */
+  word-break: keep-all;
+}
+
+.ai-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #f783ac, #b197fc);
+  color: #1a0d1f;
+  font-size: 10.5px;
+  font-weight: 700;
+  vertical-align: 1px;
+}
+
+.pick-ai {
+  margin-top: 10px;
+  font-size: 14px;
+}
+
 .repo-actions {
   display: inline-flex;
   align-items: center;

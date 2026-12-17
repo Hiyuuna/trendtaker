@@ -263,6 +263,15 @@ export function fetchRising(limit = 30) {
   return get<RisingResponse>(`/trending/rising?limit=${limit}`)
 }
 
+// 일간 1~5위와 오늘의 리포가 왜 떴는지 AI가 쓴 두 문장. 서버가 하루 한 번 만들어 저장한 것만 온다.
+export type AiSummaryItem = { fullName: string; summary: string; signals: string[] }
+
+export type AiSummaryResponse = { day: string | null; model: string | null; items: AiSummaryItem[] }
+
+export function fetchAiSummaries() {
+  return get<AiSummaryResponse>('/ai/summaries')
+}
+
 export function fetchPicks(limit = 30) {
   return get<PickItem[]>(`/picks?limit=${limit}`)
 }

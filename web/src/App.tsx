@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import {
   fetchLanguages,
   fetchPicks,
+  fetchAiSummaries,
   fetchRising,
   fetchStatus,
   fetchTrending,
@@ -170,6 +171,8 @@ function App() {
   // 검색 결과가 없을 때 제보 화면으로 넘어가며 채워 둘 리포 이름
   const [repoSuggestion, setRepoSuggestion] = useState<{ fullName: string; id: number } | null>(null)
   const savedList = useSaved()
+  // 리포 이름으로 AI 요약을 찾는다. 보조 정보라 불러오지 못하면 요약 없이 보여 준다.
+  const [aiSummaries, setAiSummaries] = useState<Map<string, string>>(new Map())
 
   useEffect(() => {
     fetchStatus()
@@ -188,6 +191,9 @@ function App() {
     fetchOwners()
       .then(setOwners)
       .catch(() => setOwners(null))
+    fetchAiSummaries()
+      .then((result) => setAiSummaries(new Map(result.items.map((item) => [item.fullName, item.summary]))))
+      .catch(() => setAiSummaries(new Map()))
   }, [])
 
   useEffect(() => {
@@ -364,7 +370,7 @@ function App() {
 
       {view === 'topics' && <Topics onShowHistory={setSelected} />}
 
-      {view === 'pick' && <Pick picks={picks} error={picksError} onShowHistory={setSelected} />}
+      {view === 'pick' && <Pick picks={picks} error={picksError} onShowHistory={setSelected} summaries={aiSummaries} />}
 
       {view === 'saved' && importedOnLoad > 0 && <p className="period">{t('saved.imported', { count: importedOnLoad })}</p>}
       {view === 'saved' && <Saved onShowHistory={setSelected} />}
@@ -519,6 +525,13 @@ function App() {
                     <span className="repo-actions" onClick={(e) => e.stopPropagation()}>
                       <SaveButton fullName={item.fullName} />
                     </span>
+                    {/* AI 요약은 일간 증가량 순위 1~5위에만 만든다. 다른 정렬이나 필터에서는 순위가 달라서 붙이지 않는다. */}
+                    {view === 'day' && sort === 'gained' && !language && !newOnly && item.rank <= 5 && aiSummaries.has(item.fullName) && (
+                      <p className="ai-summary" title={t('ai.note')}>
+                        <span className="ai-tag">{t('ai.tag')}</span>
+                        {aiSummaries.get(item.fullName)}
+                      </p>
+                    )}
                   </td>
                   <td className="num col-opt">{numberFormat.format(item.stars)}</td>
                   <td className="num gained">+{numberFormat.format(item.gained)}</td>

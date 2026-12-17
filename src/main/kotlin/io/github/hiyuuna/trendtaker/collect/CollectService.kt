@@ -39,6 +39,8 @@ data class CollectResult(
     // GitHub에서 사라진 리포 중 일주일 안에 확인해서 이번에 요청하지 않은 수와, 이번에 새로 사라진 걸 확인한 수.
     val goneSkipped: Int = 0,
     val goneFound: Int = 0,
+    // 탐색 검색 결과로 바로 찍은 리포 수. 이 리포들은 추적에서 따로 요청하지 않는다.
+    val searchCaptured: Int = 0,
 )
 
 @Service
@@ -53,7 +55,13 @@ class CollectService(
     private val slackNotifier: SlackNotifier,
     private val dailyPickService: DailyPickService,
     private val eventPublisher: ApplicationEventPublisher,
-    @Value("\${collect.discover-pages:5}") private val discoverPages: Int,
+    @Value("\${collect.discover-pages:10}") private val discoverPages: Int,
+    // GitHub 검색은 검색어 하나에 결과를 1,000개까지만 준다. 기간을 이 일수씩 나눠 따로 검색해 그 한도를 넘는다.
+    @Value("\${collect.discover-window-days:3}") private val discoverWindowDays: Int,
+    // 검색 결과에 이미 별, 포크, 이슈 수가 있어서 그날 스냅샷으로 바로 쓴다. 끄면 예전처럼 리포마다 다시 요청한다.
+    @Value("\${collect.search-snapshot:true}") private val searchSnapshot: Boolean,
+    // 검색 API는 분당 30번이라 요청 사이를 띄운다.
+    @Value("\${collect.search-delay-ms:2000}") private val searchDelayMs: Long,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val running = AtomicBoolean(false)
@@ -82,8 +90,9 @@ class CollectService(
             val discover = discover(runId, today, now)
             val track = track(runId, today, now)
             val result = CollectResult(
-                discover.discovered, track.tracked, track.failed, discover.error, track.stoppedByRateLimit,
-                track.inactive, track.alreadyCaptured, track.goneSkipped, track.goneFound,
+                // 검색 결과로 찍은 리포도 이번 실행이 찍은 것이라 tracked에 더하고, "이미 수집"(같은 날 앞선 실행)에서는 뺀다.
+                discover.discovered, track.tracked + discover.captured, track.failed, discover.error, track.stoppedByRateLimit,
+                track.inactive, track.alreadyCaptured - discover.captured, track.goneSkipped, track.goneFound, discover.captured,
             )
             run.githubRequests = (gitHubClient.requestCount() - requestsBefore).toInt()
             run.githubNotModified = (gitHubClient.notModifiedCount() - notModifiedBefore).toInt()
@@ -108,45 +117,84 @@ class CollectService(
         }
     }
 
-    private class DiscoverResult(val discovered: Int, val error: String?)
+    private class DiscoverResult(val discovered: Int, val error: String?, val captured: Int)
 
+    /**
+     * 최근 DISCOVER_DAYS일 안에 만들어진 리포를 찾는다. 검색어 하나는 결과를 1,000개까지만 주므로
+     * 기간을 discoverWindowDays일씩 나눠 구간마다 별 많은 순으로 받는다.
+     * 검색 결과의 별, 포크, 이슈 수는 그날 스냅샷으로 바로 저장해서, 추적이 이 리포들에 다시 요청하지 않게 한다.
+     * 한 페이지라도 실패하면 거기서 멈추고 오류를 돌려준다(그날 오늘의 리포를 보류하는 기준).
+     */
     private fun discover(runId: Long, today: LocalDate, now: Instant): DiscoverResult {
-        val query = "created:>${today.minusDays(DISCOVER_DAYS)} stars:>$DISCOVER_MIN_STARS"
+        val captured = if (searchSnapshot) snapshotRepository.findRepoIdsCapturedOn(today).toHashSet() else HashSet()
         var discovered = 0
-        for (page in 1..discoverPages) {
-            try {
-                // 탐색이 한 페이지라도 실패하면 그날 오늘의 리포를 통째로 보류하므로, 일시적인 오류는 한 번 더 해 본다.
-                val items = TransientRetry.once(TRANSIENT_RETRY_DELAY) {
-                    gitHubClient.searchRepositories(query, DISCOVER_PER_PAGE, page)
-                }.items
-                for (item in items) {
-                    if (repoRepository.existsById(item.id)) continue
-                    repoRepository.save(
-                        Repo(
-                            id = item.id,
-                            fullName = item.fullName,
-                            description = item.description,
-                            language = item.language,
-                            htmlUrl = item.htmlUrl,
-                            topics = item.topics,
-                            fork = item.fork,
-                            archived = item.archived,
-                            createdAt = item.createdAt,
-                            pushedAt = item.pushedAt,
-                            firstSeenAt = now,
-                            updatedAt = now,
-                        ).apply { applyMetadata(item) }
-                    )
-                    discovered++
+        var snapshots = 0
+        var requests = 0
+        for ((from, to) in discoverWindows(today, DISCOVER_DAYS, discoverWindowDays)) {
+            val query = "created:$from..$to stars:>$DISCOVER_MIN_STARS"
+            for (page in 1..discoverPages) {
+                try {
+                    if (requests++ > 0 && searchDelayMs > 0) Thread.sleep(searchDelayMs)
+                    // 탐색이 한 페이지라도 실패하면 그날 오늘의 리포를 통째로 보류하므로, 일시적인 오류는 한 번 더 해 본다.
+                    val items = TransientRetry.once(TRANSIENT_RETRY_DELAY) {
+                        gitHubClient.searchRepositories(query, DISCOVER_PER_PAGE, page)
+                    }.items
+                    for (item in items) {
+                        val existing = repoRepository.findById(item.id).orElse(null)
+                        if (existing == null) {
+                            repoRepository.save(
+                                Repo(
+                                    id = item.id,
+                                    fullName = item.fullName,
+                                    description = item.description,
+                                    language = item.language,
+                                    htmlUrl = item.htmlUrl,
+                                    topics = item.topics,
+                                    fork = item.fork,
+                                    archived = item.archived,
+                                    createdAt = item.createdAt,
+                                    pushedAt = item.pushedAt,
+                                    firstSeenAt = now,
+                                    updatedAt = now,
+                                ).apply { applyMetadata(item) }
+                            )
+                            discovered++
+                        } else if (searchSnapshot && (existing.goneAt != null || existing.pushedAt != item.pushedAt)) {
+                            // 검색에 나왔으니 사라진 리포가 아니다. 순위 필터가 보는 마지막 push 시각도 맞춰 둔다.
+                            existing.goneAt = null
+                            existing.pushedAt = item.pushedAt
+                            existing.updatedAt = now
+                            repoRepository.save(existing)
+                        }
+                        if (searchSnapshot && captured.add(item.id)) {
+                            snapshotRepository.save(
+                                RepoSnapshot(
+                                    repoId = item.id,
+                                    capturedOn = today,
+                                    stars = item.stargazersCount,
+                                    forks = item.forksCount,
+                                    openIssues = item.openIssuesCount,
+                                    capturedAt = now,
+                                    // 검색 결과에는 Watch 수(subscribers_count)가 없다.
+                                    watchers = null,
+                                    sizeKb = item.size,
+                                )
+                            )
+                            snapshots++
+                        }
+                    }
+                    if (items.size < DISCOVER_PER_PAGE) break
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return DiscoverResult(discovered, "interrupted", snapshots)
+                } catch (e: Exception) {
+                    log.warn("discover failed on {} page {}", query, page, e)
+                    recordFailure(runId, CollectStage.DISCOVER, null, e)
+                    return DiscoverResult(discovered, e.message ?: e.javaClass.simpleName, snapshots)
                 }
-                if (items.size < DISCOVER_PER_PAGE) break
-            } catch (e: Exception) {
-                log.warn("discover failed on page {}", page, e)
-                recordFailure(runId, CollectStage.DISCOVER, null, e)
-                return DiscoverResult(discovered, e.message ?: e.javaClass.simpleName)
             }
         }
-        return DiscoverResult(discovered, null)
+        return DiscoverResult(discovered, null, snapshots)
     }
 
     private class TrackResult(
@@ -324,6 +372,23 @@ class CollectService(
     companion object {
         private const val PRIORITY_DAYS = 7L
         const val RECHECK_DAYS = 7L
+
+        /**
+         * 오늘부터 거슬러 days일을 windowDays일씩 나눈 [시작일, 끝일] 구간. 최근 구간이 먼저 오고, 마지막 구간은 남은 일수만큼 짧다.
+         * 예: days 30, windowDays 3이면 (today-2..today), (today-5..today-3), ..., (today-29..today-27)
+         */
+        fun discoverWindows(today: LocalDate, days: Long, windowDays: Int): List<Pair<LocalDate, LocalDate>> {
+            val step = windowDays.coerceAtLeast(1).toLong()
+            val earliest = today.minusDays(days - 1)
+            val windows = ArrayList<Pair<LocalDate, LocalDate>>()
+            var end = today
+            while (!end.isBefore(earliest)) {
+                val start = maxOf(end.minusDays(step - 1), earliest)
+                windows.add(start to end)
+                end = start.minusDays(1)
+            }
+            return windows
+        }
 
         /** 사라졌다고 확인한 지 RECHECK_DAYS가 안 지났으면 건너뛴다. 지나면 한 번 다시 물어서, 다시 공개된 리포를 놓치지 않는다. */
         fun skipGone(goneAt: Instant?, now: Instant): Boolean =

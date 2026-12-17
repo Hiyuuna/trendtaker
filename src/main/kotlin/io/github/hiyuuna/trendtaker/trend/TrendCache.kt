@@ -24,6 +24,7 @@ class TrendCache(private val cacheManager: CacheManager) {
     companion object {
         const val TRENDING = "trending"
         const val RISING = "rising"
+        const val STREAKS = "streaks"
         const val TOPICS = "topics"
         const val OWNERS = "owners"
         const val LANGUAGES = "languages"

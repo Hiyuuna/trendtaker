@@ -61,6 +61,9 @@ class AiSummaryServiceTest {
     private val alpha = 930001L
     private val beta = 930002L
 
+    // Mockito의 eq()와 capture()는 null을 돌려줘서, null을 받지 않는 Kotlin String 자리에 넣으면 NPE가 난다.
+    private fun model(name: String): String = eq(name) ?: name
+
     @BeforeEach
     fun setUp() {
         snapshotRepository.deleteAllInBatch()
@@ -102,12 +105,12 @@ class AiSummaryServiceTest {
 
     @Test
     fun topReposAreSummarizedInOneRequest() {
-        given(aiChatClient.complete(eq("main-model"), anyString(), anyString())).willReturn(answer(alpha, beta))
+        given(aiChatClient.complete(model("main-model"), anyString(), anyString())).willReturn(answer(alpha, beta))
 
         val saved = aiSummaryService.generate(now)
 
         assertEquals(2, saved)
-        verify(aiChatClient, times(1)).complete(eq("main-model"), anyString(), anyString())
+        verify(aiChatClient, times(1)).complete(model("main-model"), anyString(), anyString())
         val stored = summaryRepository.findAllBySummarizedOn(day)
         assertEquals(setOf(alpha, beta), stored.map { it.repoId }.toSet())
         assertEquals("latest_release,stars_gained_today", stored.first().signals)
@@ -115,12 +118,12 @@ class AiSummaryServiceTest {
 
     @Test
     fun promptCarriesComputedSignalsOnly() {
-        given(aiChatClient.complete(eq("main-model"), anyString(), anyString())).willReturn(answer(alpha, beta))
+        given(aiChatClient.complete(model("main-model"), anyString(), anyString())).willReturn(answer(alpha, beta))
         val user = ArgumentCaptor.forClass(String::class.java)
 
         aiSummaryService.generate(now)
 
-        verify(aiChatClient).complete(eq("main-model"), anyString(), user.capture())
+        verify(aiChatClient).complete(model("main-model"), anyString(), user.capture() ?: "")
         // alpha: 평소 하루 10개(100 -> 170, 7일), 오늘 +730, 배율 73
         assertTrue(user.value.contains("\"stars_gained_today\":730"))
         assertTrue(user.value.contains("\"ratio_vs_usual\":73.0"))
@@ -129,24 +132,24 @@ class AiSummaryServiceTest {
 
     @Test
     fun secondRunOnTheSameDayDoesNotCallAgain() {
-        given(aiChatClient.complete(eq("main-model"), anyString(), anyString())).willReturn(answer(alpha, beta))
+        given(aiChatClient.complete(model("main-model"), anyString(), anyString())).willReturn(answer(alpha, beta))
         aiSummaryService.generate(now)
 
         val saved = aiSummaryService.generate(now)
 
         assertEquals(0, saved)
-        verify(aiChatClient, times(1)).complete(eq("main-model"), anyString(), anyString())
+        verify(aiChatClient, times(1)).complete(model("main-model"), anyString(), anyString())
     }
 
     @Test
     fun fallbackModelIsUsedAfterTwoFailures() {
-        given(aiChatClient.complete(eq("main-model"), anyString(), anyString())).willThrow(IllegalStateException("503"))
-        given(aiChatClient.complete(eq("backup-model"), anyString(), anyString())).willReturn(answer(alpha))
+        given(aiChatClient.complete(model("main-model"), anyString(), anyString())).willThrow(IllegalStateException("503"))
+        given(aiChatClient.complete(model("backup-model"), anyString(), anyString())).willReturn(answer(alpha))
 
         val saved = aiSummaryService.generate(now)
 
         assertEquals(1, saved)
-        verify(aiChatClient, times(2)).complete(eq("main-model"), anyString(), anyString())
+        verify(aiChatClient, times(2)).complete(model("main-model"), anyString(), anyString())
         assertEquals("backup-model", summaryRepository.findAllBySummarizedOn(day).single().model)
     }
 
@@ -179,7 +182,7 @@ class AiSummaryServiceTest {
                 usualDaily = null, ratio = null, gained7d = null, createdAt = now, slot = 3,
             ),
         )
-        given(aiChatClient.complete(eq("main-model"), anyString(), anyString()))
+        given(aiChatClient.complete(model("main-model"), anyString(), anyString()))
             .willReturn(answer(*(extra + gamma).toLongArray()))
 
         aiSummaryService.generate(now)

@@ -272,6 +272,23 @@ export function fetchAiSummaries() {
   return get<AiSummaryResponse>('/ai/summaries')
 }
 
+// 별 증가 순위 안에 며칠 연속 들었는지. tier가 TOP이면 상위 10위, RANK이면 100위 기준이다.
+// active가 false면 이미 끊긴 기록이고 lastOn까지 이어졌다.
+export type StreakItem = {
+  fullName: string
+  tier: 'TOP' | 'RANK'
+  days: number
+  startedOn: string
+  lastOn: string
+  active: boolean
+}
+
+export type StreakResponse = { day: string | null; items: StreakItem[] }
+
+export function fetchStreaks() {
+  return get<StreakResponse>('/trending/streaks')
+}
+
 export function fetchPicks(limit = 30) {
   return get<PickItem[]>(`/picks?limit=${limit}`)
 }

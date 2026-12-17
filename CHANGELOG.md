@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- Added streak badges (`/trending/streaks`). A repository that stays in the daily top 10 or top 100 by star gain (at least 10 stars that day) for 5 days or more gets a badge such as "Top 10 7일째". After a streak ends, the badge stays dimmed for 5 days. Days with no collection are skipped and do not break a streak.
+- Added AI summaries of why the daily top 5 and the daily picks are rising (`/ai/summaries`), off by default (`AI_ENABLED`). After each collection, up to 8 repositories are sent in one request to Gemini by default, through its OpenAI-compatible endpoint, so another provider can be used by changing the URL. The model gets only values computed from the database and GitHub, and must name the values each sentence relies on; a summary that names anything else is dropped. A failed request is retried once and then sent to a fallback model; if that also fails, that day shows numbers only. A daily pick's summary stays hidden until the pick opens.
+
 ## v0.8.0 (2026-12-13)
 
 ### Features

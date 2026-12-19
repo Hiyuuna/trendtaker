@@ -13,6 +13,7 @@ class TrendService(
     private val snapshotRepository: RepoSnapshotRepository,
     private val repoRepository: RepoRepository,
     rankingStrategies: List<RankingStrategy>,
+    private val trendCache: TrendCache,
 ) {
     private val strategies = rankingStrategies.associateBy { it.sort }
 
@@ -135,12 +136,37 @@ class TrendService(
             .take(limit)
     }
 
+    /**
+     * 순위 계산 결과를 구간, 정렬, 필터별로 캐시한다. 일간 순위 한 번에 오늘 순위와 비교용 이전 순위를 계산하고,
+     * 리포 상세(rankTable), 주인별 순위(weeklyGains)도 같은 계산을 다시 했다. 이제 한 번 계산하면 함께 쓴다.
+     * 같은 키를 동시에 요청하면 한 요청만 계산하고 나머지는 결과를 기다린다.
+     */
     private fun ranking(
         to: LocalDate,
         from: LocalDate,
         sort: TrendSort,
         language: String? = null,
         newOnly: Boolean = false,
+    ): Ranking {
+        val cache = trendCache.ranking() ?: return computeRanking(to, from, sort, language, newOnly)
+        val key = RankingKey(to, from, sort, language?.lowercase(), newOnly)
+        return cache.get(key) { computeRanking(to, from, sort, language, newOnly) }!!
+    }
+
+    private data class RankingKey(
+        val to: LocalDate,
+        val from: LocalDate,
+        val sort: TrendSort,
+        val language: String?,
+        val newOnly: Boolean,
+    )
+
+    private fun computeRanking(
+        to: LocalDate,
+        from: LocalDate,
+        sort: TrendSort,
+        language: String?,
+        newOnly: Boolean,
     ): Ranking {
         val latest = snapshotRepository.findByCapturedOn(to)
         if (latest.isEmpty()) return Ranking(emptyList(), compareBy<Gain> { it.repoId })

@@ -10,13 +10,15 @@ class CacheWarmerTest {
 
     private val trendController = mock(TrendController::class.java)
     private val streakService = mock(StreakService::class.java)
+    private val ownerRankService = mock(OwnerRankService::class.java)
 
     @Test
     fun firstPageAndStreaksAreComputedAfterCollection() {
-        CacheWarmer(trendController, streakService).onCollectFinished()
+        CacheWarmer(trendController, streakService, ownerRankService).onCollectFinished()
 
         verify(trendController, times(1)).trending(30, null, "day", "gained", null, false)
         verify(streakService, times(1)).streaks()
+        verify(ownerRankService, times(1)).weekly()
     }
 
     @Test
@@ -24,8 +26,9 @@ class CacheWarmerTest {
         given(trendController.trending(30, null, "day", "gained", null, false))
             .willThrow(IllegalStateException("db down"))
 
-        CacheWarmer(trendController, streakService).onCollectFinished()
+        CacheWarmer(trendController, streakService, ownerRankService).onCollectFinished()
 
         verify(streakService, times(1)).streaks()
+        verify(ownerRankService, times(1)).weekly()
     }
 }

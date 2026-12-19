@@ -1,9 +1,13 @@
 package io.github.hiyuuna.trendtaker.trend
 
+import com.github.benmanes.caffeine.cache.Caffeine
+import org.springframework.cache.Cache
 import org.springframework.cache.CacheManager
 import org.springframework.cache.annotation.EnableCaching
+import org.springframework.cache.caffeine.CaffeineCacheManager
 import org.springframework.context.annotation.Configuration
 import org.springframework.stereotype.Component
+import java.time.Duration
 
 @Configuration
 @EnableCaching
@@ -11,6 +15,18 @@ class CacheConfig
 
 @Component
 class TrendCache(private val cacheManager: CacheManager) {
+
+    init {
+        // 순위 계산 결과(후보 수천 개)는 한 항목이 커서, 다른 캐시(최대 500개)와 따로 작게 잡는다.
+        // 같은 매니저에 등록해 두면 수집이 끝날 때 evictAll()이 같이 비운다.
+        (cacheManager as? CaffeineCacheManager)?.registerCustomCache(
+            RANKING,
+            Caffeine.newBuilder().maximumSize(RANKING_MAX).expireAfterWrite(Duration.ofHours(6)).build(),
+        )
+    }
+
+    /** 캐시 매니저에 이 캐시가 없으면 null이고, 그때는 매번 계산한다. */
+    fun ranking(): Cache? = cacheManager.getCache(RANKING)
 
     fun evictAll() {
         cacheManager.cacheNames.forEach { cacheManager.getCache(it)?.clear() }
@@ -34,5 +50,7 @@ class TrendCache(private val cacheManager: CacheManager) {
         const val INSIGHTS = "insights"
         const val CATALOG = "repoCatalog"
         const val RANK_TABLE = "rankTable"
+        const val RANKING = "ranking"
+        const val RANKING_MAX = 16L
     }
 }

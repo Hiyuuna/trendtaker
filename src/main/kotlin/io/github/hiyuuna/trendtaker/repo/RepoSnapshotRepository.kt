@@ -1,11 +1,34 @@
 package io.github.hiyuuna.trendtaker.repo
 
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 
 interface RepoSnapshotRepository : JpaRepository<RepoSnapshot, Long> {
+    /**
+     * [start, end) 구간에서 리포마다 가장 늦은 스냅샷 하나만 남기고 나머지를 지운다. 지운 행 수를 돌려준다.
+     * 오래된 날짜를 주 단위로 줄일 때 한 주씩 부른다(SnapshotThinner).
+     */
+    @Modifying
+    @Transactional
+    @Query(
+        nativeQuery = true,
+        value = """
+        DELETE s FROM repo_snapshots s
+        JOIN (
+          SELECT repo_id, MAX(captured_on) AS keep_on
+          FROM repo_snapshots
+          WHERE captured_on >= :start AND captured_on < :end
+          GROUP BY repo_id
+        ) k ON s.repo_id = k.repo_id
+        WHERE s.captured_on >= :start AND s.captured_on < :end AND s.captured_on < k.keep_on
+        """,
+    )
+    fun thinRange(@Param("start") start: LocalDate, @Param("end") end: LocalDate): Int
+
     fun findByRepoIdAndCapturedOn(repoId: Long, capturedOn: LocalDate): RepoSnapshot?
 
     fun findTopByRepoIdAndCapturedOnLessThanEqualOrderByCapturedOnDesc(repoId: Long, capturedOn: LocalDate): RepoSnapshot?

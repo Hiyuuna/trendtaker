@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component
 class CacheWarmer(
     private val trendController: TrendController,
     private val streakService: StreakService,
+    private val ownerRankService: OwnerRankService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -22,6 +23,8 @@ class CacheWarmer(
         // 웹 첫 화면: 일간, 별 증가순, 30개, 언어와 새 리포 필터 없음
         warm("trending") { trendController.trending(WEB_LIMIT, null, "day", "gained", null, false) }
         warm("streaks") { streakService.streaks() }
+        // 주간 순위 계산도 캐시에 올려 둔다. 주인별, 토픽, 언어 트렌드가 이 계산을 같이 쓴다.
+        warm("owners") { ownerRankService.weekly() }
     }
 
     private fun warm(name: String, block: () -> Unit) {

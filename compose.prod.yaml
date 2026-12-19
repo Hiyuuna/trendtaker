@@ -41,6 +41,8 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
       TZ: UTC
     # 메모리를 아끼려고 performance_schema는 끄고, 느린 쿼리(0.5초 이상)만 mysql.slow_log 테이블에 남긴다.
+    # 1GiB 서버라 8.4 기본값을 줄인다: 임시 테이블 메모리(기본 1GiB) 64M, 로그 버퍼(기본 64M) 16M,
+    # 연결 수(기본 151) 30. 앱 연결 풀은 10개라 30이면 충분하다.
     # 테이블로 남겨서 파일을 뒤지지 않고 SQL로 바로 모아 볼 수 있다(deploy/slow-queries.sh).
     command: >-
       --character-set-server=utf8mb4
@@ -50,6 +52,9 @@ services:
       --slow-query-log=ON
       --long-query-time=0.5
       --log-output=TABLE
+      --temptable-max-ram=64M
+      --innodb-log-buffer-size=16M
+      --max-connections=30
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:

@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.RestController
 import java.time.Instant
 import java.time.LocalDate
 
-data class AiSummaryItem(val fullName: String, val summary: String, val signals: List<String>)
+data class AiSummaryItem(val fullName: String, val summary: String, val signals: List<String>, val summaryEn: String? = null)
 
 data class AiSummaryResponse(val day: LocalDate?, val model: String?, val items: List<AiSummaryItem>)
 
@@ -28,7 +28,7 @@ class AiSummaryController(
         val names = repoRepository.findAllById(visible.map { it.repoId }).associate { it.id to it.fullName }
         val items = visible.mapNotNull { s ->
             val name = names[s.repoId] ?: return@mapNotNull null
-            AiSummaryItem(name, s.summary, s.signals.split(',').filter { it.isNotBlank() })
+            AiSummaryItem(name, s.summary, s.signals.split(',').filter { it.isNotBlank() }, s.summaryEn?.takeIf { it.isNotBlank() })
         }
         return AiSummaryResponse(day, visible.firstOrNull()?.model, items)
     }

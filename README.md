@@ -17,7 +17,7 @@ GitHub 리포 지표 기반 일간 트렌드 추적기
 
 https://trendtaker.dev
 
-> AI 요약 기능이 추가되었습니다.
+AI 요약 기능이 추가되었습니다.
 
 <img alt="trendtaker 웹 화면" src="docs/images/web-1220-ai.png">
 

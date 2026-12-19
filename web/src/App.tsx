@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
   fetchLanguages,
   fetchPicks,
@@ -20,6 +20,7 @@ import {
   fetchTopics,
   type OwnerRankResponse,
   type TopicKeyword,
+  type AiSummaryItem,
 } from './api'
 import { LANGS, useT, type Key } from './i18n'
 import { THEME_ICON, useTheme } from './theme'
@@ -205,7 +206,12 @@ function App() {
   const [repoSuggestion, setRepoSuggestion] = useState<{ fullName: string; id: number } | null>(null)
   const savedList = useSaved()
   // 리포 이름으로 AI 요약을 찾는다. 보조 정보라 불러오지 못하면 요약 없이 보여 준다.
-  const [aiSummaries, setAiSummaries] = useState<Map<string, string>>(new Map())
+  const [aiItems, setAiItems] = useState<AiSummaryItem[]>([])
+  // 영어 화면에서는 영어 요약을 보여 주고, 아직 없으면 한국어 요약을 보여 준다.
+  const aiSummaries = useMemo(
+    () => new Map(aiItems.map((item) => [item.fullName, lang === 'en' ? item.summaryEn ?? item.summary : item.summary])),
+    [aiItems, lang],
+  )
   // 리포 이름으로 스트릭 배지를 찾는다. 보조 정보라 불러오지 못하면 배지 없이 보여 준다.
   const [streaks, setStreaks] = useState<Map<string, StreakItem>>(new Map())
 
@@ -227,8 +233,8 @@ function App() {
       .then(setOwners)
       .catch(() => setOwners(null))
     withRetry(fetchAiSummaries)
-      .then((result) => setAiSummaries(new Map(result.items.map((item) => [item.fullName, item.summary]))))
-      .catch(() => setAiSummaries(new Map()))
+      .then((result) => setAiItems(result.items))
+      .catch(() => setAiItems([]))
     withRetry(fetchStreaks)
       .then((result) => setStreaks(new Map(result.items.map((item) => [item.fullName, item]))))
       .catch(() => setStreaks(new Map()))

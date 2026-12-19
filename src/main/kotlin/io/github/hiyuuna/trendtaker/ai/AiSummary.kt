@@ -19,11 +19,12 @@ import java.time.LocalDate
 class AiSummary(
     val repoId: Long,
     val summarizedOn: LocalDate,
-    val summary: String,
-    val signals: String,
-    val model: String,
+    var summary: String,
+    var signals: String,
+    var model: String,
     val createdAt: Instant,
     val visibleFrom: Instant? = null,
+    var summaryEn: String? = null,
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long? = null,

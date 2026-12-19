@@ -107,4 +107,27 @@ class SummaryPromptTest {
         // 모르는 값을 0으로 보내면 "포크가 늘지 않았다"고 지어낼 수 있어서 키 자체를 뺀다.
         assertEquals(setOf("repo", "owner", "age_days", "stars", "stars_gained_today", "daily_rank"), signals.toPromptMap().keys)
     }
+
+    @Test
+    fun englishSummaryIsKeptWhenValid() {
+        val answer = """[{"repo":"octocat/alpha","summary":"하루에 별이 300개 늘었습니다.","summary_en":"It gained 300 stars in a day.","signals":["stars_gained_today"]}]"""
+
+        assertEquals("It gained 300 stars in a day.", SummaryPrompt.parse(answer, expected, mapper)[0].summaryEn)
+    }
+
+    @Test
+    fun englishWithKoreanOrMissingIsDroppedButKoreanStays() {
+        val mixed = """[{"repo":"octocat/alpha","summary":"하루에 별이 300개 늘었습니다.","summary_en":"별이 300 stars 늘었습니다.","signals":["stars_gained_today"]}]"""
+        val missing = """[{"repo":"octocat/alpha","summary":"하루에 별이 300개 늘었습니다.","signals":["stars_gained_today"]}]"""
+
+        assertEquals(null, SummaryPrompt.parse(mixed, expected, mapper)[0].summaryEn)
+        assertEquals(null, SummaryPrompt.parse(missing, expected, mapper)[0].summaryEn)
+    }
+
+    @Test
+    fun agreedSentenceGetsAgreedEnglish() {
+        val answer = """[{"repo":"octocat/alpha","summary":"${SummaryPrompt.NO_CLEAR_REASON}","signals":[]}]"""
+
+        assertEquals(SummaryPrompt.NO_CLEAR_REASON_EN, SummaryPrompt.parse(answer, expected, mapper)[0].summaryEn)
+    }
 }

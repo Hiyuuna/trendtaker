@@ -65,7 +65,10 @@ class AiSummaryService(
         top.repoIds.forEach { targets[it] = null }
         picks.forEach { pick -> targets.putIfAbsent(pick.repoId, DailyPickService.visibleFrom(pick.createdAt, pick.slot)) }
 
-        val done = summaryRepository.findAllBySummarizedOn(day).mapTo(HashSet()) { it.repoId }
+        // 영어 칸이 비어 있는(null) 예전 요약은 한 번 다시 만들어 영어를 채운다.
+        // 다시 만들었는데도 영어가 안 나오면 빈 문자열로 남겨, 같은 날 AI를 계속 부르지 않는다.
+        val existing = summaryRepository.findAllBySummarizedOn(day).associateBy { it.repoId }
+        val done = existing.values.filter { it.summaryEn != null }.mapTo(HashSet()) { it.repoId }
         val pending = targets.keys.filter { it !in done }.take(MAX_TARGETS)
         if (pending.isEmpty()) return 0
 
@@ -79,6 +82,15 @@ class AiSummaryService(
         val (model, lines) = ask(signals) ?: return 0
         lines.forEach { line ->
             val repoId = idByName[line.repo] ?: return@forEach
+            val old = existing[repoId]
+            if (old != null) {
+                old.summary = line.summary
+                old.summaryEn = line.summaryEn ?: ""
+                old.signals = line.signals.joinToString(",")
+                old.model = model
+                summaryRepository.save(old)
+                return@forEach
+            }
             summaryRepository.save(
                 AiSummary(
                     repoId = repoId,
@@ -88,6 +100,7 @@ class AiSummaryService(
                     model = model,
                     createdAt = now,
                     visibleFrom = targets[repoId],
+                    summaryEn = line.summaryEn ?: "",
                 ),
             )
         }

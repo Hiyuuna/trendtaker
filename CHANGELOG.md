@@ -6,16 +6,25 @@
 
 - Added streak badges (`/trending/streaks`). A repository that stays in the daily top 10 or top 100 by star gain (at least 10 stars that day) for 5 days or more gets a badge such as "Top 10 7일째". After a streak ends, the badge stays dimmed for 5 days. Days with no collection are skipped and do not break a streak.
 - Added AI summaries of why the daily top 5 and the daily picks are rising (`/ai/summaries`), off by default (`AI_ENABLED`). After each collection, up to 8 repositories are sent in one request to Gemini by default, through its OpenAI-compatible endpoint, so another provider can be used by changing the URL. The model gets only values computed from the database and GitHub, and must name the values each sentence relies on; a summary that names anything else is dropped. A failed request is retried once and then sent to a fallback model; if that also fails, that day shows numbers only. A daily pick's summary stays hidden until the pick opens.
+- AI summaries are also written in English and shown in the EN view. Summaries made before this change get English the next time summaries run, once.
 
 ### Improvements
 
 - After each collection empties the caches, the server computes the first page of the daily ranking and the streaks right away, so the first visitor no longer waits for them. Streaks are computed once even when several requests arrive while the cache is empty.
 - AI summaries are also generated when the app starts, so a restart or deploy after the day's collection no longer leaves that day without summaries. Repositories already summarized that day are skipped.
+- Rankings no longer load whole repository entities with their topics. Filtering, language counts and owner rankings read only the columns they need.
+- Comparison snapshots are read by date in one query, and the latest snapshot per repository before a date is found with one grouped query instead of one subquery per repository. Weekly and monthly rankings, owners, keywords and rising repositories got faster with it.
+- Ranking candidates (star gains between two days) are stored after each collection and read from the database, so restarts and empty caches no longer recompute them from snapshots. Rankings computed on request are stored too.
+- The web reloads keywords, owners, AI summaries and streaks after 5 and 15 seconds when a request fails, instead of hiding them.
 
 ### Operations
 
 - The app's memory outside the Java heap is capped (`MALLOC_ARENA_MAX=2`, metaspace, code cache, direct memory and thread stacks). In a comparison with the production image, resident memory went from 442 MB to 382 MB. The app and MySQL had been pushed into swap, which made even one-row queries take about 2 seconds.
 - Added an OpenSSF Scorecard workflow that rates the repository's security settings on every push to main and once a week, and uploads the results to code scanning.
+- After a deploy, the deploy script requests the first page, owners, keywords, streaks and AI summaries one by one to fill the caches.
+- MySQL memory limits for a 1 GB server: temporary tables 64 MB, log buffer 16 MB, 30 connections.
+- Discovery search windows can be set with `COLLECT_DISCOVER_WINDOW_DAYS`.
+- Added optional thinning of snapshots older than 120 days to one per week, off by default (`SNAPSHOT_THIN`).
 
 ## v0.8.0 (2026-12-13)
 

@@ -264,7 +264,7 @@ export function fetchRising(limit = 30) {
 }
 
 // 일간 1~5위와 오늘의 리포가 왜 떴는지 AI가 쓴 두 문장. 서버가 하루 한 번 만들어 저장한 것만 온다.
-export type AiSummaryItem = { fullName: string; summary: string; signals: string[] }
+export type AiSummaryItem = { fullName: string; summary: string; signals: string[]; summaryEn?: string | null }
 
 export type AiSummaryResponse = { day: string | null; model: string | null; items: AiSummaryItem[] }
 

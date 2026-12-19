@@ -103,6 +103,13 @@ if wait_ready; then
     notify "배포 완료 ${version:-$after}"
     rm -f "$FAILED_FILE"
     docker image prune -f > /dev/null
+    # 새 앱은 순위 캐시가 비어 있어서 첫 방문자가 계산을 기다린다. 시작 작업(검색 색인, AI 요약)이
+    # 끝나기를 1분 기다린 뒤, 방문자 한 명처럼 첫 화면 요청을 한 번만 보내 캐시를 채운다.
+    # 앱 안에서 시작하자마자 채우면 다른 시작 작업과 메모리가 겹쳐서 밖에서 한 번 부르는 쪽을 골랐다.
+    sleep 60
+    warm=$(curl -s -o /dev/null -m 60 -w "%{http_code} %{time_total}s" \
+        "http://localhost:8080/trending?limit=30&period=day&sort=gained" || true)
+    log "first page warmed: ${warm:-failed}"
     exit 0
 fi
 

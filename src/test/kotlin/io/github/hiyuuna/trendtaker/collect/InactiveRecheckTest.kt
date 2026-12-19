@@ -37,4 +37,21 @@ class InactiveRecheckTest {
         assertFalse(CollectService.isInactive(null, snap(today.minusDays(1), 80), today))
         assertFalse(CollectService.isInactive(snap(today.minusDays(30), 80), null, today))
     }
+
+    @Test
+    fun `기준 개수보다 적게 늘면 쉬고 기준만큼 늘면 수집한다`() {
+        val old = snap(today.minusDays(7), 80)
+
+        assertTrue(CollectService.isInactive(old, snap(today.minusDays(1), 89), today, minGain = 10))
+        assertFalse(CollectService.isInactive(old, snap(today.minusDays(1), 90), today, minGain = 10))
+    }
+
+    @Test
+    fun `쉬는 리포가 검색에 걸려도 별이 기준 넘게 늘면 다시 찍는다`() {
+        val last = snap(today.minusDays(3), 100)
+
+        assertTrue(CollectService.stillQuiet(last, 109, minGain = 10))
+        assertFalse(CollectService.stillQuiet(last, 110, minGain = 10))
+        assertFalse(CollectService.stillQuiet(null, 500, minGain = 10))
+    }
 }

@@ -54,6 +54,7 @@ class CollectService(
     private val collectFailureRepository: CollectFailureRepository,
     private val trendCache: TrendCache,
     private val rankingStore: RankingStore,
+    private val inactiveRule: InactiveRule,
     private val slackNotifier: SlackNotifier,
     private val dailyPickService: DailyPickService,
     private val eventPublisher: ApplicationEventPublisher,
@@ -131,6 +132,13 @@ class CollectService(
      */
     private fun discover(runId: Long, today: LocalDate, now: Instant): DiscoverResult {
         val captured = if (searchSnapshot) snapshotRepository.findRepoIdsCapturedOn(today).toHashSet() else HashSet()
+        // 쉬는 리포는 검색에 걸려도 찍지 않는다. 마지막 기록보다 별이 기준 넘게 늘었으면 다시 찍는다.
+        val quiet = if (searchSnapshot) {
+            inactiveRepoIds(repoRepository.findWatchRows().filter { it.id !in captured }.map { it.id to it.firstSeenAt }, today, now)
+        } else {
+            emptyMap()
+        }
+        var quietSkipped = 0
         var discovered = 0
         var snapshots = 0
         var requests = 0
@@ -170,6 +178,10 @@ class CollectService(
                             existing.updatedAt = now
                             repoRepository.save(existing)
                         }
+                        if (searchSnapshot && stillQuiet(quiet[item.id], item.stargazersCount, inactiveRule.minGain)) {
+                            quietSkipped++
+                            continue
+                        }
                         if (searchSnapshot && captured.add(item.id)) {
                             snapshotRepository.save(
                                 RepoSnapshot(
@@ -198,6 +210,7 @@ class CollectService(
                 }
             }
         }
+        if (quietSkipped > 0) log.info("discover skipped {} quiet repos", quietSkipped)
         return DiscoverResult(discovered, null, snapshots)
     }
 
@@ -216,7 +229,7 @@ class CollectService(
         // 리포마다 오늘 스냅샷을 따로 조회하지 않고, 이미 찍힌 리포 목록을 한 번에 가져온다.
         val capturedToday = snapshotRepository.findRepoIdsCapturedOn(today).toHashSet()
         val repos = repoRepository.findAll()
-        val inactiveIds = inactiveRepoIds(repos.filter { it.id !in capturedToday }, today, now)
+        val inactiveIds = inactiveRepoIds(repos.filter { it.id !in capturedToday }.map { it.id to it.firstSeenAt }, today, now).keys
         result.alreadyCaptured = repos.count { it.id in capturedToday }
         result.inactive = repos.count { it.id !in capturedToday && it.id in inactiveIds }
         // 사라진 리포는 일주일 안에 확인했으면 요청하지 않는다. 매일 404를 받으러 한도를 쓰지 않기 위해서다.
@@ -275,15 +288,17 @@ class CollectService(
         return result
     }
 
-    // 30일 넘게 지켜본 리포 중 30일 전보다 별이 늘지 않은 리포는 건너뛴다.
-    // 리포마다 쿼리 2번을 하던 것을, 30일 전과 최신 스냅샷을 묶음으로 한 번씩 읽도록 바꿨다.
-    private fun inactiveRepoIds(repos: List<Repo>, today: LocalDate, now: Instant): Set<Long> {
-        val watchedSince = now.minus(Duration.ofDays(INACTIVE_DAYS))
-        val ids = repos.filter { !it.firstSeenAt.isAfter(watchedSince) }.map { it.id }
-        if (ids.isEmpty()) return emptySet()
-        val before = latestPerRepo(ids, today.minusDays(INACTIVE_DAYS))
+    // 기준일 넘게 지켜본 리포 중 그 기간 별이 기준보다 적게 는 리포(쉬는 리포)와 마지막 스냅샷을 돌려준다.
+    // 리포마다 쿼리 2번을 하던 것을, 기간 전과 최신 스냅샷을 묶음으로 한 번씩 읽도록 바꿨다.
+    private fun inactiveRepoIds(repos: List<Pair<Long, Instant>>, today: LocalDate, now: Instant): Map<Long, RepoSnapshot> {
+        val watchedSince = now.minus(Duration.ofDays(inactiveRule.days))
+        val ids = repos.filter { (_, firstSeenAt) -> !firstSeenAt.isAfter(watchedSince) }.map { it.first }
+        if (ids.isEmpty()) return emptyMap()
+        val before = latestPerRepo(ids, today.minusDays(inactiveRule.days))
         val latest = latestPerRepo(ids, today)
-        return ids.filterTo(HashSet<Long>()) { id -> isInactive(before[id], latest[id], today) }
+        return ids.filter { id -> isInactive(before[id], latest[id], today, inactiveRule.minGain) }
+            .mapNotNull { id -> latest[id]?.let { id to it } }
+            .toMap()
     }
 
     // API 한도로 중간에 멈추면 뒤쪽 리포는 그날 빠진다. 그래서 순위에 영향이 큰 리포(최근 7일 별 증가가 큰 리포)부터,
@@ -399,15 +414,19 @@ class CollectService(
             goneAt != null && goneAt.isAfter(now.minus(Duration.ofDays(RECHECK_DAYS)))
 
         /**
-         * 30일 전보다 별이 늘지 않았으면 건너뛴다. 그런데 건너뛰면 새 스냅샷이 없어서, 30일 뒤에는 "최신"과 "30일 전"이
+         * 기간 동안 별이 minGain개보다 적게 늘었으면 건너뛴다. 그런데 건너뛰면 새 스냅샷이 없어서, 기간이 지나면 "최신"과 "기간 전"이
          * 같은 옛 스냅샷이 되어 영원히 건너뛰게 된다(다시 떠도 모른다). 그래서 최신 스냅샷이 RECHECK_DAYS보다 오래됐으면
          * 한 번 다시 가져온다. 비활성 리포 하나당 일주일에 한 번만 요청이 더 든다.
          */
-        fun isInactive(old: RepoSnapshot?, current: RepoSnapshot?, today: LocalDate): Boolean {
+        fun isInactive(old: RepoSnapshot?, current: RepoSnapshot?, today: LocalDate, minGain: Int = 1): Boolean {
             if (old == null || current == null) return false
             if (current.capturedOn.isBefore(today.minusDays(RECHECK_DAYS))) return false
-            return current.stars <= old.stars
+            return current.stars - old.stars < minGain
         }
+
+        /** 쉬는 리포가 검색에 걸렸을 때, 마지막 기록보다 별이 minGain개 넘게 늘지 않았으면 계속 쉰다. */
+        fun stillQuiet(last: RepoSnapshot?, starsNow: Int, minGain: Int): Boolean =
+            last != null && starsNow - last.stars < minGain
 
         /** 최근 별 증가량은 가장 최근 스냅샷과 7일 전(없으면 그 전) 스냅샷의 차이를 7일 기준으로 맞춘 값이다. 기록이 모자란 리포는 0으로 본다. */
         fun priorityTargets(
@@ -431,7 +450,6 @@ class CollectService(
         private const val DISCOVER_DAYS = 30L
         private const val DISCOVER_MIN_STARS = 50
         private const val DISCOVER_PER_PAGE = 100
-        const val INACTIVE_DAYS = 30L
         private const val ID_CHUNK = 1000
         private val TRANSIENT_RETRY_DELAY = Duration.ofSeconds(3)
         const val FAILURE_KEEP_DAYS = 90L

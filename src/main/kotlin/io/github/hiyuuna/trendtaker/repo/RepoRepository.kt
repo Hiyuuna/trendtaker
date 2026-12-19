@@ -22,6 +22,10 @@ interface RepoRepository : JpaRepository<Repo, Long> {
     // 주인별 순위는 이름과 주인 종류만 쓰므로, 주간 후보 리포 수천 개를 엔티티(토픽, 설명)로 읽지 않는다.
     @Query("select r.id as id, r.fullName as fullName, r.ownerType as ownerType from Repo r where r.id in :ids")
     fun findOwnerRows(@Param("ids") ids: Collection<Long>): List<RepoOwnerRow>
+
+    // 쉬는 리포를 가릴 때는 처음 본 시각만 쓴다.
+    @Query("select r.id as id, r.firstSeenAt as firstSeenAt from Repo r")
+    fun findWatchRows(): List<RepoWatchRow>
 }
 
 interface RepoFilterRow {
@@ -35,4 +39,9 @@ interface RepoOwnerRow {
     val id: Long
     val fullName: String
     val ownerType: String?
+}
+
+interface RepoWatchRow {
+    val id: Long
+    val firstSeenAt: Instant
 }

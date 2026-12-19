@@ -9,11 +9,14 @@ on:
 
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   analyze:
     runs-on: ubuntu-latest
+    # 쓰기 권한은 결과를 올리는 이 작업에만 준다(Scorecard Token-Permissions).
+    permissions:
+      contents: read
+      security-events: write
     # 멈춘 작업이 기본 한도(360분)까지 돌지 않게, 평소 걸리는 시간보다 넉넉하게 끊는다.
     timeout-minutes: 30
     # 서버(Kotlin)만 보던 것을 웹(TypeScript)과 워크플로 파일까지 넓혔다.

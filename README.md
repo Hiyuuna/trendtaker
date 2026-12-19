@@ -3,6 +3,7 @@
 [![ci](https://github.com/Hiyuuna/trendtaker/actions/workflows/ci.yml/badge.svg)](https://github.com/Hiyuuna/trendtaker/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/tag/Hiyuuna/trendtaker?label=release&color=38d9a9)](CHANGELOG.md)
 [![site](https://img.shields.io/website?url=https%3A%2F%2Ftrendtaker.dev&label=trendtaker.dev)](https://trendtaker.dev)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Hiyuuna/trendtaker/badge)](https://scorecard.dev/viewer/?uri=github.com/Hiyuuna/trendtaker)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?logo=springboot&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-21-E76F00?logo=openjdk&logoColor=white)
@@ -55,7 +56,8 @@ tt open            # 브라우저로 사이트 열기
 ## Docs
 
 :paperclip: [검색 평가](docs/search-evaluation.md) — BM25와 별 증가량 순위를 nDCG@10·MRR로 비교한 결과  
-:paperclip: [CHANGELOG](CHANGELOG.md) — 버전별 변경 내역
+:paperclip: [CHANGELOG](CHANGELOG.md) — 버전별 변경 내역  
+:paperclip: [보안 정책](SECURITY.md) — 취약점 비공개 신고 방법
 
 ## Stack
 

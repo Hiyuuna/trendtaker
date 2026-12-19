@@ -12,7 +12,7 @@ import java.time.ZoneOffset
 
 /**
  * 마지막 수집일에 찍히지 않은 리포가 왜 빠졌는지.
- * QUIET: 30일 동안 별이 늘지 않아 수집이 쉬어 가는 리포(CollectService.isInactive와 같은 규칙)
+ * QUIET: 기준 기간 동안 별이 기준보다 적게 늘어 수집이 쉬어 가는 리포(CollectService.isInactive, InactiveRule과 같은 규칙)
  * FAILED: 그날 수집에서 오류로 실패한 리포(collect_failures)
  * RATE_LIMITED: 그날 GitHub 한도에 걸려 수집이 멈춰서 차례가 오지 않은 리포
  * NEW: 그날 마지막 수집이 시작된 뒤에 목록에 들어와 아직 첫 수집 전인 리포(승인된 리포 제보 등)
@@ -38,6 +38,7 @@ class UntrackedService(
     private val snapshotRepository: RepoSnapshotRepository,
     private val collectRunRepository: CollectRunRepository,
     private val collectFailureRepository: CollectFailureRepository,
+    private val inactiveRule: InactiveRule,
 ) {
 
     fun untracked(): UntrackedResponse {
@@ -57,9 +58,9 @@ class UntrackedService(
         // 그날 마지막 수집이 시작된 뒤에 들어온 리포는 아직 차례가 없었다. 수집이 없었으면 그날이 끝난 시각으로 본다.
         val lastRunStart = runs.mapNotNull { it.startedAt }.maxOrNull() ?: start.plus(Duration.ofDays(1))
 
-        val watchedSince = start.plus(Duration.ofDays(1)).minus(Duration.ofDays(CollectService.INACTIVE_DAYS))
+        val watchedSince = start.plus(Duration.ofDays(1)).minus(Duration.ofDays(inactiveRule.days))
         val ids = missing.map { it.id }
-        val before = latestPerRepo(ids, day.minusDays(CollectService.INACTIVE_DAYS))
+        val before = latestPerRepo(ids, day.minusDays(inactiveRule.days))
         val latest = latestPerRepo(ids, day)
 
         val reasons = missing.map { repo ->
@@ -72,6 +73,7 @@ class UntrackedService(
                 old = before[repo.id],
                 current = latest[repo.id],
                 day = day,
+                minGain = inactiveRule.minGain,
             )
         }
         val counts = reasons.filterNotNull().groupingBy { it }.eachCount()
@@ -107,11 +109,12 @@ class UntrackedService(
             old: RepoSnapshot?,
             current: RepoSnapshot?,
             day: LocalDate,
+            minGain: Int = 1,
         ): UntrackedReason? = when {
             failed -> UntrackedReason.FAILED
             gone -> null
             addedAfterRun -> UntrackedReason.NEW
-            watchedLongEnough && CollectService.isInactive(old, current, day) -> UntrackedReason.QUIET
+            watchedLongEnough && CollectService.isInactive(old, current, day, minGain) -> UntrackedReason.QUIET
             rateLimited -> UntrackedReason.RATE_LIMITED
             else -> null
         }

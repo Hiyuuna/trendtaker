@@ -17,7 +17,9 @@ GitHub 리포 지표 기반 일간 트렌드 추적기
 
 https://trendtaker.dev
 
-<img alt="trendtaker 웹 화면" src="docs/images/web-1213d.png">
+> AI 요약 기능이 추가되었습니다.
+
+<img alt="trendtaker 웹 화면" src="docs/images/web-1220-ai.png">
 
 <img alt="trendtaker 수집 현황 화면" src="docs/images/data-1213.png">
 
@@ -25,6 +27,7 @@ https://trendtaker.dev
 
 - 오늘의 리포: 하루 세 개, 6시간마다 하나씩 공개
 - 일간, 주간, 월간 순위 (새 리포만, 언어별 보기)
+- AI 요약: 일간 상위 리포마다 오늘 왜 떴는지 한두 문장 요약
 - 급상승: 갑자기 별이 몰린 리포
 - 이번 주 키워드와 별을 많이 받은 계정 순위
 - 트렌딩 분야: 이번 주 상위 100개를 토픽별로 묶어서 보기

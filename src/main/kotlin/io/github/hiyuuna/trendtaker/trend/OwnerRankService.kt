@@ -15,7 +15,7 @@ class OwnerRankService(
     fun weekly(): OwnerRankResponse {
         val week = trendService.weeklyGains()
         if (week.gains.isEmpty()) return OwnerRankResponse(week.from, week.to)
-        val repos = repoRepository.findAllById(week.gains.map { it.repoId }).associateBy { it.id }
+        val repos = repoRepository.findOwnerRows(week.gains.map { it.repoId }).associateBy { it.id }
         val owned = week.gains.mapNotNull { gain ->
             repos[gain.repoId]?.let { OwnedRepo(it.fullName, it.ownerType, gain.stars, gain.gained) }
         }

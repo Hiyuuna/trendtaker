@@ -41,7 +41,7 @@ class LanguageTrendService(
     }
 
     private fun languageCounts(repoIds: List<Long>): Map<String, Int> =
-        repoRepository.findAllById(repoIds)
+        repoRepository.findFilterRows(repoIds)
             .mapNotNull { it.language }
             .groupingBy { it }
             .eachCount()

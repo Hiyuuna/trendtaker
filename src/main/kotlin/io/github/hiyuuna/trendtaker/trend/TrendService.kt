@@ -125,7 +125,8 @@ class TrendService(
     fun languages(limit: Int): List<LanguageCount> {
         val to = snapshotRepository.findLatestCapturedOn() ?: return emptyList()
         val repoIds = snapshotRepository.findByCapturedOn(to).map { it.repoId }
-        return repoRepository.findAllById(repoIds)
+        // 언어 개수만 세므로 리포 엔티티(토픽, 설명) 대신 필요한 칸만 읽는다.
+        return repoRepository.findFilterRows(repoIds)
             .mapNotNull { it.language }
             .groupingBy { it }
             .eachCount()

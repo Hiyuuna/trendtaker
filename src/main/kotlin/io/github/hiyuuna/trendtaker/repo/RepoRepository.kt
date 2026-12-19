@@ -18,6 +18,10 @@ interface RepoRepository : JpaRepository<Repo, Long> {
      */
     @Query("select r.id as id, r.language as language, r.createdAt as createdAt, r.pushedAt as pushedAt from Repo r where r.id in :ids")
     fun findFilterRows(@Param("ids") ids: Collection<Long>): List<RepoFilterRow>
+
+    // 주인별 순위는 이름과 주인 종류만 쓰므로, 주간 후보 리포 수천 개를 엔티티(토픽, 설명)로 읽지 않는다.
+    @Query("select r.id as id, r.fullName as fullName, r.ownerType as ownerType from Repo r where r.id in :ids")
+    fun findOwnerRows(@Param("ids") ids: Collection<Long>): List<RepoOwnerRow>
 }
 
 interface RepoFilterRow {
@@ -25,4 +29,10 @@ interface RepoFilterRow {
     val language: String?
     val createdAt: Instant
     val pushedAt: Instant?
+}
+
+interface RepoOwnerRow {
+    val id: Long
+    val fullName: String
+    val ownerType: String?
 }

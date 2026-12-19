@@ -109,11 +109,19 @@ class TrendClient(private val server: String) {
         }.body()
     }
 
-    suspend fun trending(limit: Int, date: String? = null): TrendResponse = request { client ->
-        client.get("$base/trending") {
-            parameter("limit", limit)
-            if (date != null) parameter("date", date)
-        }.body()
+    /**
+     * 서버는 요청 값마다 따로 캐시한다. 웹 첫 화면과 같은 limit(30)으로 물으면 이미 계산해 둔 캐시를 같이 쓰므로,
+     * 30개 이하는 30개를 받아 앞에서 자른다. 다른 limit으로 물으면 캐시가 비어 있어 처음부터 계산해야 한다.
+     */
+    suspend fun trending(limit: Int, date: String? = null): TrendResponse {
+        val asked = requestLimit(limit)
+        val response: TrendResponse = request { client ->
+            client.get("$base/trending") {
+                parameter("limit", asked)
+                if (date != null) parameter("date", date)
+            }.body()
+        }
+        return response.copy(items = response.items.take(limit))
     }
 
     suspend fun search(query: String, limit: Int, language: String? = null): SearchResponse = request { client ->
@@ -151,6 +159,11 @@ class TrendClient(private val server: String) {
         }
     }
 }
+
+/** 웹 첫 화면이 쓰는 순위 개수. 서버가 수집 뒤 이 값으로 캐시를 미리 채운다. */
+const val SHARED_TREND_LIMIT = 30
+
+fun requestLimit(limit: Int): Int = maxOf(limit, SHARED_TREND_LIMIT)
 
 private const val CONNECT_TIMEOUT_MS = 5_000L
 private const val REQUEST_TIMEOUT_MS = 15_000L

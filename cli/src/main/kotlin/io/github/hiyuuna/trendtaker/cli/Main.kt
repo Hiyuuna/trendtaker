@@ -39,11 +39,13 @@ class Trendtaker : CliktCommand(name = "trendtaker") {
     private fun showHome(server: String) {
         // 오늘의 리포와 순위를 동시에 물어봐서, 한쪽을 기다리는 동안 다른 쪽도 받는다.
         val client = TrendClient(server)
-        val (pick, trend) = runBlocking {
+        val (pick, trend, ai) = runBlocking {
             coroutineScope {
                 val pick = async { runCatching { client.picks(1).firstOrNull() } }
                 val trend = async { runCatching { client.trending(HOME_TOP) } }
-                pick.await() to trend.await()
+                // 요약은 덤이라 실패해도 화면은 그대로 보여 준다.
+                val ai = async { runCatching { client.aiSummaries() }.getOrNull() }
+                Triple(pick.await(), trend.await(), ai.await())
             }
         }
         if (pick.isFailure && trend.isFailure) {
@@ -55,6 +57,9 @@ class Trendtaker : CliktCommand(name = "trendtaker") {
         pick.onSuccess {
             if (it != null) {
                 terminal.println(pickCard(it, width))
+                summariesFor(it.pickedOn, ai)[it.fullName]?.let { summary ->
+                    terminal.println(aiSummaryBlock(listOf(it.fullName), mapOf(it.fullName to summary), width))
+                }
                 terminal.println()
             }
         }.onFailure { terminal.println(dimColor("오늘의 리포를 가져오지 못했습니다 (${it.message})")) }
@@ -62,9 +67,13 @@ class Trendtaker : CliktCommand(name = "trendtaker") {
             if (it.items.isNotEmpty()) {
                 terminal.println(dimColor("오늘 순위 상위 ${it.items.size}개 · ${it.from} → ${it.to}"))
                 terminal.println(trendTable(it.items, width))
+                aiSummaryBlock(it.items.map { item -> item.fullName }, summariesFor(it.to, ai), width)?.let { block ->
+                    terminal.println()
+                    terminal.println(block)
+                }
             }
         }.onFailure { terminal.println(dimColor("순위를 가져오지 못했습니다 (${it.message})")) }
-        terminal.println(dimColor("더 보기: trendtaker trending · trendtaker search <검색어> · trendtaker open"))
+        terminal.println(dimColor("더 보기: trendtaker trending · trendtaker streaks · trendtaker search <검색어> · trendtaker open"))
     }
 }
 
@@ -79,9 +88,16 @@ class Trending : CliktCommand(name = "trending") {
     private val server by serverOption()
 
     override fun run() {
-        val response = try {
-            runBlocking { TrendClient(server).trending(limit, date) }
-        } catch (e: Exception) {
+        val client = TrendClient(server)
+        val (result, ai) = runBlocking {
+            coroutineScope {
+                val trend = async { runCatching { client.trending(limit, date) } }
+                // AI 요약은 가장 최근 날 1~5위에만 있어서, 날짜를 고른 조회에서는 부르지 않는다.
+                val ai = async { if (date == null) runCatching { client.aiSummaries() }.getOrNull() else null }
+                trend.await() to ai.await()
+            }
+        }
+        val response = result.getOrElse { e ->
             throw CliktError("서버에서 순위를 가져오지 못했습니다: $server (${e.message})")
         }
 
@@ -90,8 +106,13 @@ class Trending : CliktCommand(name = "trending") {
             terminal.println(dimColor("아직 비교할 수집 기록이 없습니다."))
             return
         }
+        val width = terminal.size.width
         terminal.println(dimColor("${response.from} → ${response.to}"))
-        terminal.println(trendTable(response.items, terminal.size.width))
+        terminal.println(trendTable(response.items, width))
+        aiSummaryBlock(response.items.map { it.fullName }, summariesFor(response.to, ai), width)?.let {
+            terminal.println()
+            terminal.println(it)
+        }
     }
 }
 
@@ -132,9 +153,15 @@ class Today : CliktCommand(name = "today") {
     private val server by serverOption()
 
     override fun run() {
-        val picks = try {
-            runBlocking { TrendClient(server).picks(1) }
-        } catch (e: Exception) {
+        val client = TrendClient(server)
+        val (result, ai) = runBlocking {
+            coroutineScope {
+                val picks = async { runCatching { client.picks(1) } }
+                val ai = async { runCatching { client.aiSummaries() }.getOrNull() }
+                picks.await() to ai.await()
+            }
+        }
+        val picks = result.getOrElse { e ->
             throw CliktError("서버에서 오늘의 리포를 가져오지 못했습니다: $server (${e.message})")
         }
 
@@ -144,7 +171,38 @@ class Today : CliktCommand(name = "today") {
             terminal.println(dimColor("아직 고른 리포가 없습니다."))
             return
         }
-        terminal.println(pickCard(today, terminal.size.width))
+        val width = terminal.size.width
+        terminal.println(pickCard(today, width))
+        summariesFor(today.pickedOn, ai)[today.fullName]?.let {
+            terminal.println()
+            terminal.println(aiSummaryBlock(listOf(today.fullName), mapOf(today.fullName to it), width))
+        }
+    }
+}
+
+class Streaks : CliktCommand(name = "streaks") {
+
+    override fun help(context: Context) = "별 증가량 순위 Top 10, Top 100 안에 며칠 연속 든 리포를 보여 준다."
+
+    private val limit by option("--limit", help = "보여줄 리포 수").int().default(30)
+
+    private val server by serverOption()
+
+    override fun run() {
+        val response = try {
+            runBlocking { TrendClient(server).streaks() }
+        } catch (e: Exception) {
+            throw CliktError("서버에서 스트릭을 가져오지 못했습니다: $server (${e.message})")
+        }
+
+        val terminal = Terminal()
+        if (response.items.isEmpty()) {
+            terminal.println(dimColor("아직 5일 이상 이어진 스트릭이 없습니다."))
+            return
+        }
+        val shown = response.items.take(limit)
+        terminal.println(dimColor("${response.day} 기준 · 5일 이상 연속 · ${shown.size}개"))
+        terminal.println(streakTable(shown, terminal.size.width))
     }
 }
 
@@ -166,4 +224,4 @@ class Open : CliktCommand(name = "open") {
     }
 }
 
-fun main(args: Array<String>) = Trendtaker().subcommands(Trending(), Search(), Today(), Open()).main(args)
+fun main(args: Array<String>) = Trendtaker().subcommands(Trending(), Streaks(), Search(), Today(), Open()).main(args)

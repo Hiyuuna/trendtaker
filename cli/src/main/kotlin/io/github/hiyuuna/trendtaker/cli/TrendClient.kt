@@ -67,6 +67,37 @@ data class PickItem(
     val sponsors: Int? = null,
 )
 
+@Serializable
+data class StreakResponse(
+    val day: String? = null,
+    val items: List<StreakItem> = emptyList(),
+)
+
+/** tier는 TOP(상위 10위) 또는 RANK(상위 100위). 끝난 스트릭은 active가 false이고 며칠 동안 흐리게 남는다. */
+@Serializable
+data class StreakItem(
+    val fullName: String,
+    val tier: String,
+    val days: Int,
+    val startedOn: String,
+    val lastOn: String,
+    val active: Boolean,
+)
+
+@Serializable
+data class AiSummaryResponse(
+    val day: String? = null,
+    val model: String? = null,
+    val items: List<AiSummaryItem> = emptyList(),
+)
+
+@Serializable
+data class AiSummaryItem(
+    val fullName: String,
+    val summary: String,
+    val signals: List<String> = emptyList(),
+)
+
 /** 서버 API 클라이언트. 요청마다 연결을 새로 만들고 끝나면 닫는다. */
 class TrendClient(private val server: String) {
 
@@ -91,6 +122,14 @@ class TrendClient(private val server: String) {
             parameter("limit", limit)
             if (language != null) parameter("language", language)
         }.body()
+    }
+
+    suspend fun streaks(): StreakResponse = request { client ->
+        client.get("$base/trending/streaks").body()
+    }
+
+    suspend fun aiSummaries(): AiSummaryResponse = request { client ->
+        client.get("$base/ai/summaries").body()
     }
 
     private suspend fun <T> request(block: suspend (HttpClient) -> T): T {

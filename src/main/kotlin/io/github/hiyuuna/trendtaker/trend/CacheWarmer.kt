@@ -1,0 +1,41 @@
+package io.github.hiyuuna.trendtaker.trend
+
+import io.github.hiyuuna.trendtaker.collect.CollectFinishedEvent
+import org.slf4j.LoggerFactory
+import org.springframework.context.event.EventListener
+import org.springframework.stereotype.Component
+
+/**
+ * 수집이 끝나면 캐시가 통째로 비워진다. 그 뒤 첫 방문자가 순위 계산을 기다리지 않도록,
+ * 첫 화면이 부르는 요청을 서버가 먼저 한 번 계산해 캐시를 채워 둔다.
+ * 캐시 키가 요청 값으로 만들어지므로, 웹과 똑같은 값으로 컨트롤러를 거쳐 부른다.
+ */
+@Component
+class CacheWarmer(
+    private val trendController: TrendController,
+    private val streakService: StreakService,
+) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    @EventListener(CollectFinishedEvent::class)
+    fun onCollectFinished() {
+        // 웹 첫 화면: 일간, 별 증가순, 30개, 언어와 새 리포 필터 없음
+        warm("trending") { trendController.trending(WEB_LIMIT, null, "day", "gained", null, false) }
+        warm("streaks") { streakService.streaks() }
+    }
+
+    private fun warm(name: String, block: () -> Unit) {
+        val started = System.nanoTime()
+        try {
+            block()
+            log.info("{} cache warmed in {} ms", name, (System.nanoTime() - started) / 1_000_000)
+        } catch (e: Exception) {
+            // 미리 채우기가 실패해도 첫 요청이 계산하면 되니 다른 작업은 멈추지 않는다.
+            log.warn("{} cache warm-up failed: {}", name, e.message)
+        }
+    }
+
+    companion object {
+        const val WEB_LIMIT = 30
+    }
+}

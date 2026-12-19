@@ -25,7 +25,8 @@ class StreakService(
     @Value("\${streak.lookback-days:45}") private val lookbackDays: Long,
 ) {
 
-    @Cacheable(TrendCache.STREAKS)
+    // 캐시가 빈 순간 요청이 몰려도 무거운 쿼리는 한 번만 돌고, 나머지는 그 결과를 기다린다.
+    @Cacheable(TrendCache.STREAKS, sync = true)
     fun streaks(): StreakResponse {
         val latest = snapshotRepository.findLatestCapturedOn() ?: return StreakResponse(null, emptyList())
         val since = latest.minusDays(lookbackDays)

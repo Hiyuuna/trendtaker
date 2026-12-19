@@ -41,7 +41,7 @@ dependencies {
 	implementation("org.apache.lucene:lucene-core:10.6.0")
 	// 로그인 비밀번호 해시(Argon2id)만 쓴다. Spring Security 웹 설정은 넣지 않아서 기존 API 동작은 그대로다.
 	implementation("org.springframework.security:spring-security-crypto")
-	runtimeOnly("org.bouncycastle:bcprov-jdk18on:1.80")
+	runtimeOnly("org.bouncycastle:bcprov-jdk18on:1.85")
 }
 
 kotlin {

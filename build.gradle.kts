@@ -38,10 +38,10 @@ dependencies {
 	runtimeOnly("com.mysql:mysql-connector-j")
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
 	implementation("org.flywaydb:flyway-mysql")
-	implementation("org.apache.lucene:lucene-core:10.6.0")
+	implementation("org.apache.lucene:lucene-core:10.6.1")
 	// 로그인 비밀번호 해시(Argon2id)만 쓴다. Spring Security 웹 설정은 넣지 않아서 기존 API 동작은 그대로다.
 	implementation("org.springframework.security:spring-security-crypto")
-	runtimeOnly("org.bouncycastle:bcprov-jdk18on:1.85")
+	runtimeOnly("org.bouncycastle:bcprov-jdk18on:1.87")
 }
 
 kotlin {

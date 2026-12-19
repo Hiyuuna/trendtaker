@@ -14,6 +14,7 @@ class TrendService(
     private val repoRepository: RepoRepository,
     rankingStrategies: List<RankingStrategy>,
     private val trendCache: TrendCache,
+    private val rankingStore: RankingStore,
 ) {
     private val strategies = rankingStrategies.associateBy { it.sort }
 
@@ -168,17 +169,29 @@ class TrendService(
         language: String?,
         newOnly: Boolean,
     ): Ranking {
+        val candidates = candidates(to, from)
+        if (candidates.isEmpty()) return Ranking(emptyList(), compareBy<Gain> { it.repoId })
+        val gains = eligible(candidates, to, language, newOnly)
+        // 비교일 별 수는 지금 별에서 증가를 빼면 된다. 관심도 정렬만 이 값을 쓴다.
+        val context = RankingContext(from, to, candidates.associate { it.repoId to it.stars - it.gained })
+        return strategies.getValue(sort).rank(gains, context)
+    }
+
+    /** 구간의 후보는 저장해 둔 것을 먼저 읽고, 없으면 스냅샷으로 계산해 저장한다. */
+    private fun candidates(to: LocalDate, from: LocalDate): List<Gain> =
+        rankingStore.load(to, from) ?: computeCandidates(to, from).also { rankingStore.save(to, from, it) }
+
+    private fun computeCandidates(to: LocalDate, from: LocalDate): List<Gain> {
         val latest = snapshotRepository.findByCapturedOn(to)
-        if (latest.isEmpty()) return Ranking(emptyList(), compareBy<Gain> { it.repoId })
+        if (latest.isEmpty()) return emptyList()
         // 비교일에 찍힌 스냅샷은 날짜 하나로 바로 읽고, 그날 빠진 리포만 리포별 최신값을 찾는다.
-        // 예전에는 후보 전부에 리포별 최신 날짜를 찾는 하위 쿼리를 돌려서 수천 번 반복됐다.
         val before = HashMap<Long, RepoSnapshot>()
         snapshotRepository.findByCapturedOn(from).associateByTo(before) { it.repoId }
         val missing = latest.map { it.repoId }.filter { it !in before }
         if (missing.isNotEmpty()) {
             snapshotRepository.findLatestPerRepoAtOrBefore(missing, from).associateByTo(before) { it.repoId }
         }
-        val candidates = latest.mapNotNull { now ->
+        return latest.mapNotNull { now ->
             before[now.repoId]?.let { then ->
                 Gain(
                     now.repoId, now.stars, now.stars - then.stars, now.forks - then.forks,
@@ -186,9 +199,17 @@ class TrendService(
                 )
             }
         }
-        val gains = eligible(candidates, to, language, newOnly)
-        val context = RankingContext(from, to, before.mapValues { it.value.stars })
-        return strategies.getValue(sort).rank(gains, context)
+    }
+
+    /** 수집이 끝난 뒤 일간(오늘, 이전 순위 비교용 어제), 주간, 월간 후보를 미리 계산해 저장한다. */
+    fun precompute() {
+        val to = latestDayUpTo(null) ?: return
+        for (period in TrendPeriod.entries) {
+            val from = baselineDay(to, period) ?: continue
+            candidates(to, from)
+            baselineDay(from, period)?.let { candidates(from, it) }
+        }
+        rankingStore.prune(to.minusDays(STORE_KEEP_DAYS))
     }
 
     private fun watchersGained(now: Int?, then: Int?): Int? =
@@ -236,6 +257,8 @@ class TrendService(
     companion object {
         const val MAX_LIMIT = 100
         const val PUSH_WINDOW_DAYS = 90L
+        // 리포 상세의 30일 일간 순위까지 저장분으로 읽도록 그보다 조금 넉넉히 둔다.
+        private const val STORE_KEEP_DAYS = 40L
         const val NEW_REPO_DAYS = 30L
     }
 }

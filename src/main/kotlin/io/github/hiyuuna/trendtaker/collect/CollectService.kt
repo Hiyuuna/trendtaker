@@ -10,6 +10,7 @@ import io.github.hiyuuna.trendtaker.repo.Repo
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshot
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
+import io.github.hiyuuna.trendtaker.trend.RankingStore
 import io.github.hiyuuna.trendtaker.trend.TrendCache
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
@@ -52,6 +53,7 @@ class CollectService(
     private val collectRunRepository: CollectRunRepository,
     private val collectFailureRepository: CollectFailureRepository,
     private val trendCache: TrendCache,
+    private val rankingStore: RankingStore,
     private val slackNotifier: SlackNotifier,
     private val dailyPickService: DailyPickService,
     private val eventPublisher: ApplicationEventPublisher,
@@ -99,7 +101,8 @@ class CollectService(
             finish(run, result)
             report(result, Duration.ofNanos(System.nanoTime() - startedNanos))
             deleteOldFailures(now)
-            // 수집 전 순위가 캐시에 남아 있으면 오늘의 리포를 옛 순위로 고를 수 있어서, 고르기 전에 비운다.
+            // 수집 전 순위가 캐시나 저장분에 남아 있으면 오늘의 리포를 옛 순위로 고를 수 있어서, 고르기 전에 비운다.
+            rankingStore.forgetDay(today)
             trendCache.evictAll()
             pickIfReliable(result, now)
             return result
@@ -113,6 +116,7 @@ class CollectService(
             slackNotifier.alert("수집 실패: ${run.error}")
             throw e
         } finally {
+            rankingStore.forgetDay(LocalDate.ofInstant(now, ZoneOffset.UTC))
             trendCache.evictAll()
         }
     }

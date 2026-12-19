@@ -3,6 +3,7 @@ package io.github.hiyuuna.trendtaker.trend
 import io.github.hiyuuna.trendtaker.collect.CollectFinishedEvent
 import org.slf4j.LoggerFactory
 import org.springframework.context.event.EventListener
+import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Component
 
 /**
@@ -18,7 +19,9 @@ class CacheWarmer(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
+    // 순위 후보 저장(RankingPrecomputer)이 먼저 끝난 뒤 저장분을 읽어 캐시를 채운다.
     @EventListener(CollectFinishedEvent::class)
+    @Order(10)
     fun onCollectFinished() {
         // 웹 첫 화면: 일간, 별 증가순, 30개, 언어와 새 리포 필터 없음
         warm("trending") { trendController.trending(WEB_LIMIT, null, "day", "gained", null, false) }

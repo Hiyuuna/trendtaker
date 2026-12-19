@@ -77,14 +77,17 @@ interface RepoSnapshotRepository : JpaRepository<RepoSnapshot, Long> {
     @Query("select max(s.capturedOn) from RepoSnapshot s where s.capturedOn <= :day")
     fun findLatestCapturedOnAtOrBefore(@Param("day") day: LocalDate): LocalDate?
 
+    // 리포마다 하위 쿼리를 돌리던 것을, 리포별 최신 날짜를 한 번에 묶어 구한 뒤 붙이는 방식으로 바꿨다.
     @Query(
-        """
-        select s from RepoSnapshot s
-        where s.repoId in :repoIds
-          and s.capturedOn = (
-            select max(s2.capturedOn) from RepoSnapshot s2
-            where s2.repoId = s.repoId and s2.capturedOn <= :day
-          )
+        nativeQuery = true,
+        value = """
+        SELECT s.* FROM repo_snapshots s
+        JOIN (
+          SELECT repo_id, MAX(captured_on) AS day
+          FROM repo_snapshots
+          WHERE repo_id IN (:repoIds) AND captured_on <= :day
+          GROUP BY repo_id
+        ) m ON s.repo_id = m.repo_id AND s.captured_on = m.day
         """,
     )
     fun findLatestPerRepoAtOrBefore(

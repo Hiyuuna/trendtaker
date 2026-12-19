@@ -3,6 +3,7 @@ package io.github.hiyuuna.trendtaker.repo
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import java.time.Instant
 
 interface RepoRepository : JpaRepository<Repo, Long> {
     fun findFirstByFullNameIgnoreCaseOrderByUpdatedAtDesc(fullName: String): Repo?
@@ -10,4 +11,18 @@ interface RepoRepository : JpaRepository<Repo, Long> {
     /** 이름은 소문자로 넘긴다. GitHub 이름은 대소문자를 구분하지 않는다. */
     @Query("select r from Repo r where lower(r.fullName) in :names")
     fun findAllByLowerFullNameIn(@Param("names") names: Collection<String>): List<Repo>
+
+    /**
+     * 순위 후보를 거를 때 쓰는 네 칸만 읽는다. Repo를 통째로 읽으면 토픽(EAGER)과 설명까지 같이 불러와서,
+     * 후보 수천 개를 거를 때마다 repo_topics 수만 행을 읽었다.
+     */
+    @Query("select r.id as id, r.language as language, r.createdAt as createdAt, r.pushedAt as pushedAt from Repo r where r.id in :ids")
+    fun findFilterRows(@Param("ids") ids: Collection<Long>): List<RepoFilterRow>
+}
+
+interface RepoFilterRow {
+    val id: Long
+    val language: String?
+    val createdAt: Instant
+    val pushedAt: Instant?
 }

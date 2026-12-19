@@ -1,6 +1,7 @@
 package io.github.hiyuuna.trendtaker.trend
 
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
+import io.github.hiyuuna.trendtaker.repo.RepoSnapshot
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
@@ -142,8 +143,14 @@ class TrendService(
     ): Ranking {
         val latest = snapshotRepository.findByCapturedOn(to)
         if (latest.isEmpty()) return Ranking(emptyList(), compareBy<Gain> { it.repoId })
-        val before = snapshotRepository.findLatestPerRepoAtOrBefore(latest.map { it.repoId }, from)
-            .associateBy { it.repoId }
+        // 비교일에 찍힌 스냅샷은 날짜 하나로 바로 읽고, 그날 빠진 리포만 리포별 최신값을 찾는다.
+        // 예전에는 후보 전부에 리포별 최신 날짜를 찾는 하위 쿼리를 돌려서 수천 번 반복됐다.
+        val before = HashMap<Long, RepoSnapshot>()
+        snapshotRepository.findByCapturedOn(from).associateByTo(before) { it.repoId }
+        val missing = latest.map { it.repoId }.filter { it !in before }
+        if (missing.isNotEmpty()) {
+            snapshotRepository.findLatestPerRepoAtOrBefore(missing, from).associateByTo(before) { it.repoId }
+        }
         val candidates = latest.mapNotNull { now ->
             before[now.repoId]?.let { then ->
                 Gain(
@@ -165,7 +172,7 @@ class TrendService(
         val cutoff = to.minusDays(PUSH_WINDOW_DAYS).atStartOfDay().toInstant(ZoneOffset.UTC)
         // 신생 리포: 기준일로부터 NEW_REPO_DAYS 안에 만들어진 리포만 남긴다.
         val createdCutoff = to.minusDays(NEW_REPO_DAYS).atStartOfDay().toInstant(ZoneOffset.UTC)
-        val repos = repoRepository.findAllById(gains.map { it.repoId }).associateBy { it.id }
+        val repos = repoRepository.findFilterRows(gains.map { it.repoId }).associateBy { it.id }
         return gains.filter { gain ->
             val repo = repos[gain.repoId]
             val pushed = repo?.pushedAt?.let { it >= cutoff } ?: true

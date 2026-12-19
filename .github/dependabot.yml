@@ -46,10 +46,10 @@ updates:
   - package-ecosystem: docker
     directory: "/"
     schedule:
-      interval: monthly
+      interval: weekly
       timezone: Asia/Seoul
     cooldown:
-      default-days: 7
+      default-days: 3
     labels:
       - dependencies
     ignore:

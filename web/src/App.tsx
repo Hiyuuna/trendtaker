@@ -162,6 +162,19 @@ function rankChange(item: TrendItem, compared: boolean) {
   return <span className="change same">–</span>
 }
 
+// 보조 정보는 실패하면 5초, 15초 뒤에 다시 불러온다.
+const RETRY_DELAYS_MS = [5_000, 15_000]
+
+function withRetry<T>(load: () => Promise<T>, delays: number[] = RETRY_DELAYS_MS): Promise<T> {
+  return load().catch((error: unknown) => {
+    const [wait, ...rest] = delays
+    if (wait === undefined) throw error
+    return new Promise<T>((resolve, reject) => {
+      setTimeout(() => withRetry(load, rest).then(resolve, reject), wait)
+    })
+  })
+}
+
 function App() {
   const onlineNow = useOnline()
   const { lang, setLang, locale, t } = useT()
@@ -207,16 +220,16 @@ function App() {
       .then(setPicks)
       .catch((e: Error) => setPicksError(e.message))
     // 키워드는 보조 정보라, 불러오지 못하면 그 칸만 보여 주지 않는다.
-    fetchTopics()
+    withRetry(fetchTopics)
       .then((result) => setKeywords(result.keywords ?? []))
       .catch(() => setKeywords([]))
-    fetchOwners()
+    withRetry(fetchOwners)
       .then(setOwners)
       .catch(() => setOwners(null))
-    fetchAiSummaries()
+    withRetry(fetchAiSummaries)
       .then((result) => setAiSummaries(new Map(result.items.map((item) => [item.fullName, item.summary]))))
       .catch(() => setAiSummaries(new Map()))
-    fetchStreaks()
+    withRetry(fetchStreaks)
       .then((result) => setStreaks(new Map(result.items.map((item) => [item.fullName, item]))))
       .catch(() => setStreaks(new Map()))
   }, [])

@@ -10,6 +10,7 @@ import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import io.github.hiyuuna.trendtaker.trend.TrendPeriod
 import io.github.hiyuuna.trendtaker.trend.TrendService
 import org.slf4j.LoggerFactory
+import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Service
 import tools.jackson.databind.json.JsonMapper
@@ -37,7 +38,8 @@ class AiSummaryService(
     private val mapper = JsonMapper.builder().build()
 
     // 재수집이 끝날 때도 불리지만, 이미 요약한 리포는 건너뛰어서 같은 날 두 번 돈을 쓰지 않는다.
-    @EventListener(CollectFinishedEvent::class)
+    // 앱이 켜질 때도 한 번 불러서, 배포나 재시작으로 그날 수집 뒤 요약을 놓쳤으면 바로 채운다.
+    @EventListener(ApplicationReadyEvent::class, CollectFinishedEvent::class)
     fun onCollectFinished() {
         generateSafely()
     }

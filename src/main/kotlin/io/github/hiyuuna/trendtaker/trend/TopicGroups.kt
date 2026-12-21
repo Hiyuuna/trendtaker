@@ -57,6 +57,9 @@ data class RankedRepo(
  *    절반 이하로 붙은 토픽은 그 주에 실제로 뜨는 분야일 수 있어서 남긴다.
  * 2. 리포 하나는 한 그룹에만 넣는다. 아직 그룹이 없는 리포를 가장 많이 덮는 토픽부터 하나씩 그룹으로 만든다(탐욕 방식).
  *    큰 그룹이 다른 분야를 삼킬 수 없어서 상위권에 있는 분야가 각자 그룹으로 나온다.
+ *
+ * 탐욕 방식은 토픽 글자가 다르면 다른 분야로 봐서, agent, agents, ai-agents처럼 같은 뜻인 토픽이 여러 그룹으로 쪼개졌다.
+ * 그래서 묶기 전에 같은 뜻으로 쓰인 토픽을 한 이름으로 합친다(mergedNames). 그룹과 키워드 순위가 같은 이름을 쓴다.
  */
 object TopicGroups {
     const val SHOWN_TOPICS = 3
@@ -74,6 +77,21 @@ object TopicGroups {
         "ai", "artificial-intelligence", "machine-learning", "deep-learning", "llm", "llms", "genai", "generative-ai",
     )
 
+    // 줄임말과 풀어 쓴 이름처럼 글자 규칙으로는 알 수 없는 같은 뜻 토픽. 왼쪽을 오른쪽 이름으로 본다.
+    private val ALIASES = mapOf(
+        "retrieval-augmented-generation" to "rag",
+        "model-context-protocol" to "mcp",
+        "large-language-model" to "llm",
+        "large-language-models" to "llm",
+        "k8s" to "kubernetes",
+        "golang" to "go",
+        "js" to "javascript",
+        "ts" to "typescript",
+        "reactjs" to "react",
+        "vuejs" to "vue",
+        "node" to "nodejs",
+    )
+
     fun group(repos: List<RankedRepo>, maxGroups: Int = MAX_GROUPS): List<TopicGroup> {
         val topicSets = meaningful(repos.map { it.topics })
 
@@ -89,12 +107,56 @@ object TopicGroups {
     }
 
     /** 분야를 가르지 못하는 토픽을 뺀, 리포마다의 토픽 집합. 그룹과 키워드 순위가 같은 기준을 쓴다. */
-    fun meaningful(topicLists: List<List<String>>): List<Set<String>> {
-        val raw = topicLists.map { topics ->
-            topics.map { it.lowercase() }.filterNot { t -> t in IGNORED || IGNORED_PREFIXES.any { t.startsWith(it) } }.toSet()
-        }
+    fun meaningful(
+        topicLists: List<List<String>>,
+        names: Map<String, String> = mergedNames(topicLists),
+    ): List<Set<String>> {
+        val raw = topicLists.map { topics -> clean(topics).map { names[it] ?: it }.toSet() }
         val generic = genericTopics(raw)
         return raw.map { it - generic }
+    }
+
+    /**
+     * 같은 뜻으로 쓰인 토픽을 한 이름으로 합치는 표(토픽 -> 대표 이름). 합쳐지는 토픽만 들어 있다.
+     * 복수형(agent, agents), 붙임표 차이(self-hosted, selfhosted), 앞에 ai-가 붙은 것(ai-agents)을 같은 토픽으로 본다.
+     * 실제로 같이 나온 토픽끼리만 합치므로, kubernetes처럼 s로 끝나도 짝이 없으면 그대로다.
+     * 대표 이름은 이번 주에 가장 많은 리포에 붙은 표기다. 지난주 목록을 같이 주면 지난주에만 있는 표기도 같은 이름으로 모여서
+     * 지난주와 비교할 때 이름이 어긋나지 않는다.
+     */
+    fun mergedNames(current: List<List<String>>, previous: List<List<String>> = emptyList()): Map<String, String> {
+        val now = repoCounts(current)
+        val before = repoCounts(previous)
+        return (now.keys + before.keys).groupBy { mergeKey(it) }.values
+            .filter { it.size > 1 }
+            .flatMap { same ->
+                val name = same.sortedWith(
+                    compareByDescending<String> { now[it] ?: 0 }
+                        .thenByDescending { before[it] ?: 0 }
+                        .thenBy { it.length }
+                        .thenBy { it },
+                ).first()
+                same.map { it to name }
+            }
+            .toMap()
+    }
+
+    /** 토픽 하나를 그룹, 키워드와 같은 이름으로 바꾼다. 그룹 이름으로 리포 수를 셀 때 쓴다. */
+    fun nameOf(topic: String, names: Map<String, String>): String =
+        topic.lowercase().let { ALIASES[it] ?: it }.let { names[it] ?: it }
+
+    /** 소문자로 바꾸고 줄임말을 맞춘 뒤, 분야와 상관없는 토픽을 뺀다. */
+    private fun clean(topics: List<String>): List<String> =
+        topics.map { topic -> topic.lowercase().let { ALIASES[it] ?: it } }
+            .filterNot { t -> t in IGNORED || IGNORED_PREFIXES.any { t.startsWith(it) } }
+
+    private fun repoCounts(topicLists: List<List<String>>): Map<String, Int> =
+        topicLists.flatMap { clean(it).distinct() }.groupingBy { it }.eachCount()
+
+    /** 이 값이 같은 토픽끼리 합친다. 앞의 ai-, 붙임표와 밑줄, 끝의 복수형 s를 뺀 글자다. */
+    private fun mergeKey(topic: String): String {
+        val joined = topic.removePrefix("ai-").ifEmpty { topic }.replace("-", "").replace("_", "")
+        // ios, css 같은 짧은 이름과 express처럼 ss로 끝나는 이름은 복수형이 아니다.
+        return if (joined.length > 3 && joined.endsWith("s") && !joined.endsWith("ss")) joined.dropLast(1) else joined
     }
 
     /**
@@ -107,9 +169,10 @@ object TopicGroups {
         previous: List<List<String>>? = null,
         limit: Int = MAX_KEYWORDS,
     ): List<TopicKeyword> {
-        val previousCounts = previous?.let { keywordCounts(it) }
+        val names = mergedNames(current, previous.orEmpty())
+        val previousCounts = previous?.let { keywordCounts(it, names) }
         val previousRanks = previousCounts?.let { counts -> ranked(counts).withIndex().associate { it.value.key to it.index + 1 } }
-        return ranked(keywordCounts(current)).take(limit).mapIndexed { index, (name, count) ->
+        return ranked(keywordCounts(current, names)).take(limit).mapIndexed { index, (name, count) ->
             TopicKeyword(
                 rank = index + 1,
                 name = name,
@@ -120,8 +183,8 @@ object TopicGroups {
         }
     }
 
-    private fun keywordCounts(topicLists: List<List<String>>): Map<String, Int> =
-        meaningful(topicLists).flatten().groupingBy { it }.eachCount()
+    private fun keywordCounts(topicLists: List<List<String>>, names: Map<String, String>): Map<String, Int> =
+        meaningful(topicLists, names).flatten().groupingBy { it }.eachCount()
 
     private fun ranked(counts: Map<String, Int>): List<Map.Entry<String, Int>> =
         counts.entries

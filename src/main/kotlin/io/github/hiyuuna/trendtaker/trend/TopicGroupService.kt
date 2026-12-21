@@ -20,8 +20,10 @@ class TopicGroupService(
         val previous = top.from?.let { trendService.topRepoIdsBefore(TrendService.MAX_LIMIT, TrendPeriod.WEEK, it) }
             ?.takeIf { it.from != null }
         val previousTopics = previous?.let { p -> repoRepository.findAllById(p.repoIds).map { it.topics } }
-        val currentCounts = topicCounts(ranked.map { it.topics })
-        val previousCounts = previousTopics?.let { topicCounts(it) }
+        // 그룹 이름은 같은 뜻 토픽을 합친 이름이라, 리포 수도 같은 이름으로 모아서 센다.
+        val names = TopicGroups.mergedNames(ranked.map { it.topics }, previousTopics.orEmpty())
+        val currentCounts = topicCounts(ranked.map { it.topics }, names)
+        val previousCounts = previousTopics?.let { topicCounts(it, names) }
         val groups = TopicGroups.group(ranked).map { group ->
             group.copy(
                 topicRepos = currentCounts[group.name] ?: 0,
@@ -32,8 +34,8 @@ class TopicGroupService(
         return TopicGroupResponse(top.from, top.to, groups, previous?.from, previous?.to, keywords)
     }
 
-    private fun topicCounts(topicLists: List<List<String>>): Map<String, Int> =
-        topicLists.flatMap { topics -> topics.map { it.lowercase() }.distinct() }
+    private fun topicCounts(topicLists: List<List<String>>, names: Map<String, String>): Map<String, Int> =
+        topicLists.flatMap { topics -> topics.map { TopicGroups.nameOf(it, names) }.distinct() }
             .groupingBy { it }
             .eachCount()
 }

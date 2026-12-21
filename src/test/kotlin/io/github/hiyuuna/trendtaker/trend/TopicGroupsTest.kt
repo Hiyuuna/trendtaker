@@ -177,4 +177,74 @@ class TopicGroupsTest {
         assertEquals(TopicGroups.MAX_KEYWORDS, keywords.size)
         assertEquals("topic-01", keywords.first().name)
     }
+
+    @Test
+    fun sameMeaningTopicsFormOneGroup() {
+        val repos = listOf(
+            repo(1, "agents", "python"),
+            repo(2, "agent"),
+            repo(3, "ai-agents"),
+            repo(4, "agents"),
+            repo(5, "game"),
+        )
+
+        val groups = TopicGroups.group(repos)
+
+        // 표기가 셋으로 갈려도 한 그룹이고, 이름은 가장 많이 쓰인 표기다.
+        assertEquals(1, groups.size)
+        assertEquals("agents", groups[0].name)
+        assertEquals(listOf(1, 2, 3, 4), groups[0].repos.map { it.rank })
+    }
+
+    @Test
+    fun hyphenVariantsAndKnownAliasesAreMerged() {
+        val repos = listOf(
+            repo(1, "self-hosted"),
+            repo(2, "selfhosted"),
+            repo(3, "rag"),
+            repo(4, "retrieval-augmented-generation"),
+            repo(5, "RAG"),
+        )
+
+        val groups = TopicGroups.group(repos)
+
+        // 표기별 리포 수가 같으면 짧은 표기가 이름이 된다.
+        assertEquals(listOf("rag", "selfhosted"), groups.map { it.name })
+        assertEquals(listOf(3, 4, 5), groups[0].repos.map { it.rank })
+        assertEquals(listOf(1, 2), groups[1].repos.map { it.rank })
+    }
+
+    @Test
+    fun topicsWithoutAPairKeepTheirName() {
+        val repos = listOf(
+            repo(1, "kubernetes", "ios"),
+            repo(2, "kubernetes", "io"),
+            repo(3, "express", "expres"),
+        )
+
+        // s로 끝나도 짝이 없으면 그대로고, ios와 io, express와 expres는 복수형 관계가 아니라 합치지 않는다.
+        assertTrue(TopicGroups.mergedNames(repos.map { it.topics }).isEmpty())
+        assertEquals(listOf("kubernetes"), TopicGroups.group(repos).map { it.name })
+    }
+
+    @Test
+    fun keywordsCountMergedTopicsAndCompareWithLastWeekUnderTheSameName() {
+        val current = listOf(
+            listOf("agents"),
+            listOf("agents", "agent"),
+            listOf("ai-agents"),
+            listOf("rust"),
+            listOf("rust"),
+        )
+        // 지난주에는 단수 표기만 있었다. 이름이 달라도 같은 키워드로 비교한다.
+        val previous = listOf(listOf("agent"), listOf("agent"), listOf("rust"), listOf("rust"))
+
+        val keywords = TopicGroups.keywords(current, previous)
+
+        assertEquals(listOf("agents", "rust"), keywords.map { it.name })
+        // 한 리포에 두 표기가 같이 있어도 한 번만 센다.
+        assertEquals(listOf(3, 2), keywords.map { it.repos })
+        assertEquals(listOf(2, 2), keywords.map { it.previousRepos })
+        assertEquals(listOf(1, 2), keywords.map { it.previousRank })
+    }
 }

@@ -7,6 +7,12 @@ APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 STATE_DIR=${STATE_DIR:-/var/lib/trendtaker-watchdog}
 DISK_LIMIT=${DISK_LIMIT:-85}
 STATUS_URL=${STATUS_URL:-http://localhost:8080/status}
+# 메모리 기준. 여유 메모리(MB), 스왑 사용률(%), 스왑에서 읽어 오는 속도(초당 쪽 수, 한 쪽은 4KB).
+MEM_LIMIT=${MEM_LIMIT:-50}
+SWAP_LIMIT=${SWAP_LIMIT:-80}
+SWAPIN_LIMIT=${SWAPIN_LIMIT:-100}
+MEMINFO=${MEMINFO:-/proc/meminfo}
+VMSTAT=${VMSTAT:-/proc/vmstat}
 
 log() { echo "$(date -u +%FT%TZ) $*"; }
 source "$APP_DIR/deploy/notify.sh"
@@ -53,3 +59,37 @@ usage=$(df -P / | awk 'NR == 2 { sub("%", "", $5); print $5 }')
 disk=0
 (( usage >= DISK_LIMIT )) && disk=1
 check disk "$disk" 1 "디스크 사용량 ${usage}% (기준 ${DISK_LIMIT}%)" "디스크 사용량 ${usage}%로 내려옴"
+
+# 메모리. 스왑 사용량은 한 번 밀려난 뒤 안 쓰여도 그대로 남아서, 그 숫자만으로는 지금 느린지 알 수 없다.
+# 그래서 스왑에서 다시 읽어 오는 속도(pswpin 증가량)를 같이 본다. 이 값이 이어서 높으면 디스크를 기다리느라 응답이 느려진 상태다.
+mem_available=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' "$MEMINFO" 2> /dev/null)
+swap_pct=$(awk '/^SwapTotal:/ { t = $2 } /^SwapFree:/ { f = $2 } END { print (t > 0) ? int((t - f) * 100 / t) : 0 }' "$MEMINFO" 2> /dev/null)
+swapin_total=$(awk '$1 == "pswpin" { print $2 }' "$VMSTAT" 2> /dev/null)
+mem_available=${mem_available:-0}
+swap_pct=${swap_pct:-0}
+swapin_total=${swapin_total:-0}
+
+# 지난번에 본 누적값과 시각으로 그 사이의 초당 평균을 구한다. 처음이거나 재부팅으로 누적값이 줄었으면 0으로 본다.
+now=$(date +%s)
+swapin_rate=0
+if [[ -f "$STATE_DIR/pswpin.last" ]]; then
+    read -r last_total last_at < "$STATE_DIR/pswpin.last"
+    if (( swapin_total >= last_total && now > last_at )); then
+        swapin_rate=$(( (swapin_total - last_total) / (now - last_at) ))
+    fi
+fi
+echo "$swapin_total $now" > "$STATE_DIR/pswpin.last"
+log "memory: available ${mem_available}MB, swap used ${swap_pct}%, swap-in ${swapin_rate} pages/s"
+
+low=0
+(( mem_available < MEM_LIMIT )) && low=1
+check memory "$low" 2 "메모리 부족: 여유 ${mem_available}MB가 20분째 기준(${MEM_LIMIT}MB) 아래" "메모리 여유 회복: ${mem_available}MB"
+
+swap=0
+(( swap_pct >= SWAP_LIMIT )) && swap=1
+check swap "$swap" 1 "스왑 사용률 ${swap_pct}% (기준 ${SWAP_LIMIT}%)" "스왑 사용률 ${swap_pct}%로 내려옴"
+
+# 배포나 수집 때 잠깐 몰리는 건 정상이라, 두 번 연속(약 20분) 높을 때만 알린다.
+thrash=0
+(( swapin_rate >= SWAPIN_LIMIT )) && thrash=1
+check swapin "$thrash" 2 "스왑 읽기가 20분째 초당 ${swapin_rate}쪽 (기준 ${SWAPIN_LIMIT}쪽), 응답이 느려질 수 있음" "스왑 읽기 진정: 초당 ${swapin_rate}쪽"

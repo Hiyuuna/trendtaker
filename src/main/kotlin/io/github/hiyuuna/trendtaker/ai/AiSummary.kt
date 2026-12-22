@@ -36,4 +36,12 @@ interface AiSummaryRepository : JpaRepository<AiSummary, Long> {
     fun findAllBySummarizedOn(summarizedOn: LocalDate): List<AiSummary>
 
     fun findTopByOrderBySummarizedOnDesc(): AiSummary?
+
+    /** 이 리포의 지난 요약 중 가장 최근 것. 정해 둔 "이유 없음" 문장은 summary 인자로 넘겨 건너뛴다. */
+    fun findTopByRepoIdAndSummarizedOnBetweenAndSummaryNotOrderBySummarizedOnDesc(
+        repoId: Long,
+        from: LocalDate,
+        to: LocalDate,
+        summary: String,
+    ): AiSummary?
 }

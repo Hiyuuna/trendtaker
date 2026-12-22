@@ -7,6 +7,7 @@ import io.github.hiyuuna.trendtaker.pick.DailyPickService
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshot
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
+import io.github.hiyuuna.trendtaker.trend.StreakService
 import io.github.hiyuuna.trendtaker.trend.TrendPeriod
 import io.github.hiyuuna.trendtaker.trend.TrendService
 import org.slf4j.LoggerFactory
@@ -23,6 +24,9 @@ import java.time.temporal.ChronoUnit
  * 수집이 끝나면 일간 1~5위와 오늘의 리포가 왜 떴는지 AI로 한 번에 요약해 저장한다.
  * 리포마다 따로 부르지 않고 하루 한 번 묶어서 보내 비용과 요청 한도 걱정을 줄인다.
  * 실패하면 한 번 더, 그래도 안 되면 예비 모델로 부르고, 끝내 안 되면 그날은 요약 없이 숫자만 보여 준다.
+ *
+ * 며칠 연속 오르는 리포는 평소 값도 따라 올라 배율이 평범해져서, 둘째 날부터 "이유 없음"으로 끊기곤 했다.
+ * 그래서 지난 요약(며칠 전 판단인지와 함께), 전날 증가량, 연속 상위권 일수를 같이 넘겨 흐름을 이어 쓰게 한다.
  */
 @Service
 class AiSummaryService(
@@ -33,6 +37,7 @@ class AiSummaryService(
     private val pickRepository: DailyPickRepository,
     private val gitHubClient: GitHubClient,
     private val summaryRepository: AiSummaryRepository,
+    private val streakService: StreakService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val mapper = JsonMapper.builder().build()
@@ -68,13 +73,17 @@ class AiSummaryService(
         // 영어 칸이 비어 있는(null) 예전 요약은 한 번 다시 만들어 영어를 채운다.
         // 다시 만들었는데도 영어가 안 나오면 빈 문자열로 남겨, 같은 날 AI를 계속 부르지 않는다.
         val existing = summaryRepository.findAllBySummarizedOn(day).associateBy { it.repoId }
-        val done = existing.values.filter { it.summaryEn != null }.mapTo(HashSet()) { it.repoId }
+        // "이유 없음"으로 저장된 요약도 다시 만든다. 설명이나 README가 있으면 소개와 숫자는 쓸 수 있다.
+        val done = existing.values
+            .filter { it.summaryEn != null && it.summary != SummaryPrompt.NO_CLEAR_REASON }
+            .mapTo(HashSet()) { it.repoId }
         val pending = targets.keys.filter { it !in done }.take(MAX_TARGETS)
         if (pending.isEmpty()) return 0
 
         val ranks = top.repoIds.withIndex().associate { (index, id) -> id to index + 1 }
         val pickedIds = picks.mapTo(HashSet()) { it.repoId }
-        val built = pending.mapNotNull { id -> signalsOf(id, day, from, ranks[id], id in pickedIds)?.let { id to it } }
+        val streaks = activeStreaks()
+        val built = pending.mapNotNull { id -> signalsOf(id, day, from, ranks[id], id in pickedIds, streaks)?.let { id to it } }
         if (built.isEmpty()) return 0
         val signals = built.map { it.second }
         val idByName = built.associate { (id, signal) -> signal.repo to id }
@@ -111,11 +120,12 @@ class AiSummaryService(
     /** 메인 모델로 두 번, 그래도 안 되면 예비 모델로 한 번. 검사를 통과한 요약이 하나라도 나오면 그 결과를 쓴다. */
     private fun ask(signals: List<RepoSignals>): Pair<String, List<SummaryLine>>? {
         val expected = signals.mapTo(HashSet()) { it.repo }
+        val describable = signals.filter { it.describable }.mapTo(HashSet()) { it.repo }
         val user = SummaryPrompt.user(signals, mapper)
         val models = listOf(aiChatClient.model, aiChatClient.model, aiChatClient.fallbackModel).filter { it.isNotBlank() }
         for (model in models) {
             try {
-                val lines = SummaryPrompt.parse(aiChatClient.complete(model, SummaryPrompt.SYSTEM, user), expected, mapper)
+                val lines = SummaryPrompt.parse(aiChatClient.complete(model, SummaryPrompt.SYSTEM, user), expected, mapper, describable)
                 if (lines.isNotEmpty()) return model to lines
                 log.warn("ai summary from {} had no valid lines", model)
             } catch (e: Exception) {
@@ -125,7 +135,32 @@ class AiSummaryService(
         return null
     }
 
-    private fun signalsOf(repoId: Long, day: LocalDate, from: LocalDate, dailyRank: Int?, picked: Boolean): RepoSignals? {
+    /** 아직 이어지는 연속 상위권 일수(리포 이름 -> 일수). 배지 계산이 실패해도 요약은 계속 만든다. */
+    private fun activeStreaks(): Map<String, Int> =
+        try {
+            streakService.streaks().items.filter { it.active }.associate { it.fullName to it.days }
+        } catch (e: Exception) {
+            log.warn("streaks for ai summary failed: {}", e.message)
+            emptyMap()
+        }
+
+    /** 전날 하루 동안 늘어난 별. 전날과 그 전날 스냅샷이 딱 하루 차이일 때만 "전날 증가"라고 부를 수 있다. */
+    private fun gainedPreviousDay(repoId: Long, prev: RepoSnapshot?): Int? {
+        if (prev == null) return null
+        val before = snapshotRepository.findTopByRepoIdAndCapturedOnLessThanEqualOrderByCapturedOnDesc(repoId, prev.capturedOn.minusDays(1))
+            ?: return null
+        if (ChronoUnit.DAYS.between(before.capturedOn, prev.capturedOn) != 1L) return null
+        return prev.stars - before.stars
+    }
+
+    private fun signalsOf(
+        repoId: Long,
+        day: LocalDate,
+        from: LocalDate,
+        dailyRank: Int?,
+        picked: Boolean,
+        streaks: Map<String, Int>,
+    ): RepoSignals? {
         val repo = repoRepository.findById(repoId).orElse(null) ?: return null
         val now = snapshotRepository.findByRepoIdAndCapturedOn(repoId, day) ?: return null
         val prev = snapshotRepository.findTopByRepoIdAndCapturedOnLessThanEqualOrderByCapturedOnDesc(repoId, from)
@@ -134,6 +169,9 @@ class AiSummaryService(
         val gained = prev?.let { now.stars - it.stars } ?: 0
         val release = gitHubClient.latestRelease(repo.fullName)
         val readme = RepoSignals.cleanReadme(gitHubClient.readmeHead(repo.fullName, README_FETCH), README_CHARS)
+        val previous = summaryRepository.findTopByRepoIdAndSummarizedOnBetweenAndSummaryNotOrderBySummarizedOnDesc(
+            repoId, day.minusDays(PREVIOUS_DAYS), day.minusDays(1), SummaryPrompt.NO_CLEAR_REASON,
+        )
         return RepoSignals(
             repo = repo.fullName,
             description = repo.description?.take(DESCRIPTION_CHARS),
@@ -154,6 +192,10 @@ class AiSummaryService(
             releaseTag = release?.tagName ?: release?.name,
             releaseDaysAgo = release?.publishedAt?.let { ChronoUnit.DAYS.between(LocalDate.ofInstant(it, ZoneOffset.UTC), day).coerceAtLeast(0) },
             readmeHead = readme,
+            starsGainedPreviousDay = gainedPreviousDay(repoId, prev),
+            topStreakDays = streaks[repo.fullName],
+            previousSummary = previous?.summary,
+            previousSummaryDaysAgo = previous?.let { ChronoUnit.DAYS.between(it.summarizedOn, day) },
         )
     }
 
@@ -174,6 +216,9 @@ class AiSummaryService(
         const val DAILY_TOP = 5
         private const val MAX_TARGETS = 8
         private const val USUAL_DAYS = 7L
+
+        /** 지난 요약은 이 날수 안의 것만 넘긴다. 너무 오래된 판단은 지금 흐름과 상관없다. */
+        private const val PREVIOUS_DAYS = 7L
         private const val MAX_TOPICS = 10
         private const val DESCRIPTION_CHARS = 300
         private const val README_FETCH = 6000

@@ -130,4 +130,41 @@ class SummaryPromptTest {
 
         assertEquals(SummaryPrompt.NO_CLEAR_REASON_EN, SummaryPrompt.parse(answer, expected, mapper)[0].summaryEn)
     }
+
+    @Test
+    fun agreedSentenceIsDroppedWhenRepoCanBeDescribed() {
+        // 설명이나 README가 있는 리포인데 "이유 없음"으로 답하면, 쓸 글이 있는데 건너뛴 답이라 버린다.
+        val answer = """[{"repo":"octocat/alpha","summary":"${SummaryPrompt.NO_CLEAR_REASON}","signals":[]},
+            {"repo":"octocat/beta","summary":"${SummaryPrompt.NO_CLEAR_REASON}","signals":[]}]"""
+
+        val lines = SummaryPrompt.parse(answer, expected, mapper, describable = setOf("octocat/alpha"))
+
+        assertEquals(listOf("octocat/beta"), lines.map { it.repo })
+    }
+
+    @Test
+    fun previousSummaryCountsAsEvidence() {
+        val answer = """[{"repo":"octocat/alpha","summary":"어제는 v2.0 릴리스로 주목받았습니다. 오늘도 별이 300개 늘었습니다.","signals":["previous_summary","stars_gained_today","top_streak_days"]}]"""
+
+        assertEquals(listOf("previous_summary", "stars_gained_today", "top_streak_days"), SummaryPrompt.parse(answer, expected, mapper)[0].signals)
+    }
+
+    @Test
+    fun previousSummaryIsSentOnlyWithItsAge() {
+        val base = RepoSignals(
+            repo = "octocat/alpha", description = "A fast tool", language = null, topics = emptyList(), owner = "octocat",
+            ownerType = null, ageDays = 3, stars = 500, starsGained = 120, usualDaily = null, ratio = null,
+            forksGained = null, issuesGained = null, watchersGained = null, dailyRank = 1, picked = false,
+            releaseTag = null, releaseDaysAgo = null, readmeHead = null,
+        )
+        val withPrevious = base.copy(previousSummary = "어제 v2.0 릴리스가 나왔습니다.", previousSummaryDaysAgo = 1, starsGainedPreviousDay = 800, topStreakDays = 6)
+
+        // 며칠 전 판단인지 모르면 지난 일을 오늘 일처럼 쓸 수 있어서, 날짜가 없으면 요약도 보내지 않는다.
+        assertTrue("previous_summary" !in base.copy(previousSummary = "어제 v2.0 릴리스가 나왔습니다.").toPromptMap())
+        assertEquals(1L, withPrevious.toPromptMap()["previous_summary_days_ago"])
+        assertEquals(800, withPrevious.toPromptMap()["stars_gained_previous_day"])
+        assertEquals(6, withPrevious.toPromptMap()["top_streak_days"])
+        assertTrue(base.describable)
+        assertTrue(!base.copy(description = null).describable)
+    }
 }

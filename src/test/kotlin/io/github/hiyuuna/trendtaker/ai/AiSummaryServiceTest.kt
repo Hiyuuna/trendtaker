@@ -192,4 +192,58 @@ class AiSummaryServiceTest {
         assertTrue("octocat/ai-$gamma" !in beforeOpen)
         assertTrue("octocat/ai-$gamma" in afterOpen)
     }
+
+    @Test
+    fun earlierSummaryAndPreviousDayGainAreSentTheNextDay() {
+        // 어제 요약이 있으면 며칠 전 판단인지와 함께 넘기고, 전날 증가량(2/7 -> 2/8)도 같이 넘긴다.
+        snapshotRepository.save(
+            RepoSnapshot(repoId = alpha, capturedOn = LocalDate.parse("2099-02-07"), stars = 120, forks = 1, openIssues = 0, capturedAt = now),
+        )
+        summaryRepository.save(
+            AiSummary(
+                repoId = alpha, summarizedOn = day.minusDays(1), summary = "v2.0 릴리스가 나온 날 별이 크게 늘었습니다.",
+                signals = "latest_release", model = "main-model", createdAt = now, summaryEn = "",
+            ),
+        )
+        given(aiChatClient.complete(model("main-model"), anyString(), anyString())).willReturn(answer(alpha, beta))
+        val user = ArgumentCaptor.forClass(String::class.java)
+
+        aiSummaryService.generate(now)
+
+        verify(aiChatClient).complete(model("main-model"), anyString(), user.capture() ?: "")
+        assertTrue(user.value.contains("\"previous_summary\":\"v2.0 릴리스가 나온 날 별이 크게 늘었습니다.\""))
+        assertTrue(user.value.contains("\"previous_summary_days_ago\":1"))
+        assertTrue(user.value.contains("\"stars_gained_previous_day\":50"))
+    }
+
+    @Test
+    fun noClearReasonForDescribedRepoIsNotSavedAndIsAskedAgain() {
+        // 설명이 있는 리포에 "이유 없음"이 오면 저장하지 않고, 다음 실행에서 다시 묻는다.
+        val skipped = """[{"repo":"octocat/ai-$alpha","summary":"${SummaryPrompt.NO_CLEAR_REASON}","signals":[]},
+            {"repo":"octocat/ai-$beta","summary":"어제 v2.0 릴리스가 나왔습니다. 하루에 별이 많이 늘었습니다.","signals":["latest_release"]}]"""
+        given(aiChatClient.complete(model("main-model"), anyString(), anyString())).willReturn(skipped, answer(alpha))
+
+        assertEquals(1, aiSummaryService.generate(now))
+        assertEquals(listOf(beta), summaryRepository.findAllBySummarizedOn(day).map { it.repoId })
+
+        assertEquals(1, aiSummaryService.generate(now))
+        assertEquals(setOf(alpha, beta), summaryRepository.findAllBySummarizedOn(day).map { it.repoId }.toSet())
+    }
+
+    @Test
+    fun savedNoClearReasonIsRegenerated() {
+        // 예전 프롬프트로 "이유 없음"이 저장된 날도, 다시 돌리면 새 요약으로 바뀐다.
+        summaryRepository.save(
+            AiSummary(
+                repoId = alpha, summarizedOn = day, summary = SummaryPrompt.NO_CLEAR_REASON, signals = "",
+                model = "main-model", createdAt = now, summaryEn = SummaryPrompt.NO_CLEAR_REASON_EN,
+            ),
+        )
+        given(aiChatClient.complete(model("main-model"), anyString(), anyString())).willReturn(answer(alpha, beta))
+
+        aiSummaryService.generate(now)
+
+        val stored = summaryRepository.findAllBySummarizedOn(day).first { it.repoId == alpha }
+        assertTrue(stored.summary != SummaryPrompt.NO_CLEAR_REASON)
+    }
 }

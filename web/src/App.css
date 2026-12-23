@@ -216,8 +216,43 @@
 
 .repo-actions {
   display: inline-flex;
+  flex: none;
   align-items: center;
   white-space: nowrap;
+}
+
+/* 이름, 배지, 하트를 한 줄로 묶는다. 자리가 모자라면 이름만 줄어들어 줄바꿈되고 하트는 이름 옆에 남는다. */
+.repo-line {
+  display: flex;
+  align-items: flex-start;
+}
+
+.repo-line > a {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.repo-line > .streak-badge {
+  flex: none;
+  margin-top: 3px;
+}
+
+/* AI 요약 안내. 넓은 화면은 말풍선(title)으로 충분해서 숨기고, 좁은 화면에서 행을 펼쳤을 때만 보인다. */
+.ai-note {
+  display: none;
+  margin-top: 4px;
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.ai-note.pick-ai-note {
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .ai-note {
+    display: block;
+  }
 }
 
 .rank-change {

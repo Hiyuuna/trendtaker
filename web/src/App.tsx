@@ -125,6 +125,9 @@ function growthRate(item: TrendItem) {
 }
 
 // 리포 이름을 크게, 주인을 그 밑에 작은 회색으로 보여 준다. 주인이 따로 보여서 누가 만들었는지 바로 알 수 있다.
+// 서버가 근거가 모자랄 때 저장하는 문장(SummaryPrompt.NO_CLEAR_REASON)과 같아야 한다.
+const AI_NO_CLEAR_REASON = '뚜렷한 이유는 데이터에서 확인되지 않습니다.'
+
 function RepoName({ fullName }: { fullName: string }) {
   const slash = fullName.indexOf('/')
   if (slash < 0) return <span className="repo-main">{fullName}</span>
@@ -209,7 +212,13 @@ function App() {
   const [aiItems, setAiItems] = useState<AiSummaryItem[]>([])
   // 영어 화면에서는 영어 요약을 보여 주고, 아직 없으면 한국어 요약을 보여 준다.
   const aiSummaries = useMemo(
-    () => new Map(aiItems.map((item) => [item.fullName, lang === 'en' ? item.summaryEn ?? item.summary : item.summary])),
+    () =>
+      new Map(
+        aiItems
+          // 근거가 모자랄 때 쓰는 정해진 문장은 읽을 내용이 없어서 화면에 내보내지 않는다.
+          .filter((item) => item.summary !== AI_NO_CLEAR_REASON)
+          .map((item) => [item.fullName, lang === 'en' ? item.summaryEn ?? item.summary : item.summary]),
+      ),
     [aiItems, lang],
   )
   // 리포 이름으로 스트릭 배지를 찾는다. 보조 정보라 불러오지 못하면 배지 없이 보여 준다.
@@ -505,12 +514,15 @@ function App() {
                 >
                   <td className="num rank">{item.rank}</td>
                   <td className="repo">
-                    <a href={item.htmlUrl} target="_blank" rel="noreferrer" onClick={(e) => openDetail(e, item.fullName)}>
-                      <RepoName fullName={item.fullName} />
-                    </a>
-                    <StreakBadge item={streaks.get(item.fullName)} />
-                    <span className="repo-actions" onClick={(e) => e.stopPropagation()}>
-                      <SaveButton fullName={item.fullName} />
+                    {/* 이름이 길어도 하트가 다음 줄로 떨어지지 않게 한 줄로 묶는다. 줄어드는 쪽은 이름이다. */}
+                    <span className="repo-line">
+                      <a href={item.htmlUrl} target="_blank" rel="noreferrer" onClick={(e) => openDetail(e, item.fullName)}>
+                        <RepoName fullName={item.fullName} />
+                      </a>
+                      <StreakBadge item={streaks.get(item.fullName)} />
+                      <span className="repo-actions" onClick={(e) => e.stopPropagation()}>
+                        <SaveButton fullName={item.fullName} />
+                      </span>
                     </span>
                   </td>
                   <td className="num col-opt">{numberFormat.format(item.stars)}</td>
@@ -564,18 +576,23 @@ function App() {
                   </td>
                   <td className="num col-opt">{rankChange(item, trend.previousFrom != null)}</td>
                   <td className="repo">
-                    <a href={item.htmlUrl} target="_blank" rel="noreferrer" onClick={(e) => openDetail(e, item.fullName)}>
-                      <RepoName fullName={item.fullName} />
-                    </a>
-                    <StreakBadge item={streaks.get(item.fullName)} />
-                    <span className="repo-actions" onClick={(e) => e.stopPropagation()}>
-                      <SaveButton fullName={item.fullName} />
+                    {/* 이름이 길어도 하트가 다음 줄로 떨어지지 않게 한 줄로 묶는다. 줄어드는 쪽은 이름이다. */}
+                    <span className="repo-line">
+                      <a href={item.htmlUrl} target="_blank" rel="noreferrer" onClick={(e) => openDetail(e, item.fullName)}>
+                        <RepoName fullName={item.fullName} />
+                      </a>
+                      <StreakBadge item={streaks.get(item.fullName)} />
+                      <span className="repo-actions" onClick={(e) => e.stopPropagation()}>
+                        <SaveButton fullName={item.fullName} />
+                      </span>
                     </span>
                     {/* AI 요약은 일간 증가량 순위 1~5위에만 만든다. 다른 정렬이나 필터에서는 순위가 달라서 붙이지 않는다. */}
                     {view === 'day' && sort === 'gained' && !language && !newOnly && item.rank <= 5 && aiSummaries.has(item.fullName) && (
                       <p className="ai-summary" title={t('ai.note')}>
                         <span className="ai-tag">{t('ai.tag')}</span>
                         {aiSummaries.get(item.fullName)}
+                        {/* 폰에는 마우스를 올려 보는 말풍선이 없어서, 행을 펼치면 안내를 글로 보여 준다. */}
+                        {expanded === item.fullName && <span className="ai-note">{t('ai.note')}</span>}
                       </p>
                     )}
                   </td>

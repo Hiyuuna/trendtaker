@@ -69,6 +69,7 @@ function Pick({ picks, error, onShowHistory, summaries }: Props) {
           <p className="ai-summary pick-ai" title={t('ai.note')}>
             <span className="ai-tag">{t('ai.tag')}</span>
             {summaries.get(today.fullName)}
+            <span className="ai-note pick-ai-note">{t('ai.note')}</span>
           </p>
         )}
 

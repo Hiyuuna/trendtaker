@@ -272,6 +272,31 @@ export function fetchAiSummaries() {
   return get<AiSummaryResponse>('/ai/summaries')
 }
 
+// 주간 리포트: 주간 상위 리포를 AI가 리포마다 한 단락씩 풀어 쓴 글. 서버가 일주일에 한 번 만들어 저장한 것만 온다.
+// 아직 없으면 items가 비어 있다. intro는 그 주 흐름 한두 문장이고 없을 수 있다.
+export type AiWeeklyItem = {
+  rank: number
+  fullName: string
+  htmlUrl: string
+  starsGained: number
+  body: string
+  bodyEn?: string | null
+  signals: string[]
+}
+
+export type AiWeeklyResponse = {
+  from: string | null
+  to: string | null
+  intro?: string | null
+  introEn?: string | null
+  model?: string | null
+  items: AiWeeklyItem[]
+}
+
+export function fetchAiWeekly() {
+  return get<AiWeeklyResponse>('/ai/weekly')
+}
+
 // 별 증가 순위 안에 며칠 연속 들었는지. tier가 TOP이면 상위 10위, RANK이면 100위 기준이다.
 // active가 false면 이미 끊긴 기록이고 lastOn까지 이어졌다.
 export type StreakItem = {

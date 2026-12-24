@@ -181,6 +181,12 @@ const DICT = {
   'streak.topNote': { ko: '별 증가 순위 10위 안에 연속으로 든 날 수', en: 'Days in a row in the top 10 by stars gained' },
   'ai.tag': { ko: 'AI 요약', en: 'AI summary' },
   'ai.note': { ko: '수집한 숫자와 README만 근거로 AI가 쓴 설명입니다', en: 'Written by AI from collected numbers and the README only' },
+  'ai.weekly': { ko: '주간 리포트: 상위 {count}개 리포 분석', en: 'Weekly report: top {count} repos' },
+  'ai.weeklyOpen': { ko: '펼쳐서 읽기', en: 'Open to read' },
+  'ai.weeklyNote': {
+    ko: '{from} → {to} 순위 기준입니다. 수집한 숫자, README, 릴리스 정보만 근거로 AI가 썼고, 근거에 없는 이유는 쓰지 않습니다.',
+    en: 'Based on the {from} → {to} ranking. Written by AI from collected numbers, the README and release info only; reasons not in that data are left out.',
+  },
   'pick.risingBadge': { ko: '급상승, 평소의 {ratio}배', en: 'Rising, {ratio}x the usual pace' },
   'pick.dailyBadge': { ko: '하루 별 증가 {rank}위', en: '#{rank} in daily star gains' },
   'pick.today': { ko: '오늘은', en: 'Today:' },

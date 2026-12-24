@@ -197,6 +197,96 @@
   word-break: keep-all;
 }
 
+/* 주간 리포트: 주간 순위표 위에 접어 두는 AI 글. 누르면 리포마다 한 단락씩 문서처럼 펼쳐진다. */
+.ai-weekly {
+  max-width: 720px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  /* 한국어가 낱말 중간에서 끊기지 않게 하되, 긴 리포 이름은 칸을 넘지 않게 끊는다. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.ai-weekly > summary {
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.ai-weekly-title {
+  font-weight: 600;
+}
+
+.ai-weekly-open {
+  margin-left: 8px;
+  color: var(--link);
+  font-size: 12px;
+}
+
+.ai-weekly[open] .ai-weekly-open {
+  display: none;
+}
+
+.ai-weekly-intro {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.ai-weekly-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-weekly-list > li {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.ai-weekly-list h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.ai-weekly-list h3 > a {
+  min-width: 0;
+}
+
+.ai-weekly-rank {
+  flex: none;
+  color: var(--muted);
+}
+
+.ai-weekly-gain {
+  flex: none;
+  margin-left: auto;
+  color: var(--up);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.ai-weekly-list p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.ai-weekly-note {
+  margin: 4px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .ai-tag {
   display: inline-block;
   margin-right: 6px;

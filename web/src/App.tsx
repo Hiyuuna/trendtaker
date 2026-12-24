@@ -3,6 +3,7 @@ import {
   fetchLanguages,
   fetchPicks,
   fetchAiSummaries,
+  fetchAiWeekly,
   fetchStreaks,
   fetchRising,
   fetchStatus,
@@ -21,6 +22,7 @@ import {
   type OwnerRankResponse,
   type TopicKeyword,
   type AiSummaryItem,
+  type AiWeeklyResponse,
 } from './api'
 import { LANGS, useT, type Key } from './i18n'
 import { THEME_ICON, useTheme } from './theme'
@@ -221,6 +223,10 @@ function App() {
       ),
     [aiItems, lang],
   )
+  // 주간 순위표 위에 두는 AI 글. 보조 정보라 불러오지 못하거나 아직 없으면 순위표만 보여 준다.
+  const [aiWeekly, setAiWeekly] = useState<AiWeeklyResponse | null>(null)
+  const weeklyItems = aiWeekly?.items ?? []
+  const weeklyIntro = lang === 'en' ? aiWeekly?.introEn ?? aiWeekly?.intro : aiWeekly?.intro
   // 리포 이름으로 스트릭 배지를 찾는다. 보조 정보라 불러오지 못하면 배지 없이 보여 준다.
   const [streaks, setStreaks] = useState<Map<string, StreakItem>>(new Map())
 
@@ -244,6 +250,9 @@ function App() {
     withRetry(fetchAiSummaries)
       .then((result) => setAiItems(result.items))
       .catch(() => setAiItems([]))
+    withRetry(fetchAiWeekly)
+      .then(setAiWeekly)
+      .catch(() => setAiWeekly(null))
     withRetry(fetchStreaks)
       .then((result) => setStreaks(new Map(result.items.map((item) => [item.fullName, item]))))
       .catch(() => setStreaks(new Map()))
@@ -490,6 +499,35 @@ function App() {
                 ? t('empty.language', { language })
                 : t('empty.noData')}
           </p>
+        )}
+
+        {/* 글은 전체 주간 순위(별 증가순, 필터 없음)를 보고 쓴 것이라, 정렬이나 필터를 바꾼 표 위에는 두지 않는다. */}
+        {/* 다 펼쳐 두면 좁은 화면에서 순위표가 한참 밀려서, 제목과 흐름 한 줄만 보이고 누르면 문서처럼 펼쳐진다. */}
+        {!loading && view === 'week' && sort === 'gained' && !language && !newOnly && weeklyItems.length > 0 && aiWeekly?.from && aiWeekly.to &&
+          trend && trend.items.length > 0 && (
+          <details className="ai-weekly">
+            <summary>
+              <span className="ai-tag">{t('ai.tag')}</span>
+              <span className="ai-weekly-title">{t('ai.weekly', { count: weeklyItems.length })}</span>
+              <span className="ai-weekly-open">{t('ai.weeklyOpen')}</span>
+              {weeklyIntro && <span className="ai-weekly-intro">{weeklyIntro}</span>}
+            </summary>
+            <ol className="ai-weekly-list">
+              {weeklyItems.map((item) => (
+                <li key={item.fullName}>
+                  <h3>
+                    <span className="ai-weekly-rank">{item.rank}</span>
+                    <a href={item.htmlUrl} target="_blank" rel="noreferrer">
+                      {item.fullName}
+                    </a>
+                    <span className="ai-weekly-gain">+{numberFormat.format(item.starsGained)}</span>
+                  </h3>
+                  <p>{lang === 'en' ? item.bodyEn ?? item.body : item.body}</p>
+                </li>
+              ))}
+            </ol>
+            <p className="ai-weekly-note">{t('ai.weeklyNote', { from: aiWeekly.from, to: aiWeekly.to })}</p>
+          </details>
         )}
 
         {!loading && view === 'rising' && rising && rising.items.length > 0 && (

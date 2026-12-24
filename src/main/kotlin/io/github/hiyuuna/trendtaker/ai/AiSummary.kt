@@ -44,4 +44,7 @@ interface AiSummaryRepository : JpaRepository<AiSummary, Long> {
         to: LocalDate,
         summary: String,
     ): AiSummary?
+
+    /** 이 리포가 한 기간에 받은 일간 요약을 최근 것부터. 주간 리포트가 그 주의 판단을 근거로 쓸 때 읽는다. */
+    fun findAllByRepoIdAndSummarizedOnBetweenOrderBySummarizedOnDesc(repoId: Long, from: LocalDate, to: LocalDate): List<AiSummary>
 }

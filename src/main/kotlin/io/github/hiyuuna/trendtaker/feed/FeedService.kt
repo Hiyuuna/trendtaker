@@ -9,7 +9,9 @@ import org.springframework.stereotype.Service
 import java.io.StringWriter
 import java.net.URLEncoder
 import java.text.NumberFormat
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import javax.xml.stream.XMLOutputFactory
 import javax.xml.stream.XMLStreamWriter
@@ -55,7 +57,9 @@ class FeedService(
             val to = week.to ?: return weeks
             val from = week.from ?: return weeks
             if (weeks.any { it.to == to }) return weeks
-            if (week.items.isNotEmpty()) weeks.add(week)
+            // 수집이 빠진 날이 있으면 두 구간의 끝 날짜가 같은 주에 들 수 있다. 글 id가 겹치지 않게 앞의 것만 남긴다.
+            val sameWeek = weeks.any { entryId(language, topic, it.to!!) == entryId(language, topic, to) }
+            if (week.items.isNotEmpty() && !sameWeek) weeks.add(week)
             date = from
         }
         return weeks
@@ -63,7 +67,7 @@ class FeedService(
 
     private fun entry(xml: XMLStreamWriter, week: TrendResponse, language: String?, topic: String?) {
         xml.writeStartElement("entry")
-        element(xml, "id", "${feedId(language, topic)}:${week.to}")
+        element(xml, "id", entryId(language, topic, week.to!!))
         element(xml, "title", "Weekly trending ${week.from} to ${week.to}")
         element(xml, "updated", timestamp(week.to!!))
         link(xml, "alternate", "$baseUrl/")
@@ -112,6 +116,15 @@ class FeedService(
     }
 
     private fun feedId(language: String?, topic: String? = null) = feedUrl(language, topic)
+
+    /**
+     * 글 id는 구간의 끝 날짜가 든 주의 월요일로 만든다.
+     * 구간이 "오늘까지 7일"이라 끝 날짜가 날마다 바뀌는데, 예전에는 그 날짜를 그대로 id에 넣어서
+     * 구독 프로그램이 날마다 글 네 개를 모두 새 글로 봤다. 같은 주 안에서는 id가 같게 해서,
+     * 한 주에 한 번만 새 글이 되고 그 주 안에서는 같은 글이 고쳐진 것으로 보이게 한다(updated는 날마다 바뀐다).
+     */
+    private fun entryId(language: String?, topic: String?, to: LocalDate): String =
+        "${feedId(language, topic)}:week-${to.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))}"
 
     private fun timestamp(day: LocalDate) = "${day}T00:00:00Z"
 

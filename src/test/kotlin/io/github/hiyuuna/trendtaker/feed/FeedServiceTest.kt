@@ -54,6 +54,25 @@ class FeedServiceTest {
     }
 
     @Test
+    fun entryIdStaysTheSameWithinAWeek() {
+        // 구간은 날마다 하루씩 밀리지만, 같은 주 안에서는 글 id가 같아야 구독 프로그램이 새 글로 보지 않는다.
+        fun entryIds(from: String, to: String): List<String> {
+            given(trendService.trending(10, null, TrendPeriod.WEEK, TrendSort.GAINED, null)).willReturn(week(from, to, item))
+            given(trendService.trending(10, day(from), TrendPeriod.WEEK, TrendSort.GAINED, null)).willReturn(week(null, from))
+            return texts(parse(feedService.weekly()), "id").drop(1)
+        }
+
+        // 2026-12-07은 월요일이다. 월요일과 수요일은 같은 주, 다음 월요일은 다른 주.
+        val monday = entryIds("2026-11-30", "2026-12-07")
+        val wednesday = entryIds("2026-12-02", "2026-12-09")
+        val nextMonday = entryIds("2026-12-07", "2026-12-14")
+
+        assertEquals(listOf("https://trendtaker.dev/feed.xml:week-2026-12-07"), monday)
+        assertEquals(monday, wednesday)
+        assertEquals(listOf("https://trendtaker.dev/feed.xml:week-2026-12-14"), nextMonday)
+    }
+
+    @Test
     fun entryContentIsEscapedHtml() {
         given(trendService.trending(10, null, TrendPeriod.WEEK, TrendSort.GAINED, null))
             .willReturn(week("2026-11-29", "2026-12-06", item))

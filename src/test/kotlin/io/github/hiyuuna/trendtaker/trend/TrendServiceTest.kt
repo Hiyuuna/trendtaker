@@ -257,11 +257,35 @@ class TrendServiceTest {
         val result = trendService.trending(20, period = TrendPeriod.WEEK)
 
         assertEquals(LocalDate.parse("2099-01-02"), result.from)
-        assertEquals(listOf(80, 40), result.items.map { it.gained })
+        // second는 비교일(01-02)에 없어서 01-01 기록과 비교한다. 8일 동안 +40이라 7일 기준으로 맞추면 35다.
+        assertEquals(listOf(80, 35), result.items.map { it.gained })
     }
 
     @Test
-    fun repoFirstSeenAfterBaselineIsExcluded() {
+    fun dailyGainOfRepoSkippedForDaysIsAveraged() {
+        // 쉬는 리포는 며칠에 한 번만 찍힌다. 다시 찍힌 날 그 사이 증가가 하루치로 순위에 들어가면 안 된다.
+        listOf(first, second, third).forEach { saveRepo(it) }
+        saveSnapshot(first, "2099-01-01", 100)
+        saveSnapshot(first, "2099-01-08", 900)
+        saveSnapshot(first, "2099-01-09", 1000)
+        // second: 8일 만에 다시 찍혔고 그 사이 +400. 하루 평균은 50이다.
+        saveSnapshot(second, "2099-01-01", 100)
+        saveSnapshot(second, "2099-01-09", 500)
+        // third: 8일 동안 +3. 하루 평균이 1개가 안 돼서 일간 순위에 들지 않는다.
+        saveSnapshot(third, "2099-01-01", 10)
+        saveSnapshot(third, "2099-01-09", 13)
+
+        val result = trendService.trending(20)
+
+        assertEquals(LocalDate.parse("2099-01-08"), result.from)
+        assertEquals(listOf("octocat/hello-$first", "octocat/hello-$second"), result.items.map { it.fullName })
+        assertEquals(listOf(100, 50), result.items.map { it.gained })
+    }
+
+    @Test
+    fun repoFirstSeenInsideThePeriodIsRankedByGainSinceThen() {
+        // 예전에는 비교일에 기록이 없는 리포를 뺐다. 그러면 처음 본 지 7일이 안 된 새 리포가 주간 순위에 못 들어간다.
+        // 처음 수집한 날(01-05)의 값과 비교해 넣고, 며칠 치인지 같이 돌려준다.
         listOf(first, second).forEach { saveRepo(it) }
         saveSnapshot(first, "2099-01-01", 100)
         saveSnapshot(second, "2099-01-05", 10)
@@ -270,7 +294,40 @@ class TrendServiceTest {
 
         val result = trendService.trending(20, period = TrendPeriod.WEEK)
 
+        assertEquals(listOf("octocat/hello-$second", "octocat/hello-$first"), result.items.map { it.fullName })
+        assertEquals(listOf(490, 50), result.items.map { it.gained })
+        assertEquals(listOf(4, null), result.items.map { it.trackedDays })
+    }
+
+    @Test
+    fun repoFirstSeenOnTheLatestDayHasNothingToCompare() {
+        // 오늘 처음 수집한 리포는 비교할 값이 하나도 없어서 어느 기간 순위에도 들지 않는다.
+        listOf(first, second).forEach { saveRepo(it) }
+        saveSnapshot(first, "2099-01-01", 100)
+        saveSnapshot(first, "2099-01-09", 150)
+        saveSnapshot(second, "2099-01-09", 500)
+
+        val result = trendService.trending(20, period = TrendPeriod.WEEK)
+
         assertEquals(listOf("octocat/hello-$first"), result.items.map { it.fullName })
+    }
+
+    @Test
+    fun newRepoFilterWorksOnMonthlyRanking() {
+        // 월간은 30일 전 기록이 있는 리포만 남았고 새 리포 필터는 만든 지 30일 이내만 남겨서, 둘을 같이 켜면 늘 비었다.
+        snapshotRepository.deleteAllInBatch()
+        saveRepo(first, createdAt = Instant.parse("2098-06-01T00:00:00Z"))
+        saveRepo(second, createdAt = Instant.parse("2099-02-01T00:00:00Z"))
+        saveSnapshot(first, "2099-01-10", 1000)
+        saveSnapshot(first, "2099-02-09", 1400)
+        saveSnapshot(second, "2099-02-03", 60)
+        saveSnapshot(second, "2099-02-09", 900)
+
+        val result = trendService.trending(20, period = TrendPeriod.MONTH, newOnly = true)
+
+        assertEquals(listOf("octocat/hello-$second"), result.items.map { it.fullName })
+        assertEquals(840, result.items.single().gained)
+        assertEquals(6, result.items.single().trackedDays)
     }
 
     @Test

@@ -1,5 +1,8 @@
 package io.github.hiyuuna.trendtaker.ai
 
+import io.github.hiyuuna.trendtaker.collect.CollectRun
+import io.github.hiyuuna.trendtaker.collect.CollectRunRepository
+import io.github.hiyuuna.trendtaker.collect.CollectStatus
 import io.github.hiyuuna.trendtaker.github.GitHubClient
 import io.github.hiyuuna.trendtaker.github.GitHubRelease
 import io.github.hiyuuna.trendtaker.repo.Repo
@@ -52,6 +55,9 @@ class AiWeeklySummaryServiceTest {
     @Autowired
     lateinit var snapshotRepository: RepoSnapshotRepository
 
+    @Autowired
+    lateinit var collectRunRepository: CollectRunRepository
+
     @MockitoBean
     lateinit var aiChatClient: AiChatClient
 
@@ -84,6 +90,7 @@ class AiWeeklySummaryServiceTest {
     @BeforeEach
     fun setUp() {
         snapshotRepository.deleteAllInBatch()
+        collectRunRepository.deleteAllInBatch()
         itemRepository.deleteAllInBatch()
         weeklyRepository.deleteAllInBatch()
         given(aiChatClient.enabled).willReturn(true)
@@ -231,6 +238,22 @@ class AiWeeklySummaryServiceTest {
         assertTrue(weeklyService.generateSafely(now))
 
         assertEquals(LocalDate.parse("2099-03-13"), weeklyRepository.findTopByOrderByWeekToDesc()!!.weekTo)
+    }
+
+    @Test
+    fun reportWaitsWhenTheCollectionWasNotReliable() {
+        // 월요일 수집이 한도로 멈췄으면 그 순위로 일주일짜리 글을 만들지 않는다. 다음 수집이 온전하면 그때 만든다.
+        collectRunRepository.save(
+            CollectRun(startedAt = now, status = CollectStatus.PARTIAL, finishedAt = now, tracked = 10, failed = 0, stoppedByRateLimit = true),
+        )
+        given(aiChatClient.complete(model("main-model"), anyString(), anyString())).willReturn(good)
+
+        assertFalse(weeklyService.generate(now))
+        verify(aiChatClient, never()).complete(anyString(), anyString(), anyString())
+        assertEquals(0, weeklyRepository.count())
+
+        collectRunRepository.save(CollectRun(startedAt = now.plusSeconds(3600), status = CollectStatus.SUCCEEDED, finishedAt = now.plusSeconds(3700)))
+        assertTrue(weeklyService.generate(now))
     }
 
     @Test

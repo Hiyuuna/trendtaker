@@ -32,7 +32,13 @@ class SearchService(
     fun refresh() {
         try {
             val stats = trendService.latestStats()
-            val docs = repoRepository.findAll().filter { !it.archived }.map { repo ->
+            // GitHub에서 사라진 리포는 검색에 내보내지 않는다. 눌러도 없는 페이지로 간다.
+            val repos = repoRepository.findAll().filter { !it.archived && it.goneAt == null }
+            // 가장 최근 수집일에 찍히지 않은 리포(쉬는 리포, 그날 실패한 리포)는 stats에 없다.
+            // 별 수를 0으로 두면 검색 결과에 별 0개로 보이고 자동완성에서도 맨 뒤로 밀려서, 마지막으로 찍힌 별 수를 쓴다.
+            // 오늘 증가는 오늘 찍힌 리포만 알 수 있으므로 그대로 0이다.
+            val lastStars = trendService.lastKnownStars(repos.map { it.id }.filter { it !in stats })
+            val docs = repos.map { repo ->
                 val stat = stats[repo.id]
                 SearchDoc(
                     id = repo.id,
@@ -41,7 +47,7 @@ class SearchService(
                     description = repo.description,
                     language = repo.language,
                     topics = repo.topics,
-                    stars = stat?.stars ?: 0,
+                    stars = stat?.stars ?: lastStars[repo.id] ?: 0,
                     gained = stat?.gained ?: 0,
                 )
             }

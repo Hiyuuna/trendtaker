@@ -31,4 +31,6 @@ data class TrendItem(
     val topics: List<String> = emptyList(),
     // 순위만 보고는 무슨 리포인지 알기 어려워서, 상세 요청 없이 미리보기를 띄울 수 있게 설명을 같이 준다.
     val description: String? = null,
+    // 이 구간 안에서 처음 수집한 리포면 며칠 치 증가인지. 구간 전체를 본 리포는 null.
+    val trackedDays: Int? = null,
 )

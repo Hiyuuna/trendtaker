@@ -108,11 +108,20 @@ class RepoInsightsService(
 
     // 평소 수준은 앞쪽 값들의 평균으로 잡고, 평소의 절반 이상씩 더 느는 날이 이어져
     // 누적이 평소 하루치의 4배를 넘으면 급상승으로 본다. 평소 값이 0에 가까우면 최소 1로 둔다.
+    //
+    // 예전에는 전체 기록의 맨 앞 7일을 평소로 잡고 처음 기준을 넘은 날을 돌려줬다. 그러면 오래 추적한 리포는
+    // 몇 달 전에 한 번 뜬 날이 계속 "급상승 시작일"로 나오고, 발견한 주가 가장 뜨거웠던 리포는 그 뒤 무엇도 잡히지 않았다.
+    // 지금 뜨는 중인지를 보려는 값이라 최근 RISING_WINDOW일만 보고, 최근 RISING_RECENT일 안에 평소보다 많이 는 날이
+    // 하나도 없으면(이미 식었으면) 돌려주지 않는다. 돌려주는 값은 전체 기록에서의 위치다.
     private fun risingSince(values: List<Double>): Int? {
         if (values.size < MIN_DAYS) return null
-        val baseline = minOf(BASELINE_DAYS, values.size - 1)
-        val usual = max(1.0, values.take(baseline).average())
-        return Signals.cusum(values, baseline, drift = usual * 0.5, threshold = usual * 4)?.startedAt
+        val offset = maxOf(0, values.size - RISING_WINDOW)
+        val recent = values.drop(offset)
+        val baseline = minOf(BASELINE_DAYS, recent.size - 1)
+        val usual = max(1.0, recent.take(baseline).average())
+        val drift = usual * 0.5
+        if (recent.takeLast(RISING_RECENT).none { it > usual + drift }) return null
+        return Signals.cusum(recent, baseline, drift = drift, threshold = usual * 4)?.startedAt?.plus(offset)
     }
 
     private fun round1(value: Double) = (value * 10).roundToInt() / 10.0
@@ -121,6 +130,8 @@ class RepoInsightsService(
         const val MIN_DAYS = 5
         const val SLOPE_DAYS = 14
         const val BASELINE_DAYS = 7
+        const val RISING_WINDOW = 30
+        const val RISING_RECENT = 7
         const val SIMILAR_LIMIT = 5
         const val EWMA_ALPHA = 0.3
         const val HOLT_ALPHA = 0.5

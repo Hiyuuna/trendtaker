@@ -73,6 +73,30 @@ class RepoInsightsServiceTest {
     }
 
     @Test
+    fun goneRepoIsNotSuggestedAsSimilarOrMirror() {
+        // GitHub에서 사라진 미러는 비슷한 리포나 미러 목록에 넣지 않는다.
+        val mirror = repoRepository.findById(950002).orElseThrow()
+        mirror.goneAt = now
+        repoRepository.save(mirror)
+
+        val result = assertNotNull(service.insights("octocat/insight-main"))
+
+        assertEquals(emptyList(), result.similar)
+        assertEquals(emptyList(), result.duplicates)
+    }
+
+    @Test
+    fun riseThatCooledDownLongAgoIsNotReportedAsRising() {
+        // 추적 둘째 주에 사흘 떴다가 식은 뒤 35일째 조용한 리포. 지금 뜨는 중이 아니므로 급상승 시작일이 없어야 한다.
+        save(950010, "octocat/insight-cooled", "Old spike", listOf("insight-old"),
+            List(7) { 10 } + List(3) { 100 } + List(35) { 10 })
+
+        val result = assertNotNull(service.insights("octocat/insight-cooled"))
+
+        assertNull(result.risingSince)
+    }
+
+    @Test
     fun unknownRepoHasNoInsights() {
         assertNull(service.insights("nobody/none"))
     }

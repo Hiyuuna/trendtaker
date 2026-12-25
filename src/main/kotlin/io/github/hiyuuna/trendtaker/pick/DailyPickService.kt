@@ -68,13 +68,15 @@ class DailyPickService(
             val daily = trendService.topRepoIds(TrendService.MAX_LIMIT, TrendPeriod.DAY)
             val from = daily.from
             if (from != null && daily.to == day) {
+                // 증가량은 순위표와 같은 값을 쓴다. 따로 빼면 직전 스냅샷이 며칠 전인 리포의 며칠 치가 하루치로 저장된다.
+                val table = trendService.rankTable(day, from)
                 for ((index, repoId) in daily.repoIds.withIndex()) {
                     if (chosen.size == SLOTS) break
                     if (repoId in taken) continue
                     val stars = starsAt(repoId, day) ?: continue
-                    val before = starsAt(repoId, from) ?: continue
+                    val gained = table[repoId]?.gained ?: continue
                     taken += repoId
-                    chosen += Candidate(repoId, PickSource.DAILY, index + 1, stars, stars - before, null, null)
+                    chosen += Candidate(repoId, PickSource.DAILY, index + 1, stars, gained, null, null)
                 }
             }
         }

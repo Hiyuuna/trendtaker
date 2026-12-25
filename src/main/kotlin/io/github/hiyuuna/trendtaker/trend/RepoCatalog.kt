@@ -19,5 +19,7 @@ class RepoCatalog(private val repoRepository: RepoRepository) {
     // 수집이 끝나면 TrendCache.evictAll()이 다른 캐시와 함께 비운다.
     @Cacheable(TrendCache.CATALOG)
     fun entries(): List<CatalogEntry> =
-        repoRepository.findAll().map { CatalogEntry(it.id, it.fullName, it.description, it.topics.toSet()) }
+        // GitHub에서 사라진 리포를 비슷한 리포나 미러로 추천하면 없는 페이지로 보내게 된다.
+        repoRepository.findAll().filter { it.goneAt == null }
+            .map { CatalogEntry(it.id, it.fullName, it.description, it.topics.toSet()) }
 }

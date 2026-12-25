@@ -212,6 +212,9 @@ function App() {
   const savedList = useSaved()
   // 리포 이름으로 AI 요약을 찾는다. 보조 정보라 불러오지 못하면 요약 없이 보여 준다.
   const [aiItems, setAiItems] = useState<AiSummaryItem[]>([])
+  // 요약을 쓴 날짜. 서버는 요약이 있는 가장 최근 날의 것을 주므로, 오늘 요약이 아직 없으면 어제 것이 온다.
+  // 순위표의 날짜와 다르면 어제 숫자로 쓴 문장이 오늘 순위에 붙으므로 보여 주지 않는다.
+  const [aiDay, setAiDay] = useState<string | null>(null)
   // 영어 화면에서는 영어 요약을 보여 주고, 아직 없으면 한국어 요약을 보여 준다.
   const aiSummaries = useMemo(
     () =>
@@ -248,7 +251,10 @@ function App() {
       .then(setOwners)
       .catch(() => setOwners(null))
     withRetry(fetchAiSummaries)
-      .then((result) => setAiItems(result.items))
+      .then((result) => {
+        setAiItems(result.items)
+        setAiDay(result.day)
+      })
       .catch(() => setAiItems([]))
     withRetry(fetchAiWeekly)
       .then(setAiWeekly)
@@ -625,7 +631,7 @@ function App() {
                       </span>
                     </span>
                     {/* AI 요약은 일간 증가량 순위 1~5위에만 만든다. 다른 정렬이나 필터에서는 순위가 달라서 붙이지 않는다. */}
-                    {view === 'day' && sort === 'gained' && !language && !newOnly && item.rank <= 5 && aiSummaries.has(item.fullName) && (
+                    {view === 'day' && sort === 'gained' && !language && !newOnly && item.rank <= 5 && aiDay === trend?.to && aiSummaries.has(item.fullName) && (
                       <p className="ai-summary" title={t('ai.note')}>
                         <span className="ai-tag">{t('ai.tag')}</span>
                         {aiSummaries.get(item.fullName)}
@@ -635,7 +641,14 @@ function App() {
                     )}
                   </td>
                   <td className="num col-opt">{numberFormat.format(item.stars)}</td>
-                  <td className="num gained">+{numberFormat.format(item.gained)}</td>
+                  <td className="num gained">
+                    +{numberFormat.format(item.gained)}
+                    {item.trackedDays != null && (
+                      <span className="tracked-days" title={t('trackedDays.hint')}>
+                        {t('trackedDays', { days: item.trackedDays })}
+                      </span>
+                    )}
+                  </td>
                   <td className="num col-opt">{growthRate(item)}</td>
                   <td className="num col-opt">+{numberFormat.format(item.forksGained)}</td>
                   {sort === 'interest' && <td className="num col-opt">{signed(item.watchersGained)}</td>}

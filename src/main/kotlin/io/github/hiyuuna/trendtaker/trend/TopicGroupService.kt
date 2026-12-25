@@ -24,7 +24,9 @@ class TopicGroupService(
         val names = TopicGroups.mergedNames(ranked.map { it.topics }, previousTopics.orEmpty())
         val currentCounts = topicCounts(ranked.map { it.topics }, names)
         val previousCounts = previousTopics?.let { topicCounts(it, names) }
-        val groups = TopicGroups.group(ranked).map { group ->
+        // 그룹 이름도 같은 표로 만든다. 따로 만들면 두 표기의 이번 주 리포 수가 같을 때 대표 이름이 서로 달라져서,
+        // 그룹 이름으로 센 리포 수가 0으로 나왔다.
+        val groups = TopicGroups.group(ranked, names = names).map { group ->
             group.copy(
                 topicRepos = currentCounts[group.name] ?: 0,
                 previousTopicRepos = previousCounts?.let { it[group.name] ?: 0 },

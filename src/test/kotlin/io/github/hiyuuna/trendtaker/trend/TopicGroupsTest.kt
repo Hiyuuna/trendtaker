@@ -197,6 +197,24 @@ class TopicGroupsTest {
     }
 
     @Test
+    fun groupUsesTheSameNamesAsTheCountsWhenSpellingsTie() {
+        // 이번 주에 agent와 agents가 같은 수(2개씩)로 붙었다. 이번 주만 보면 짧은 agent가 대표가 되고,
+        // 지난주까지 보면 지난주에 더 많던 agents가 대표가 된다. 그룹과 리포 수 세기가 다른 표를 쓰면 이름이 어긋난다.
+        val repos = listOf(
+            repo(1, "agent", "rust"), repo(2, "agent", "go"),
+            repo(3, "agents", "python"), repo(4, "agents", "zig"),
+        )
+        val lastWeek = listOf(listOf("agents"), listOf("agents"), listOf("agents"))
+        val names = TopicGroups.mergedNames(repos.map { it.topics }, lastWeek)
+
+        assertEquals("agents", names["agent"])
+        assertEquals(listOf("agents"), TopicGroups.group(repos, names = names).map { it.name })
+        assertEquals("agents", TopicGroups.keywords(repos.map { it.topics }, lastWeek).first().name)
+        // 표를 주지 않으면 이번 주만 보고 agent를 고른다(예전 동작).
+        assertEquals(listOf("agent"), TopicGroups.group(repos).map { it.name })
+    }
+
+    @Test
     fun hyphenVariantsAndKnownAliasesAreMerged() {
         val repos = listOf(
             repo(1, "self-hosted"),

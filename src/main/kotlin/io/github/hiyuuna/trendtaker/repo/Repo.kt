@@ -55,6 +55,29 @@ class Repo(
         hasDiscussions = item.hasDiscussions
     }
 
+    /**
+     * GitHub 응답으로 리포 정보(이름, 설명, 언어, 토픽, 보관 여부, 마지막 push 시각 등)를 맞춘다. 하나라도 바뀌었으면 true.
+     * 토픽은 바뀐 경우에만 다시 쓴다. 목록을 통째로 바꾸면 repo_topics 행을 지우고 다시 넣기 때문이다.
+     */
+    fun applyListing(item: GitHubRepo): Boolean {
+        val before = listing()
+        fullName = item.fullName
+        description = item.description
+        language = item.language
+        htmlUrl = item.htmlUrl
+        if (topics != item.topics) topics = item.topics
+        fork = item.fork
+        archived = item.archived
+        pushedAt = item.pushedAt
+        applyMetadata(item)
+        return before != listing()
+    }
+
+    private fun listing(): List<Any?> = listOf(
+        fullName, description, language, htmlUrl, topics.toList(), fork, archived, pushedAt,
+        license, ownerType, homepage, defaultBranch, hasDiscussions,
+    )
+
     companion object {
         const val MAX_LICENSE = 100
         const val MAX_OWNER_TYPE = 20

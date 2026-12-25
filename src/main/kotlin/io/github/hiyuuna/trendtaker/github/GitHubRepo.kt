@@ -9,6 +9,8 @@ import java.time.Instant
 data class SearchResponse(
     val totalCount: Int,
     val items: List<GitHubRepo>,
+    // GitHub가 검색 시간을 넘겨 결과 일부만 돌려줬을 때 true. 이때는 한 페이지가 덜 찼다고 마지막 페이지로 볼 수 없다.
+    val incompleteResults: Boolean = false,
 )
 
 

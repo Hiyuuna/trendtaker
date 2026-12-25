@@ -94,6 +94,47 @@ interface RepoSnapshotRepository : JpaRepository<RepoSnapshot, Long> {
         @Param("repoIds") repoIds: Collection<Long>,
         @Param("day") day: LocalDate,
     ): List<RepoSnapshot>
+
+    /**
+     * 리포마다 마지막으로 찍힌 별 수. 한 줄은 [repo_id, stars]이다.
+     * 스냅샷을 통째로 읽지 않고 두 칸만 읽는다. 그날 찍히지 않은 리포 수천 개를 한꺼번에 물어도 메모리를 적게 쓴다.
+     */
+    @Query(
+        nativeQuery = true,
+        value = """
+        SELECT s.repo_id, s.stars FROM repo_snapshots s
+        JOIN (
+          SELECT repo_id, MAX(captured_on) AS day
+          FROM repo_snapshots
+          WHERE repo_id IN (:repoIds)
+          GROUP BY repo_id
+        ) m ON s.repo_id = m.repo_id AND s.captured_on = m.day
+        """,
+    )
+    fun findLastStars(@Param("repoIds") repoIds: Collection<Long>): List<Array<Any>>
+
+    /**
+     * 리포마다 after와 before 사이(양 끝은 빼고)에 처음 찍힌 스냅샷.
+     * 순위 구간 안에서 처음 수집한 리포의 "처음 본 날 값"을 찾을 때 쓴다.
+     */
+    @Query(
+        nativeQuery = true,
+        value = """
+        SELECT s.* FROM repo_snapshots s
+        JOIN (
+          SELECT repo_id, MIN(captured_on) AS day
+          FROM repo_snapshots
+          WHERE repo_id IN (:repoIds) AND captured_on > :after AND captured_on < :before
+          GROUP BY repo_id
+        ) m ON s.repo_id = m.repo_id AND s.captured_on = m.day
+        """,
+    )
+    fun findEarliestPerRepoBetween(
+        @Param("repoIds") repoIds: Collection<Long>,
+        @Param("after") after: LocalDate,
+        @Param("before") before: LocalDate,
+    ): List<RepoSnapshot>
+
     /**
      * since 이후 날마다 별 증가 순위 maxRank 안에 든 기록. 하루에 최대 maxRank줄만 돌려줘서 스냅샷 전체를 읽지 않는다.
      * 직전 스냅샷이 며칠 전이면 증가를 그 일수로 나눈 하루 평균으로 순위를 매긴다. 동점은 같은 순위다.

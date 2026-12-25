@@ -142,15 +142,17 @@ class CollectService(
         var discovered = 0
         var snapshots = 0
         var requests = 0
+        var incomplete = 0
         for ((from, to) in discoverWindows(today, DISCOVER_DAYS, discoverWindowDays)) {
             val query = "created:$from..$to stars:>$DISCOVER_MIN_STARS"
             for (page in 1..discoverPages) {
                 try {
                     if (requests++ > 0 && searchDelayMs > 0) Thread.sleep(searchDelayMs)
                     // 탐색이 한 페이지라도 실패하면 그날 오늘의 리포를 통째로 보류하므로, 일시적인 오류는 한 번 더 해 본다.
-                    val items = TransientRetry.once(TRANSIENT_RETRY_DELAY) {
+                    val response = TransientRetry.once(TRANSIENT_RETRY_DELAY) {
                         gitHubClient.searchRepositories(query, DISCOVER_PER_PAGE, page)
-                    }.items
+                    }
+                    val items = response.items
                     for (item in items) {
                         val existing = repoRepository.findById(item.id).orElse(null)
                         if (existing == null) {
@@ -171,12 +173,17 @@ class CollectService(
                                 ).apply { applyMetadata(item) }
                             )
                             discovered++
-                        } else if (searchSnapshot && (existing.goneAt != null || existing.pushedAt != item.pushedAt)) {
-                            // 검색에 나왔으니 사라진 리포가 아니다. 순위 필터가 보는 마지막 push 시각도 맞춰 둔다.
-                            existing.goneAt = null
-                            existing.pushedAt = item.pushedAt
-                            existing.updatedAt = now
-                            repoRepository.save(existing)
+                        } else if (searchSnapshot) {
+                            // 검색으로 스냅샷을 찍은 리포는 그날 추적(track)을 건너뛴다. 예전에는 여기서 push 시각만 맞춰서,
+                            // 만든 지 30일 이내인 리포는 설명, 토픽, 언어, 이름이 처음 본 날 값으로 굳었다(새 리포는 토픽과 설명을
+                            // 나중에 다는 일이 많다). 검색 결과에 같은 값이 다 있으니 여기서 맞춘다. 바뀐 게 있을 때만 저장한다.
+                            // 검색에 나왔으니 사라진 리포도 아니다.
+                            val wasGone = existing.goneAt != null
+                            if (existing.applyListing(item) || wasGone) {
+                                existing.goneAt = null
+                                existing.updatedAt = now
+                                repoRepository.save(existing)
+                            }
                         }
                         if (searchSnapshot && stillQuiet(quiet[item.id], item.stargazersCount, inactiveRule.minGain)) {
                             quietSkipped++
@@ -199,7 +206,14 @@ class CollectService(
                             snapshots++
                         }
                     }
-                    if (items.size < DISCOVER_PER_PAGE) break
+                    // 한 페이지가 덜 차면 그 구간은 끝난 것이다. 다만 GitHub가 결과 일부만 돌려준 경우(incomplete_results)는
+                    // 덜 찬 게 끝이라는 뜻이 아니어서, 받은 게 있으면 다음 페이지도 물어본다.
+                    if (response.incompleteResults) {
+                        incomplete++
+                        if (items.isEmpty()) break
+                    } else if (items.size < DISCOVER_PER_PAGE) {
+                        break
+                    }
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt()
                     return DiscoverResult(discovered, "interrupted", snapshots)
@@ -211,6 +225,7 @@ class CollectService(
             }
         }
         if (quietSkipped > 0) log.info("discover skipped {} quiet repos", quietSkipped)
+        if (incomplete > 0) log.warn("discover got {} incomplete search pages", incomplete)
         return DiscoverResult(discovered, null, snapshots)
     }
 

@@ -109,6 +109,29 @@ class CollectSearchSnapshotTest {
     }
 
     @Test
+    fun knownRepoGetsItsNewDescriptionAndTopicsFromSearch() {
+        // 어제 처음 본 리포가 오늘 설명과 토픽을 달고 이름을 바꿨다. 검색으로 찍는 리포는 추적을 건너뛰므로 여기서 맞춰야 한다.
+        given(gitHubClient.searchRepositories(anyString(), anyInt(), anyInt())).willReturn(page(940300L, 1))
+        collectService.collect(day)
+        val renamed = repo(940300L, stars = 180).copy(
+            fullName = "octocat/window-renamed",
+            description = "Now with a description",
+            topics = listOf("agent", "cli"),
+            archived = true,
+        )
+        given(gitHubClient.searchRepositories(anyString(), anyInt(), anyInt())).willReturn(SearchResponse(1, listOf(renamed)))
+
+        collectService.collect(day.plusSeconds(86_400))
+
+        val saved = repoRepository.findById(940300L).orElseThrow()
+        assertEquals("octocat/window-renamed", saved.fullName)
+        assertEquals("Now with a description", saved.description)
+        assertEquals(listOf("agent", "cli"), saved.topics.toList())
+        assertTrue(saved.archived)
+        verify(gitHubClient, never()).getRepository(940300L)
+    }
+
+    @Test
     fun capturedReposCountAsTrackedNotAsEarlierRun() {
         given(gitHubClient.searchRepositories(anyString(), anyInt(), anyInt())).willReturn(page(940200L, 2))
 
@@ -130,6 +153,20 @@ class CollectSearchSnapshotTest {
         verify(gitHubClient, times(3)).searchRepositories(anyString(), anyInt(), eq(2))
         assertEquals(200, result?.discovered)
         assertEquals(200, result?.searchCaptured)
+    }
+
+    @Test
+    fun incompleteShortPageIsNotTreatedAsTheLastPage() {
+        // GitHub가 결과 일부만 돌려준 페이지는 덜 찼어도 끝이 아니다. 다음 페이지를 물어본다.
+        given(gitHubClient.searchRepositories(anyString(), anyInt(), eq(1)))
+            .willReturn(SearchResponse(500, listOf(repo(944000L)), incompleteResults = true))
+        given(gitHubClient.searchRepositories(anyString(), anyInt(), eq(2))).willReturn(page(944100L, 1))
+
+        val result = collectService.collect(day)
+
+        verify(gitHubClient, times(3)).searchRepositories(anyString(), anyInt(), eq(2))
+        assertEquals(2, result?.discovered)
+        assertNull(result?.discoverError)
     }
 
     @Test

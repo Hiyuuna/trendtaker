@@ -11,6 +11,8 @@ export type TrendItem = {
   language?: string | null
   topics?: string[]
   description?: string | null
+  // 이 기간 안에서 처음 수집한 리포면 며칠 치 증가인지. 기간 전체를 본 리포는 없다.
+  trackedDays?: number | null
 }
 
 export type TrendPeriod = 'day' | 'week' | 'month'

@@ -7,6 +7,7 @@ import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.temporal.TemporalAdjusters
 
 /**
@@ -27,7 +28,8 @@ class SnapshotThinner(
     fun onCollectFinished() {
         if (!enabled) return
         try {
-            val deleted = thin(LocalDate.now())
+            // 수집과 순위는 모두 UTC 날짜를 쓴다. 서버 시간대가 달라도 같은 날짜를 보게 맞춘다.
+            val deleted = thin(LocalDate.now(ZoneOffset.UTC))
             log.info("snapshot thinning deleted {} rows", deleted)
         } catch (e: Exception) {
             // 줄이기가 실패해도 데이터가 그대로 남을 뿐이라, 수집 뒤 다른 작업은 계속한다.

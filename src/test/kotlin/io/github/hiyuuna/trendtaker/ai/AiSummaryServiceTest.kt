@@ -1,5 +1,8 @@
 package io.github.hiyuuna.trendtaker.ai
 
+import io.github.hiyuuna.trendtaker.collect.CollectRun
+import io.github.hiyuuna.trendtaker.collect.CollectRunRepository
+import io.github.hiyuuna.trendtaker.collect.CollectStatus
 import io.github.hiyuuna.trendtaker.github.GitHubClient
 import io.github.hiyuuna.trendtaker.github.GitHubRelease
 import io.github.hiyuuna.trendtaker.pick.DailyPick
@@ -50,6 +53,9 @@ class AiSummaryServiceTest {
     @Autowired
     lateinit var pickRepository: DailyPickRepository
 
+    @Autowired
+    lateinit var collectRunRepository: CollectRunRepository
+
     @MockitoBean
     lateinit var aiChatClient: AiChatClient
 
@@ -67,6 +73,7 @@ class AiSummaryServiceTest {
     @BeforeEach
     fun setUp() {
         snapshotRepository.deleteAllInBatch()
+        collectRunRepository.deleteAllInBatch()
         given(aiChatClient.enabled).willReturn(true)
         given(aiChatClient.model).willReturn("main-model")
         given(aiChatClient.fallbackModel).willReturn("backup-model")
@@ -128,6 +135,40 @@ class AiSummaryServiceTest {
         assertTrue(user.value.contains("\"stars_gained_today\":730"))
         assertTrue(user.value.contains("\"ratio_vs_usual\":73.0"))
         assertTrue(user.value.contains("\"latest_release\":\"v2.0\""))
+    }
+
+    @Test
+    fun gainOfRepoSkippedForDaysIsSentAsDailyAverage() {
+        // 8일 만에 다시 찍힌 리포: 그 사이 +4800을 "오늘 증가"로 보내지 않고 하루 평균 600과 평균 낸 일수를 보낸다.
+        val quiet = 930009L
+        saveStars(quiet, "2099-02-01" to 100, "2099-02-09" to 4900)
+        given(aiChatClient.complete(model("main-model"), anyString(), anyString())).willReturn(answer(alpha, beta))
+        val user = ArgumentCaptor.forClass(String::class.java)
+
+        aiSummaryService.generate(now)
+
+        verify(aiChatClient).complete(model("main-model"), anyString(), user.capture() ?: "")
+        assertTrue(user.value.contains("\"stars_gained_today\":600"))
+        assertTrue(user.value.contains("\"gain_averaged_over_days\":8"))
+        // 날마다 찍힌 리포에는 평균 표시가 붙지 않는다.
+        assertEquals(1, Regex("gain_averaged_over_days").findAll(user.value).count())
+    }
+
+    @Test
+    fun summariesWaitWhenTheCollectionWasNotReliable() {
+        // 한도로 중간에 멈춘 수집 뒤에는 순위가 온전하지 않다. 오늘의 리포처럼 요약도 보류한다.
+        val held = collectRunRepository.save(
+            CollectRun(startedAt = now, status = CollectStatus.PARTIAL, finishedAt = now, tracked = 10, failed = 0, stoppedByRateLimit = true),
+        )
+        given(aiChatClient.complete(model("main-model"), anyString(), anyString())).willReturn(answer(alpha, beta))
+
+        assertEquals(0, aiSummaryService.generate(now))
+        verify(aiChatClient, never()).complete(anyString(), anyString(), anyString())
+
+        // 재수집이 온전하게 끝나면 그때 쓴다.
+        collectRunRepository.save(CollectRun(startedAt = now.plusSeconds(3600), status = CollectStatus.SUCCEEDED, finishedAt = now.plusSeconds(3700)))
+        assertEquals(2, aiSummaryService.generate(now))
+        assertEquals(CollectStatus.PARTIAL, held.status)
     }
 
     @Test

@@ -1,12 +1,15 @@
 package io.github.hiyuuna.trendtaker.ai
 
 import io.github.hiyuuna.trendtaker.collect.CollectFinishedEvent
+import io.github.hiyuuna.trendtaker.collect.CollectRunRepository
+import io.github.hiyuuna.trendtaker.collect.PickHoldRule
 import io.github.hiyuuna.trendtaker.github.GitHubClient
 import io.github.hiyuuna.trendtaker.pick.DailyPickRepository
 import io.github.hiyuuna.trendtaker.pick.DailyPickService
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshot
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
+import io.github.hiyuuna.trendtaker.trend.GainScale
 import io.github.hiyuuna.trendtaker.trend.StreakService
 import io.github.hiyuuna.trendtaker.trend.TrendPeriod
 import io.github.hiyuuna.trendtaker.trend.TrendService
@@ -38,6 +41,7 @@ class AiSummaryService(
     private val gitHubClient: GitHubClient,
     private val summaryRepository: AiSummaryRepository,
     private val streakService: StreakService,
+    private val collectRunRepository: CollectRunRepository,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val mapper = JsonMapper.builder().build()
@@ -60,6 +64,12 @@ class AiSummaryService(
     /** 저장한 요약 수를 돌려준다. AI가 꺼져 있거나 요약할 리포가 없으면 0. */
     fun generate(now: Instant = Instant.now()): Int {
         if (!aiChatClient.enabled) return 0
+        // 수집 종료 알림은 수집이 실패하거나 일부만 찍혀도 나간다. 그런 날 순위로 요약을 쓰면 틀린 순위와 숫자가 글로 남는다.
+        // 오늘의 리포와 같은 기준(PickHoldRule)을 통과한 수집 뒤에만 쓴다. 보류한 날은 재수집이 통과하면 그때 쓴다.
+        heldReason()?.let {
+            log.info("ai summary held: {}", it)
+            return 0
+        }
         val top = trendService.topRepoIds(DAILY_TOP, TrendPeriod.DAY)
         val day = top.to ?: return 0
         val from = top.from ?: return 0
@@ -117,6 +127,9 @@ class AiSummaryService(
         return lines.size
     }
 
+    private fun heldReason(): String? =
+        collectRunRepository.findTopByOrderByStartedAtDesc()?.let { PickHoldRule.reason(it) }
+
     /** 메인 모델로 두 번, 그래도 안 되면 예비 모델로 한 번. 검사를 통과한 요약이 하나라도 나오면 그 결과를 쓴다. */
     private fun ask(signals: List<RepoSignals>): Pair<String, List<SummaryLine>>? {
         val expected = signals.mapTo(HashSet()) { it.repo }
@@ -166,7 +179,12 @@ class AiSummaryService(
         val prev = snapshotRepository.findTopByRepoIdAndCapturedOnLessThanEqualOrderByCapturedOnDesc(repoId, from)
         val base = snapshotRepository.findTopByRepoIdAndCapturedOnLessThanEqualOrderByCapturedOnDesc(repoId, from.minusDays(USUAL_DAYS))
         val usualDaily = usualDaily(prev, base)
-        val gained = prev?.let { now.stars - it.stars } ?: 0
+        // 직전 스냅샷이 비교일보다 오래됐으면(그 사이 찍히지 않았으면) 며칠 치 증가다. 순위표와 같은 방식으로 맞춰서,
+        // 요약의 숫자가 순위표의 숫자와 같게 하고 "오늘"이라고 쓰지 않게 며칠 평균인지도 같이 넘긴다.
+        val span = ChronoUnit.DAYS.between(from, day)
+        val gapDays = prev?.let { ChronoUnit.DAYS.between(it.capturedOn, day) } ?: span
+        val scale = { value: Int -> GainScale.toSpan(value, gapDays, span) }
+        val gained = prev?.let { scale(now.stars - it.stars) } ?: 0
         val release = gitHubClient.latestRelease(repo.fullName)
         val readme = RepoSignals.cleanReadme(gitHubClient.readmeHead(repo.fullName, README_FETCH), README_CHARS)
         val previous = summaryRepository.findTopByRepoIdAndSummarizedOnBetweenAndSummaryNotOrderBySummarizedOnDesc(
@@ -184,9 +202,9 @@ class AiSummaryService(
             starsGained = gained,
             usualDaily = usualDaily?.let { RepoSignals.round1(it) },
             ratio = usualDaily?.let { RepoSignals.ratio(gained, it) },
-            forksGained = prev?.let { now.forks - it.forks },
-            issuesGained = prev?.let { now.openIssues - it.openIssues },
-            watchersGained = watchersGained(now, prev),
+            forksGained = prev?.let { scale(now.forks - it.forks) },
+            issuesGained = prev?.let { scale(now.openIssues - it.openIssues) },
+            watchersGained = watchersGained(now, prev)?.let(scale),
             dailyRank = dailyRank,
             picked = picked,
             releaseTag = release?.tagName ?: release?.name,
@@ -196,6 +214,7 @@ class AiSummaryService(
             topStreakDays = streaks[repo.fullName],
             previousSummary = previous?.summary,
             previousSummaryDaysAgo = previous?.let { ChronoUnit.DAYS.between(it.summarizedOn, day) },
+            gainAveragedOverDays = gapDays.takeIf { it > span },
         )
     }
 

@@ -1,5 +1,6 @@
 package io.github.hiyuuna.trendtaker.trend
 
+import io.github.hiyuuna.trendtaker.collect.CompleteDay
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshot
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
@@ -7,6 +8,7 @@ import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 
 @Service
 class TrendService(
@@ -15,6 +17,7 @@ class TrendService(
     rankingStrategies: List<RankingStrategy>,
     private val trendCache: TrendCache,
     private val rankingStore: RankingStore,
+    private val completeDay: CompleteDay,
 ) {
     private val strategies = rankingStrategies.associateBy { it.sort }
 
@@ -49,15 +52,29 @@ class TrendService(
             ?: emptyMap()
 
         val repos = repoRepository.findAllById(gains.map { it.repoId }).associateBy { it.id }
+        val tracked = trackedDays(gains.map { it.repoId }, to, from)
         val items = gains.mapIndexed { index, gain ->
             val repo = repos.getValue(gain.repoId)
             TrendItem(
                 index + 1, repo.fullName, repo.htmlUrl, gain.stars, gain.gained,
                 previousRanks[gain.repoId], gain.forksGained, gain.issuesGained, gain.watchersGained,
-                repo.language, repo.topics, repo.description,
+                repo.language, repo.topics, repo.description, tracked[gain.repoId],
             )
         }
         return TrendResponse(label, from, to, items, previousFrom, sortLabel, current.watcherWeight, language)
+    }
+
+    /**
+     * 구간 안에서 처음 수집한 리포가 며칠 치 증가인지(리포 ID -> 일수). 화면이 "4일 치"처럼 같이 보여 주게 한다.
+     * 화면에 나가는 상위 리포만 확인한다. 비교일까지 기록이 있는 리포는 구간 전체를 본 것이라 넣지 않는다.
+     */
+    private fun trackedDays(repoIds: List<Long>, to: LocalDate, from: LocalDate): Map<Long, Int> {
+        if (repoIds.isEmpty()) return emptyMap()
+        val full = snapshotRepository.findLatestPerRepoAtOrBefore(repoIds, from).mapTo(HashSet()) { it.repoId }
+        val late = repoIds.filter { it !in full }
+        if (late.isEmpty()) return emptyMap()
+        return snapshotRepository.findEarliestPerRepoBetween(late, from, to)
+            .associate { it.repoId to ChronoUnit.DAYS.between(it.capturedOn, to).toInt() }
     }
 
     fun topRepoIds(limit: Int, period: TrendPeriod): TopRepos {
@@ -96,7 +113,7 @@ class TrendService(
     /** 최근 days개의 (기준일, 전날) 쌍을 오래된 날부터 돌려준다. 상세 화면의 30일 일간 순위에 쓴다. */
     fun recentDayPairs(days: Int): List<Pair<LocalDate, LocalDate>> {
         val pairs = mutableListOf<Pair<LocalDate, LocalDate>>()
-        var to = snapshotRepository.findLatestCapturedOn() ?: return pairs
+        var to = completeDay.latest() ?: return pairs
         repeat(days) {
             val from = snapshotRepository.findLatestCapturedOnBefore(to) ?: return pairs.reversed()
             pairs += to to from
@@ -125,7 +142,7 @@ class TrendService(
 
     @Cacheable(TrendCache.LANGUAGES)
     fun languages(limit: Int): List<LanguageCount> {
-        val to = snapshotRepository.findLatestCapturedOn() ?: return emptyList()
+        val to = completeDay.latest() ?: return emptyList()
         val repoIds = snapshotRepository.findByCapturedOn(to).map { it.repoId }
         // 언어 개수만 세므로 리포 엔티티(토픽, 설명) 대신 필요한 칸만 읽는다.
         return repoRepository.findFilterRows(repoIds)
@@ -191,11 +208,29 @@ class TrendService(
         if (missing.isNotEmpty()) {
             snapshotRepository.findLatestPerRepoAtOrBefore(missing, from).associateByTo(before) { it.repoId }
         }
+        // 비교일까지 기록이 없는 리포는 구간 안에서 처음 수집한 리포다. 예전에는 순위에서 통째로 뺐는데,
+        // 그러면 처음 본 지 7일이 안 된 리포는 주간에, 30일이 안 된 리포는 월간에 못 들어가서
+        // 막 뜨기 시작한 새 리포가 주간, 월간 순위에 보이지 않았다. 처음 수집한 날의 값과 비교해 넣는다.
+        // 처음 수집하기 전에 늘어난 별은 모르므로 이 증가는 실제보다 작거나 같다(부풀리지 않는다).
+        // 일간은 비교일이 바로 앞 수집일이라 그 사이에 낀 날이 없어서, 오늘 처음 본 리포는 그대로 빠진다.
+        val unseen = latest.map { it.repoId }.filter { it !in before }
+        val firstSeen = HashMap<Long, RepoSnapshot>()
+        unseen.chunked(ID_CHUNK).forEach { ids ->
+            snapshotRepository.findEarliestPerRepoBetween(ids, from, to).associateByTo(firstSeen) { it.repoId }
+        }
+        // 비교 스냅샷이 비교일보다 오래된 리포(그날 안 찍힌 리포)는 구간보다 긴 기간의 증가를 갖고 있다.
+        // 그대로 쓰면 며칠 치가 하루치로 보이므로 구간 길이에 맞춘다(GainScale).
+        val span = ChronoUnit.DAYS.between(from, to)
         return latest.mapNotNull { now ->
-            before[now.repoId]?.let { then ->
+            (before[now.repoId] ?: firstSeen[now.repoId])?.let { then ->
+                val actual = ChronoUnit.DAYS.between(then.capturedOn, to)
                 Gain(
-                    now.repoId, now.stars, now.stars - then.stars, now.forks - then.forks,
-                    now.openIssues - then.openIssues, now.watchers, watchersGained(now.watchers, then.watchers),
+                    now.repoId, now.stars,
+                    GainScale.toSpan(now.stars - then.stars, actual, span),
+                    GainScale.toSpan(now.forks - then.forks, actual, span),
+                    GainScale.toSpan(now.openIssues - then.openIssues, actual, span),
+                    now.watchers,
+                    watchersGained(now.watchers, then.watchers)?.let { GainScale.toSpan(it, actual, span) },
                 )
             }
         }
@@ -231,7 +266,7 @@ class TrendService(
     }
 
     fun latestStats(): Map<Long, RepoStat> {
-        val to = snapshotRepository.findLatestCapturedOn() ?: return emptyMap()
+        val to = completeDay.latest() ?: return emptyMap()
         val starsBefore = snapshotRepository.findLatestCapturedOnBefore(to)
             ?.let { day -> snapshotRepository.findByCapturedOn(day).associate { it.repoId to it.stars } }
             ?: emptyMap()
@@ -240,9 +275,25 @@ class TrendService(
         }
     }
 
+    /**
+     * 리포마다 마지막으로 찍힌 별 수. latestStats는 가장 최근 수집일에 찍힌 리포만 담아서,
+     * 그날 건너뛴 리포(쉬는 리포, 실패한 리포)의 별 수는 여기서 따로 읽는다.
+     * 서버 메모리가 빠듯해서 스냅샷을 통째로 읽지 않고 리포 번호와 별 수만 읽고, 1000개씩 나눠 묻는다.
+     * 검색 색인을 다시 만들 때(수집 뒤, 시작할 때) 한 번만 부른다. 화면 요청마다 부르지 않는다.
+     */
+    fun lastKnownStars(repoIds: Collection<Long>): Map<Long, Int> {
+        val stars = HashMap<Long, Int>(repoIds.size * 2)
+        repoIds.chunked(ID_CHUNK).forEach { ids ->
+            snapshotRepository.findLastStars(ids).forEach { row ->
+                stars[(row[0] as Number).toLong()] = (row[1] as Number).toInt()
+            }
+        }
+        return stars
+    }
+
     private fun latestDayUpTo(date: LocalDate?): LocalDate? =
-        if (date == null) snapshotRepository.findLatestCapturedOn()
-        else snapshotRepository.findLatestCapturedOnAtOrBefore(date)
+        // 수집이 도는 날은 반쯤 찬 데이터라 순위를 내지 않는다(CompleteDay).
+        if (date == null) completeDay.latest() else completeDay.latestUpTo(date)
 
     private fun baselineDay(to: LocalDate, period: TrendPeriod): LocalDate? {
         if (period == TrendPeriod.DAY) return snapshotRepository.findLatestCapturedOnBefore(to)
@@ -260,5 +311,6 @@ class TrendService(
         // 리포 상세의 30일 일간 순위까지 저장분으로 읽도록 그보다 조금 넉넉히 둔다.
         private const val STORE_KEEP_DAYS = 40L
         const val NEW_REPO_DAYS = 30L
+        private const val ID_CHUNK = 1000
     }
 }

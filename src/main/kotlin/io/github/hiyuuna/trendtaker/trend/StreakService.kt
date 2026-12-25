@@ -1,5 +1,6 @@
 package io.github.hiyuuna.trendtaker.trend
 
+import io.github.hiyuuna.trendtaker.collect.CompleteDay
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import org.springframework.beans.factory.annotation.Value
@@ -17,6 +18,7 @@ import java.time.LocalDate
 class StreakService(
     private val snapshotRepository: RepoSnapshotRepository,
     private val repoRepository: RepoRepository,
+    private val completeDay: CompleteDay,
     @Value("\${streak.rank:100}") private val rank: Int,
     @Value("\${streak.top-rank:10}") private val topRank: Int,
     @Value("\${streak.min-daily:10}") private val minDaily: Double,
@@ -28,10 +30,12 @@ class StreakService(
     // 캐시가 빈 순간 요청이 몰려도 무거운 쿼리는 한 번만 돌고, 나머지는 그 결과를 기다린다.
     @Cacheable(TrendCache.STREAKS, sync = true)
     fun streaks(): StreakResponse {
-        val latest = snapshotRepository.findLatestCapturedOn() ?: return StreakResponse(null, emptyList())
+        val latest = completeDay.latest() ?: return StreakResponse(null, emptyList())
         val since = latest.minusDays(lookbackDays)
-        val days = snapshotRepository.countPerDaySince(since).map { it.day }
+        // 수집이 도는 날은 일부 리포만 찍혀 있어서 그날 순위가 쉽게 나온다. 끝난 날까지만 센다.
+        val days = snapshotRepository.countPerDaySince(since).map { it.day }.filter { it <= latest }
         val hits = snapshotRepository.findStreakHits(since, maxOf(rank, topRank), minDaily).map(::toHit)
+            .filter { it.capturedOn <= latest }
 
         val top = Streaks.find(days, hits, topRank, minDays, holdDays)
         val normal = Streaks.find(days, hits, rank, minDays, holdDays)

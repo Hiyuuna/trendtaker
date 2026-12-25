@@ -39,10 +39,12 @@ class UntrackedService(
     private val collectRunRepository: CollectRunRepository,
     private val collectFailureRepository: CollectFailureRepository,
     private val inactiveRule: InactiveRule,
+    private val completeDay: CompleteDay,
 ) {
 
     fun untracked(): UntrackedResponse {
-        val day = snapshotRepository.findLatestCapturedOn() ?: return UntrackedResponse(null, 0, 0, emptyList())
+        // 수집이 도는 동안 오늘을 보면 아직 차례가 안 온 리포가 모두 빠진 것으로 보인다. 끝난 날을 본다.
+        val day = completeDay.latest() ?: return UntrackedResponse(null, 0, 0, emptyList())
         val captured = snapshotRepository.findRepoIdsCapturedOn(day).toHashSet()
         val repos = repoRepository.findAll()
         val missing = repos.filter { it.id !in captured }

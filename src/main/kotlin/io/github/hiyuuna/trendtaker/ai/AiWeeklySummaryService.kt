@@ -1,6 +1,8 @@
 package io.github.hiyuuna.trendtaker.ai
 
 import io.github.hiyuuna.trendtaker.collect.CollectFinishedEvent
+import io.github.hiyuuna.trendtaker.collect.CollectRunRepository
+import io.github.hiyuuna.trendtaker.collect.PickHoldRule
 import io.github.hiyuuna.trendtaker.github.GitHubClient
 import io.github.hiyuuna.trendtaker.repo.Repo
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
@@ -46,6 +48,7 @@ class AiWeeklySummaryService(
     private val weeklyRepository: AiWeeklySummaryRepository,
     private val itemRepository: AiWeeklyItemRepository,
     private val transactionTemplate: TransactionTemplate,
+    private val collectRunRepository: CollectRunRepository,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val mapper = JsonMapper.builder().build()
@@ -71,6 +74,13 @@ class AiWeeklySummaryService(
         // 수집을 시작한 지 일주일이 안 됐으면 비교일이 가까워서 "주간"이라고 부를 수 없다.
         if (ChronoUnit.DAYS.between(from, to) < TrendPeriod.WEEK.days) return false
         if (weeklyRepository.existsByWeekToGreaterThanEqual(weekStart(to))) return false
+        // 리포트는 한 번 만들면 그 주에는 다시 만들지 않는다. 수집이 일부만 된 날의 순위로 만들면 틀린 상위 리포가
+        // 일주일 동안 남으므로, 오늘의 리포와 같은 기준(PickHoldRule)을 통과한 수집 뒤에만 만든다.
+        // 보류한 날은 저장하지 않으니, 재수집이나 다음 날 수집이 통과하면 그때 만든다.
+        collectRunRepository.findTopByOrderByStartedAtDesc()?.let { PickHoldRule.reason(it) }?.let {
+            log.info("ai weekly report held: {}", it)
+            return false
+        }
 
         val targets = targetsOf(to, from) ?: return false
         val signals = WeeklySignals(targets.map { it.signal }, topicsOf(to))

@@ -179,6 +179,11 @@ const DICT = {
   'streak.topEnded': { ko: 'Top 10 {count}일, {date} 종료', en: 'Top 10 for {count} days, ended {date}' },
   'streak.note': { ko: '별 증가 순위 100위 안에 연속으로 든 날 수', en: 'Days in a row in the top 100 by stars gained' },
   'streak.topNote': { ko: '별 증가 순위 10위 안에 연속으로 든 날 수', en: 'Days in a row in the top 10 by stars gained' },
+  'trackedDays': { ko: '{days}일 치', en: '{days}d only' },
+  'trackedDays.hint': {
+    ko: '이 기간 중에 처음 수집한 리포라, 처음 수집한 날부터 늘어난 별입니다',
+    en: 'First collected during this period, so this is the gain since then',
+  },
   'ai.tag': { ko: 'AI 요약', en: 'AI summary' },
   'ai.note': { ko: '수집한 숫자와 README만 근거로 AI가 쓴 설명입니다', en: 'Written by AI from collected numbers and the README only' },
   'ai.weekly': { ko: '주간 리포트: 상위 {count}개 리포 분석', en: 'Weekly report: top {count} repos' },

@@ -53,7 +53,7 @@ class SavedFeedServiceTest {
 
     @Test
     fun savedRepoShowsDayAndWeekGainInRequestOrder() {
-        save(960001, "octocat/first", "2099-02-01" to 100, "2099-02-08" to 150, "2099-02-09" to 200)
+        save(960001, "octocat/first", "2099-02-02" to 100, "2099-02-08" to 150, "2099-02-09" to 200)
         save(960002, "octocat/second", "2099-02-08" to 10, "2099-02-09" to 12)
 
         val feed = savedFeedService.feed(listOf("octocat/second", "OctoCat/First"))
@@ -77,6 +77,19 @@ class SavedFeedServiceTest {
         assertEquals("someone/unknown", feed.items.single().fullName)
         assertFalse(feed.items.single().tracked)
         assertNull(feed.items.single().stars)
+    }
+
+    @Test
+    fun gainAcrossSkippedDaysIsCutToTheSpan() {
+        // 8일 만에 다시 찍힌 리포. 그 사이 +400을 오늘 하루 증가로 보여 주지 않고 하루 평균 50으로 맞춘다.
+        save(960003, "octocat/quiet", "2099-02-01" to 100, "2099-02-09" to 500)
+        save(960001, "octocat/first", "2099-02-08" to 150, "2099-02-09" to 200)
+
+        val item = savedFeedService.feed(listOf("octocat/quiet")).items.single()
+
+        assertEquals(50, item.gainedDay)
+        // 주간도 8일 치 +400을 7일 기준으로 맞춘다.
+        assertEquals(350, item.gainedWeek)
     }
 
     @Test

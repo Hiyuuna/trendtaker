@@ -92,8 +92,16 @@ object TopicGroups {
         "node" to "nodejs",
     )
 
-    fun group(repos: List<RankedRepo>, maxGroups: Int = MAX_GROUPS): List<TopicGroup> {
-        val topicSets = meaningful(repos.map { it.topics })
+    /**
+     * names는 같은 뜻 토픽을 합치는 표다. 리포 수를 세는 쪽(TopicGroupService)과 키워드 순위는 지난주 토픽까지 보고
+     * 대표 이름을 고르므로, 그룹도 같은 표를 받아야 이름이 어긋나지 않는다. 안 주면 이번 주 토픽만으로 만든다.
+     */
+    fun group(
+        repos: List<RankedRepo>,
+        maxGroups: Int = MAX_GROUPS,
+        names: Map<String, String> = mergedNames(repos.map { it.topics }),
+    ): List<TopicGroup> {
+        val topicSets = meaningful(repos.map { it.topics }, names)
 
         val unassigned = repos.indices.toMutableSet()
         val groups = mutableListOf<TopicGroup>()

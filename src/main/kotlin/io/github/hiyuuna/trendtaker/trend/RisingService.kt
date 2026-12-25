@@ -1,6 +1,7 @@
 package io.github.hiyuuna.trendtaker.trend
 
 import org.springframework.cache.annotation.Cacheable
+import io.github.hiyuuna.trendtaker.collect.CompleteDay
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import org.springframework.stereotype.Service
@@ -15,6 +16,7 @@ import kotlin.math.sqrt
 class RisingService(
     private val snapshotRepository: RepoSnapshotRepository,
     private val repoRepository: RepoRepository,
+    private val completeDay: CompleteDay,
 ) {
 
     @Cacheable(TrendCache.RISING)
@@ -30,7 +32,7 @@ class RisingService(
 
     /** 급상승 후보를 순위대로 돌려준다. 캐시하지 않는다(하루 한 리포 고르기에서도 쓴다). */
     fun candidates(limit: Int): RisingCandidates {
-        val to = snapshotRepository.findLatestCapturedOn()
+        val to = completeDay.latest()
             ?: return RisingCandidates(null, null, emptyList())
         val from = snapshotRepository.findLatestCapturedOnBefore(to)
             ?: return RisingCandidates(null, to, emptyList())
@@ -45,8 +47,10 @@ class RisingService(
         val items = latest.mapNotNull { now ->
             val prev = before[now.repoId] ?: return@mapNotNull null
             val base = usual[now.repoId] ?: return@mapNotNull null
-            val gained = now.stars - prev.stars
-            val recentDaily = gained.toDouble() / ChronoUnit.DAYS.between(prev.capturedOn, now.capturedOn)
+            val days = ChronoUnit.DAYS.between(prev.capturedOn, now.capturedOn)
+            val recentDaily = (now.stars - prev.stars).toDouble() / days
+            // 직전 스냅샷이 며칠 전이면 그 사이 증가는 하루치가 아니다. 화면에 보여 주는 증가량도 하루 평균으로 맞춘다.
+            val gained = GainScale.toSpan(now.stars - prev.stars, days, 1)
             val usualDays = ChronoUnit.DAYS.between(base.capturedOn, prev.capturedOn)
             if (usualDays <= 0) return@mapNotNull null
             val usualDaily = (prev.stars - base.stars).toDouble() / usualDays

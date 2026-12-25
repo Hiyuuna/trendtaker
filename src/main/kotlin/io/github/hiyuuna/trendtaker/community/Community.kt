@@ -138,6 +138,11 @@ class CommunityService(
     /**
      * 운영자가 승인한 제보 리포를 수집 대상에 넣는다. 다음 수집부터 다른 리포와 같은 기준(별 증가)으로만 순위에 오른다.
      * 5분마다 돈다. 승인된 제보가 없으면 GitHub 요청 없이 DB만 한 번 보고 끝난다. 한도에 걸리면 다음에 이어 한다.
+     *
+     * 한도가 아닌 오류로 같은 리포가 MAX_ADD_ATTEMPTS번 실패하면 상태를 failed로 바꾸고 그만둔다.
+     * 예전에는 상태를 그대로 둬서, 고쳐지지 않는 오류가 난 리포 하나를 5분마다 끝없이 다시 시도했다
+     * (GitHub 요청과 경고 로그가 계속 쌓이고, 그런 리포가 50개가 되면 뒤의 승인 건이 처리되지 않는다).
+     * 횟수는 메모리에만 둔다. 서버를 다시 켜면 처음부터 세지만 그때도 정해진 횟수만 더 시도한다.
      */
     @Scheduled(fixedDelay = 5 * 60 * 1000L, initialDelay = 5 * 60 * 1000L)
     fun addApprovedRepos() {
@@ -171,12 +176,22 @@ class CommunityService(
                 log.warn("repo requests paused by rate limit until {}", e.resetAt)
                 return
             } catch (e: Exception) {
-                log.warn("adding requested repo {} failed: {}", name, e.message)
+                val attempts = addFailures.merge(name, 1, Int::plus) ?: 1
+                log.warn("adding requested repo {} failed ({}/{}): {}", name, attempts, MAX_ADD_ATTEMPTS, e.message)
+                if (attempts >= MAX_ADD_ATTEMPTS) {
+                    addFailures.remove(name)
+                    jdbc.update("UPDATE repo_requests SET status = 'failed', decided_at = ? WHERE full_name = ?", Timestamp.from(Instant.now()), name)
+                }
+                continue
             }
+            addFailures.remove(name)
         }
     }
 
+    private val addFailures = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
     companion object {
+        const val MAX_ADD_ATTEMPTS = 3
         const val MIN_BODY = 5
         const val MAX_BODY = 1000
     }

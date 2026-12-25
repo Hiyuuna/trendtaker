@@ -64,7 +64,7 @@ case "${1:-}" in
     approve | reject)
         need_repo "${2:-}"
         status=$([[ "$1" == approve ]] && echo approved || echo rejected)
-        run_sql "UPDATE repo_requests SET status = '$status', decided_at = UTC_TIMESTAMP(6) WHERE full_name = $(text "$2") AND status = 'pending'; SELECT ROW_COUNT() AS changed"
+        run_sql "UPDATE repo_requests SET status = '$status', decided_at = UTC_TIMESTAMP(6) WHERE full_name = $(text "$2") AND status IN ('pending', 'failed'); SELECT ROW_COUNT() AS changed"
         ;;
     *)
         sed -n '4,13p' "$0" >&2

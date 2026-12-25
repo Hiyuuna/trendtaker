@@ -84,4 +84,19 @@ class CommunityServiceTest {
         assertEquals("added", jdbc.queryForObject("SELECT status FROM repo_requests WHERE full_name = 'octo/approved'", String::class.java))
         assertTrue(jdbc.queryForObject("SELECT COUNT(*) FROM repositories WHERE id = 950002", Int::class.java)!! == 1)
     }
+
+    @Test
+    fun approvedRequestThatKeepsFailingIsGivenUp() {
+        given(gitHubClient.getRepositoryByName("octo/broken")).willReturn(gitHubRepo(950003, "octo/broken"))
+        service.requestRepo("octo/broken", "10.8.4.1", now)
+        jdbc.update("UPDATE repo_requests SET status = 'approved' WHERE full_name = 'octo/broken'")
+        given(gitHubClient.getRepositoryByName("octo/broken")).willThrow(IllegalStateException("boom"))
+        fun status() = jdbc.queryForObject("SELECT status FROM repo_requests WHERE full_name = 'octo/broken'", String::class.java)
+
+        repeat(CommunityService.MAX_ADD_ATTEMPTS - 1) { service.addApprovedRepos() }
+        assertEquals("approved", status())
+
+        service.addApprovedRepos()
+        assertEquals("failed", status())
+    }
 }

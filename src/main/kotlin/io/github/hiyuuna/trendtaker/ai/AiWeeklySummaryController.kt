@@ -45,6 +45,14 @@ class AiWeeklySummaryController(
     fun latest(latestDay: LocalDate?): AiWeeklyResponse {
         val saved = weeklyRepository.findTopByOrderByWeekToDesc() ?: return EMPTY
         if (latestDay != null && ChronoUnit.DAYS.between(saved.weekTo, latestDay) > STALE_DAYS) return EMPTY
+        return read(saved) ?: EMPTY
+    }
+
+    /** 끝 날짜가 이 기간에 드는 리포트들, 오래된 주부터. 연대기의 한 달 장이 그 달 리포트를 같이 싣는 데 쓴다. */
+    fun between(from: LocalDate, to: LocalDate): List<AiWeeklyResponse> =
+        weeklyRepository.findAllByWeekToBetweenOrderByWeekTo(from, to).mapNotNull { read(it) }
+
+    private fun read(saved: AiWeeklySummary): AiWeeklyResponse? {
         val rows = itemRepository.findAllByWeeklyIdOrderByWeeklyRank(saved.id!!)
         val repos = repoRepository.findAllById(rows.map { it.repoId }).associateBy { it.id }
         val items = rows.mapNotNull { row ->
@@ -54,7 +62,7 @@ class AiWeeklySummaryController(
                 row.bodyEn?.takeIf { it.isNotBlank() }, row.signals.split(',').filter { it.isNotBlank() },
             )
         }
-        if (items.isEmpty()) return EMPTY
+        if (items.isEmpty()) return null
         return AiWeeklyResponse(saved.weekFrom, saved.weekTo, saved.intro, saved.introEn?.takeIf { it.isNotBlank() }, saved.model, items)
     }
 

@@ -50,6 +50,8 @@ interface AiWeeklySummaryRepository : JpaRepository<AiWeeklySummary, Long> {
     fun existsByWeekToGreaterThanEqual(day: LocalDate): Boolean
 
     fun findTopByOrderByWeekToDesc(): AiWeeklySummary?
+
+    fun findAllByWeekToBetweenOrderByWeekTo(from: LocalDate, to: LocalDate): List<AiWeeklySummary>
 }
 
 interface AiWeeklyItemRepository : JpaRepository<AiWeeklyItem, Long> {

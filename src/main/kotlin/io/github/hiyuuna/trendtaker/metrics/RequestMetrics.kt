@@ -88,6 +88,7 @@ class RequestMetrics {
             path.startsWith("/repos/") && path.endsWith("/history") -> "repo_history"
             REPO_PAGE.matches(path) -> "repo_detail"
             path.startsWith("/status") -> "status"
+            path.startsWith("/chronicle") -> "chronicle"
             path == "/feed.xml" -> "feed"
             path == "/saved" -> "saved"
             path.startsWith("/auth/") -> "auth"

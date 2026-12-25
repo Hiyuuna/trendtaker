@@ -25,6 +25,8 @@ sealed interface PasswordChangeResult {
     data object TooManyAttempts : PasswordChangeResult
 }
 
+enum class SavedChange { DONE, INVALID, FULL }
+
 data class SessionInfo(val id: Long, val createdAt: Instant, val lastUsedAt: Instant?, val current: Boolean)
 
 sealed interface LoginResult {
@@ -131,10 +133,19 @@ class AuthService(
         token?.let(::hashToken)?.let(store::deleteSession)
     }
 
-    /** 비밀번호를 한 번 더 확인하고 계정과 담은 리포를 바로 지운다. */
+    /**
+     * 비밀번호를 한 번 더 확인하고 계정과 담은 리포를 바로 지운다.
+     * 틀린 횟수는 로그인, 비밀번호 바꾸기와 같은 제한을 쓴다. 여기만 제한이 없으면 훔친 세션으로
+     * 이 확인 창에 비밀번호를 끝없이 대입할 수 있다. 막힌 동안에는 맞는 비밀번호도 받지 않는다.
+     */
     fun deleteAccount(account: Account, password: String): Boolean {
-        if (!passwords.matches(password, account.passwordHash)) return false
+        if (failuresPerUsername.isBlocked(account.username)) return false
+        if (!passwords.matches(password, account.passwordHash)) {
+            failuresPerUsername.record(account.username)
+            return false
+        }
         store.deleteAccount(account.id)
+        failuresPerUsername.reset(account.username)
         return true
     }
 
@@ -160,6 +171,27 @@ class AuthService(
             .take(MAX_SAVED)
         store.replaceSavedRepos(account.id, valid, now)
         return store.savedRepos(account.id)
+    }
+
+    /**
+     * 리포 하나를 담거나 뺀다. 화면은 바뀐 것만 이 방법으로 보낸다.
+     *
+     * 예전에는 화면이 담을 때마다 목록 전체를 보내고(replaceSavedRepos) 서버가 거기 없는 리포를 지웠다.
+     * 그러면 기기 A에서 담은 뒤, 그 전부터 열려 있던 기기 B에서 하나를 담는 순간 B의 옛 목록이 A에서 담은 리포를 지운다.
+     * 메모도 같은 행이라 같이 사라졌다. 하나씩 담고 빼면 다른 기기에서 바꾼 것은 건드리지 않는다.
+     */
+    fun addSavedRepo(account: Account, fullName: String, now: Instant = Instant.now()): SavedChange {
+        val name = fullName.trim()
+        if (!name.split("/").let { it.size == 2 && RepoName.isPlausible(it[0], it[1]) }) return SavedChange.INVALID
+        if (store.isSaved(account.id, name)) return SavedChange.DONE
+        if (store.countSaved(account.id) >= MAX_SAVED) return SavedChange.FULL
+        store.addSavedRepo(account.id, name, now)
+        return SavedChange.DONE
+    }
+
+    /** 담지 않은 리포를 빼 달라고 해도 결과는 같으므로 성공으로 본다. */
+    fun removeSavedRepo(account: Account, fullName: String) {
+        store.removeSavedRepo(account.id, fullName.trim())
     }
 
     fun deleteExpiredSessions(now: Instant = Instant.now()): Int = store.deleteExpiredSessions(now)

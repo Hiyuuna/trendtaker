@@ -10,6 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -110,6 +111,36 @@ class AuthServiceTest {
     }
 
     @Test
+    fun addingFromAStaleDeviceDoesNotDropWhatAnotherDeviceSaved() {
+        // 기기 B는 목록이 비어 있을 때 화면을 열어 뒀다. 그 뒤 기기 A가 하나를 담고 메모를 달았다.
+        val account = authService.accountOf(signup("two-devices"), now)!!
+        assertEquals(SavedChange.DONE, authService.addSavedRepo(account, "octo/from-a", now))
+        assertTrue(authService.setNote(account, "octo/from-a", "A에서 단 메모"))
+
+        // B가 자기가 담은 것 하나만 보낸다. 목록 전체를 보내던 때는 여기서 A의 리포와 메모가 지워졌다.
+        assertEquals(SavedChange.DONE, authService.addSavedRepo(account, "octo/from-b", now.plusSeconds(60)))
+
+        assertEquals(listOf("octo/from-b", "octo/from-a"), authService.savedRepos(account))
+        assertEquals(mapOf("octo/from-a" to "A에서 단 메모"), authService.savedNotes(account))
+    }
+
+    @Test
+    fun savingOneRepoChecksNameAndLimitAndKeepsFirstSavedTime() {
+        val account = authService.accountOf(signup("save-one"), now)!!
+
+        assertEquals(SavedChange.INVALID, authService.addSavedRepo(account, "not a repo name", now))
+        assertEquals(SavedChange.DONE, authService.addSavedRepo(account, "octo/one", now))
+        // 다시 담아도 처음 담은 날짜가 바뀌지 않는다(목록 순서가 뒤바뀌지 않는다).
+        assertEquals(SavedChange.DONE, authService.addSavedRepo(account, "octo/two", now.plusSeconds(60)))
+        assertEquals(SavedChange.DONE, authService.addSavedRepo(account, "OCTO/one", now.plusSeconds(120)))
+        assertEquals(listOf("octo/two", "octo/one"), authService.savedRepos(account))
+
+        authService.removeSavedRepo(account, "octo/one")
+        authService.removeSavedRepo(account, "octo/never-saved")
+        assertEquals(listOf("octo/two"), authService.savedRepos(account))
+    }
+
+    @Test
     fun deletingAccountRemovesSessionsAndSavedRepos() {
         val token = signup("delete-me")
         val account = authService.accountOf(token, now)!!
@@ -120,6 +151,17 @@ class AuthServiceTest {
 
         assertNull(authService.accountOf(token, now))
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM saved_repos WHERE user_id = ?", Int::class.java, account.id))
+    }
+
+    @Test
+    fun wrongPasswordsOnAccountDeletionAreLimitedLikeLogin() {
+        // 탈퇴 확인 창에서도 다섯 번 틀리면 막힌다. 막힌 동안에는 맞는 비밀번호로도 지워지지 않는다.
+        val token = signup("delete-limit")
+        val account = authService.accountOf(token, now)!!
+        repeat(5) { assertFalse(authService.deleteAccount(account, "wrong password here!!")) }
+
+        assertFalse(authService.deleteAccount(account, password))
+        assertNotNull(authService.accountOf(token, now))
     }
 
     @Test

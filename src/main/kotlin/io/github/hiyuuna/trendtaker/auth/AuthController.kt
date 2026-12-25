@@ -30,6 +30,8 @@ data class SessionView(val id: Long, val createdAt: java.time.Instant, val lastU
 
 data class SavedList(val repos: List<String> = emptyList(), val notes: Map<String, String> = emptyMap())
 
+data class SavedOne(val fullName: String = "")
+
 data class NoteRequest(val fullName: String = "", val note: String? = null)
 
 data class AuthState(val username: String?, val passwordMinLength: Int)
@@ -158,6 +160,26 @@ class AuthController(
         if (body.repos.size > AuthService.MAX_SAVED) return error(HttpStatus.BAD_REQUEST, "too_many_repos")
         val repos = authService.replaceSavedRepos(account, body.repos)
         return noStore(HttpStatus.OK).body(SavedList(repos, authService.savedNotes(account)))
+    }
+
+    /** 리포 하나를 담는다. 목록 전체를 보내는 PUT과 달리 다른 기기에서 담은 리포를 건드리지 않는다. */
+    @PostMapping("/me/saved/add")
+    fun addSaved(@RequestBody body: SavedOne, request: HttpServletRequest): ResponseEntity<Any> {
+        checkOrigin(request)?.let { return it }
+        val account = authService.accountOf(tokenOf(request)) ?: return error(HttpStatus.UNAUTHORIZED, "not_logged_in")
+        return when (authService.addSavedRepo(account, body.fullName)) {
+            SavedChange.DONE -> noStore(HttpStatus.OK).body(SavedList(authService.savedRepos(account), authService.savedNotes(account)))
+            SavedChange.INVALID -> error(HttpStatus.BAD_REQUEST, "invalid_repo")
+            SavedChange.FULL -> error(HttpStatus.BAD_REQUEST, "too_many_repos")
+        }
+    }
+
+    @PostMapping("/me/saved/remove")
+    fun removeSaved(@RequestBody body: SavedOne, request: HttpServletRequest): ResponseEntity<Any> {
+        checkOrigin(request)?.let { return it }
+        val account = authService.accountOf(tokenOf(request)) ?: return error(HttpStatus.UNAUTHORIZED, "not_logged_in")
+        authService.removeSavedRepo(account, body.fullName)
+        return noStore(HttpStatus.OK).body(SavedList(authService.savedRepos(account), authService.savedNotes(account)))
     }
 
     private fun checkOrigin(request: HttpServletRequest): ResponseEntity<Any>? {

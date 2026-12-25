@@ -143,6 +143,23 @@ class AuthStore(private val jdbc: JdbcTemplate) {
     fun setNote(userId: Long, fullName: String, note: String?): Int =
         jdbc.update("UPDATE saved_repos SET note = ? WHERE user_id = ? AND full_name = ?", note, userId, fullName)
 
+    /** 리포 하나를 담는다. 이미 담은 리포면 처음 담은 날짜를 그대로 두고 0을 돌려준다. */
+    fun addSavedRepo(userId: Long, fullName: String, now: Instant): Int =
+        jdbc.update(
+            "INSERT IGNORE INTO saved_repos (user_id, full_name, saved_at) VALUES (?, ?, ?)",
+            userId, fullName, Timestamp.from(now),
+        )
+
+    /** 리포 하나를 뺀다. 메모도 같은 행에 있어서 함께 지워진다. */
+    fun removeSavedRepo(userId: Long, fullName: String): Int =
+        jdbc.update("DELETE FROM saved_repos WHERE user_id = ? AND full_name = ?", userId, fullName)
+
+    fun isSaved(userId: Long, fullName: String): Boolean =
+        (jdbc.queryForObject("SELECT COUNT(*) FROM saved_repos WHERE user_id = ? AND full_name = ?", Int::class.java, userId, fullName) ?: 0) > 0
+
+    fun countSaved(userId: Long): Int =
+        jdbc.queryForObject("SELECT COUNT(*) FROM saved_repos WHERE user_id = ?", Int::class.java, userId) ?: 0
+
     /**
      * 담은 목록을 통째로 바꾼다. 남아 있는 리포는 처음 담은 날짜를 지키고, 새로 담은 리포만 지금 날짜로 넣는다.
      * names는 앞에 있을수록 최근에 담은 것이라, 같은 시각에 넣을 때 순서를 지키려고 1마이크로초씩 차이를 둔다.

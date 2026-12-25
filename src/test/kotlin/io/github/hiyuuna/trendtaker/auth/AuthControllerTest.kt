@@ -64,6 +64,14 @@ class AuthControllerTest(@Autowired val mockMvc: MockMvc) {
             contentType = MediaType.APPLICATION_JSON
             content = """{"repos":["octo/app"]}"""
         }.andExpect { status { isForbidden() } }
+        mockMvc.post("/me/saved/add") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"fullName":"octo/app"}"""
+        }.andExpect { status { isForbidden() } }
+        mockMvc.post("/me/saved/remove") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"fullName":"octo/app"}"""
+        }.andExpect { status { isForbidden() } }
         mockMvc.post("/auth/password") {
             header("Origin", "https://evil.example")
             contentType = MediaType.APPLICATION_JSON

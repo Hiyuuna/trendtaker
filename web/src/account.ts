@@ -92,6 +92,12 @@ async function pushSaved(repos: string[]) {
   return (await response.json()) as ServerSaved
 }
 
+// 리포 하나만 담거나 뺀다. 목록 전체를 보내면 다른 기기에서 담은 리포를 이 기기의 옛 목록이 지워 버린다.
+async function pushSavedOne(action: 'add' | 'remove', fullName: string) {
+  const response = await send('POST', `/me/saved/${action}`, { fullName })
+  if (!response.ok) return failure(response)
+}
+
 async function pushNote(fullName: string, note: string) {
   const response = await send('PUT', '/me/notes', { fullName, note })
   if (!response.ok) return failure(response)
@@ -100,11 +106,15 @@ async function pushNote(fullName: string, note: string) {
 // 계정에 마지막으로 맞춘 메모. 바뀐 메모만 서버로 보내려고 기억해 둔다.
 let syncedNotes: Record<string, string> = {}
 
+// 계정에 마지막으로 맞춘 담은 목록. 이것과 달라진 리포만 서버로 보낸다.
+let syncedSaved: string[] = []
+
 function applyServer(server: ServerSaved) {
   syncing = true
   replaceSaved(server.repos)
   replaceNotes(server.notes)
   syncedNotes = { ...getNotes() }
+  syncedSaved = [...getSaved()]
   syncing = false
 }
 
@@ -213,15 +223,42 @@ subscribeNotes(() => {
   }, 1200)
 })
 
-// 로그인한 동안에는 담기, 빼기를 할 때마다 목록 전체를 서버에 보낸다. 연달아 누르면 마지막 것만 보낸다.
+// 로그인한 동안에는 담기, 빼기를 할 때마다 마지막으로 맞춘 목록과 달라진 리포만 서버에 보낸다.
+// 예전에는 목록 전체를 보냈는데, 그러면 오래 열어 둔 탭이 다른 기기에서 담은 리포(와 메모)를 지웠다.
+let pushing = false
+let pushAgain = false
+async function pushSavedChanges() {
+  // 보내는 중에 또 바뀌면 끝난 뒤 한 번 더 비교해서 보낸다.
+  if (pushing) {
+    pushAgain = true
+    return
+  }
+  pushing = true
+  pushAgain = false
+  try {
+    const current = getSaved()
+    const added = current.filter((name) => !syncedSaved.some((s) => same(s, name)))
+    const removed = syncedSaved.filter((name) => !current.some((c) => same(c, name)))
+    for (const name of removed) {
+      await pushSavedOne('remove', name)
+      syncedSaved = syncedSaved.filter((s) => !same(s, name))
+    }
+    for (const name of added) {
+      await pushSavedOne('add', name)
+      syncedSaved = [name, ...syncedSaved]
+    }
+  } catch {
+    // 실패한 리포는 맞춘 목록에 넣지 않았으므로 다음 변경 때 다시 보낸다. 이 브라우저의 목록은 그대로 남는다.
+  } finally {
+    pushing = false
+  }
+  if (pushAgain) void pushSavedChanges()
+}
+
 subscribeSaved(() => {
   if (syncing || state.status !== 'loggedIn') return
   clearTimeout(pushTimer)
-  pushTimer = setTimeout(() => {
-    pushSaved(getSaved()).catch(() => {
-      // 실패하면 다음 변경 때 다시 보낸다. 이 브라우저의 목록은 그대로 남는다.
-    })
-  }, 500)
+  pushTimer = setTimeout(() => void pushSavedChanges(), 500)
 })
 
 // 페이지를 처음 불러올 때 한 번 로그인 상태를 확인한다. 서버에서 로그인을 꺼 두면 계정 화면이 나오지 않는다.

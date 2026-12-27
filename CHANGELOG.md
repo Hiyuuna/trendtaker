@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.9.0 (2026-12-27)
 
 ### Features
 
@@ -8,7 +8,7 @@
 - Added AI summaries of why the daily top 5 and the daily picks are rising (`/ai/summaries`), off by default (`AI_ENABLED`). After each collection, up to 8 repositories are sent in one request to Gemini by default, through its OpenAI-compatible endpoint, so another provider can be used by changing the URL. The model gets only values computed from the database and GitHub, and must name the values each sentence relies on; a summary that names anything else is dropped. A failed request is retried once and then sent to a fallback model; if that also fails, that day shows numbers only. A daily pick's summary stays hidden until the pick opens.
 - AI summaries are also written in English and shown in the EN view. Summaries made before this change get English the next time summaries run, once.
 - Added a weekly AI report (`/ai/weekly`), shown above the weekly ranking. Once a week, after the first collection on or after Monday, the weekly top 5 by star gain each get one paragraph on why they rose. Every number of three or more digits in a paragraph must be in the data sent for that repository; if fewer than three paragraphs pass, the report is dropped. A report older than 13 days is not shown.
-- Added a chronicle API (`/chronicle`, `/chronicle/{month}`, `/chronicle/dex`). After each collection the daily top 10 is saved as it was, a few rows a day, because stored rankings are deleted after 40 days and older months could not be computed again. A month becomes a chapter (the daily No.1, repositories first seen that month, the longest stayers, languages and topics, and that month's weekly reports), and the index lists every repository that has reached the daily top 10. Past days are filled only where a stored ranking remains. There is no screen for it yet.
+- Added an Index tab (도감), backed by a chronicle API (`/chronicle`, `/chronicle/{month}`, `/chronicle/dex`). After each collection the daily top 10 is saved as it was, a few rows a day, because stored rankings are deleted after 40 days and older months could not be computed again. A month becomes a chapter (the daily No.1, repositories first seen that month, the longest stayers, languages and topics, and that month's weekly reports), and the index lists every repository that has reached the daily top 10. Past days are filled only where a stored ranking remains. A month or the full list can be opened by address (`#chronicle/2026-12`, `#chronicle/dex`).
 - Repositories first collected inside a period are now ranked in the weekly and monthly rankings, by their gain since the first snapshot in that period. They used to be left out for lack of a snapshot on the comparison day. The response carries `trackedDays`, and the web shows how many days the gain covers.
 
 ### Improvements

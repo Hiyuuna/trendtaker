@@ -39,9 +39,10 @@ import SaveButton from './SaveButton'
 import { importedOnLoad, useSaved } from './saved'
 import Topics from './Topics'
 import DataView from './DataView'
+import Chronicle, { CHRONICLE_HASH } from './Chronicle'
 import './App.css'
 
-type View = TrendPeriod | 'rising' | 'pick' | 'topics' | 'search' | 'saved' | 'community' | 'data'
+type View = TrendPeriod | 'rising' | 'pick' | 'topics' | 'search' | 'saved' | 'community' | 'chronicle' | 'data'
 
 const VIEWS: { value: View; label: Key; subtitle: Key }[] = [
   { value: 'day', label: 'view.day', subtitle: 'sub.day' },
@@ -52,6 +53,7 @@ const VIEWS: { value: View; label: Key; subtitle: Key }[] = [
   { value: 'topics', label: 'view.topics', subtitle: 'sub.topics' },
   { value: 'search', label: 'view.search', subtitle: 'sub.search' },
   { value: 'saved', label: 'view.saved', subtitle: 'sub.saved' },
+  { value: 'chronicle', label: 'view.chronicle', subtitle: 'sub.chronicle' },
   { value: 'community', label: 'view.community', subtitle: 'sub.community' },
   { value: 'data', label: 'view.data', subtitle: 'sub.data' },
 ]
@@ -186,7 +188,7 @@ function App() {
   const { lang, setLang, locale, t } = useT()
   const { theme, toggle: toggleTheme } = useTheme()
   // 다른 기기에서 만든 링크(?saved=)로 들어오면 관심 리포 탭부터 연다.
-  const [view, setView] = useState<View>(importedOnLoad > 0 ? 'saved' : 'day')
+  const [view, setView] = useState<View>(importedOnLoad > 0 ? 'saved' : location.hash.startsWith(CHRONICLE_HASH) ? 'chronicle' : 'day')
   const [selected, setSelected] = useState<string | null>(null)
   const [chosenSort, setSort] = useState<TrendSort>('gained')
   const [language, setLanguage] = useState('')
@@ -265,7 +267,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (view === 'search' || view === 'topics' || view === 'pick' || view === 'saved' || view === 'community' || view === 'data') return
+    if (view === 'search' || view === 'topics' || view === 'pick' || view === 'saved' || view === 'community' || view === 'chronicle' || view === 'data') return
     let cancelled = false
     const key = `${view}:${sort}:${language}:${newOnly}`
     const load =
@@ -292,7 +294,7 @@ function App() {
 
   const current = VIEWS.find((v) => v.value === view) ?? VIEWS[0]
   const standalone =
-    view === 'search' || view === 'topics' || view === 'pick' || view === 'saved' || view === 'community' || view === 'data'
+    view === 'search' || view === 'topics' || view === 'pick' || view === 'saved' || view === 'community' || view === 'chronicle' || view === 'data'
   const loading = !standalone && !error && loaded !== `${view}:${sort}:${language}:${newOnly}`
   const shown = view === 'rising' ? rising : standalone ? null : trend
 
@@ -444,6 +446,8 @@ function App() {
       {view === 'saved' && <Saved onShowHistory={setSelected} />}
 
       {view === 'data' && <DataView />}
+
+      {view === 'chronicle' && <Chronicle onShowHistory={setSelected} />}
 
       {view === 'community' && (
         <Community key={repoSuggestion?.id ?? 0} initialRepo={repoSuggestion?.fullName ?? ''} focusRepo={repoSuggestion !== null} />

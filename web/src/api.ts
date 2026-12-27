@@ -244,6 +244,54 @@ async function get<T>(path: string): Promise<T> {
   return response.json() as Promise<T>
 }
 
+export type ChronicleRepoDays = { fullName: string; days: number; bestRank: number }
+
+export type ChronicleField = { name: string; repos: number; previousRepos: number | null }
+
+export type ChronicleChapter = {
+  month: string
+  firstDay: string | null
+  lastDay: string | null
+  days: number
+  repos: number
+  champions: { day: string; fullName: string; gained: number }[]
+  championCounts: ChronicleRepoDays[]
+  newcomers: { fullName: string; firstSeenOn: string; bestRank: number; days: number }[]
+  stayers: ChronicleRepoDays[]
+  languages: ChronicleField[]
+  topics: ChronicleField[]
+  weeklies: AiWeeklyResponse[]
+  previousMonth: string | null
+  nextMonth: string | null
+}
+
+export type DexEntry = {
+  no: number
+  fullName: string
+  language: string | null
+  firstDay: string
+  lastDay: string
+  days: number
+  bestRank: number
+  wins: number
+  peakGain: number
+  stars: number
+}
+
+export type ChronicleDex = { total: number; firstDay: string | null; lastDay: string | null; entries: DexEntry[] }
+
+export function fetchChronicleIndex() {
+  return get<{ months: string[] }>('/chronicle')
+}
+
+export function fetchChronicleChapter(month: string) {
+  return get<ChronicleChapter>(`/chronicle/${encodeURIComponent(month)}`)
+}
+
+export function fetchChronicleDex() {
+  return get<ChronicleDex>('/chronicle/dex')
+}
+
 export function fetchTrending(
   period: TrendPeriod = 'day',
   sort: TrendSort = 'gained',

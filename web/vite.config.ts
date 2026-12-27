@@ -13,6 +13,7 @@ export default defineConfig({
       '/repos': api,
       '/feed.xml': api,
       '/picks': api,
+      '/chronicle': api,
     },
   },
 })

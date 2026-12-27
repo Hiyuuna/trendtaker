@@ -2202,3 +2202,586 @@
     margin-left: 0;
   }
 }
+
+/* 연대기: 달마다 남기는 순위 기록과 도감. 도서 목록처럼 번호, 이름, 점선, 값으로 적는다. 색은 강조색 하나만 쓴다. */
+.chron {
+  max-width: 760px;
+}
+
+.chron-modes,
+.chron-sorts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+
+.chron-modes button,
+.chron-sorts button,
+.chron-nav button {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chron-modes button.active,
+.chron-sorts button.active {
+  border-color: var(--fg);
+  color: var(--fg);
+}
+
+.chron-nav button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.chron-chapter {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.chron-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding-bottom: 18px;
+  border-bottom: 2px solid var(--fg);
+}
+
+.chron-kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.chron-head h2 {
+  margin: 4px 0 0;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.chron-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 0;
+  margin: 0;
+}
+
+.chron-stats > div {
+  padding: 0 22px;
+  border-left: 1px solid var(--border);
+}
+
+.chron-stats > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+/* 좁은 화면에서는 네 숫자를 두 줄 두 칸으로 놓는다. 한 칸만 아래로 떨어지면 줄이 어긋나 보인다. */
+@media (max-width: 560px) {
+  .chron-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 0;
+    width: 100%;
+  }
+
+  .chron-stats > div {
+    padding: 0 0 0 16px;
+  }
+
+  .chron-stats > div:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+.chron-stats dd {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.chron-stats dt {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chron-meta {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.chron-chapter section {
+  padding: 22px 0 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.chron-chapter h3 {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.chron-board,
+.chron-fields ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chron-board li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.chron-board li:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+
+.chron-board.compact li {
+  padding: 9px 0;
+}
+
+.chron-rank {
+  color: var(--muted);
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chron-board li:first-child .chron-rank {
+  color: var(--accent);
+}
+
+.chron-board:not(.compact) li:first-child .chron-name {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.chron-board:not(.compact) li:first-child .chron-figure {
+  font-size: 34px;
+}
+
+.chron-board-main {
+  min-width: 0;
+}
+
+.chron-figure {
+  font-size: 26px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chron-board.compact .chron-figure {
+  font-size: 20px;
+}
+
+.chron-figure small {
+  margin-left: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* 한 달을 날짜 수만큼의 눈금으로 편다. 이 리포가 1위였던 날만 진하게, 다른 리포가 1위였던 날은 옅게, 기록이 없는 날은 비운다. */
+.chron-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin-top: 8px;
+}
+
+.chron-tick {
+  height: 14px;
+  border-radius: 1px;
+  background: var(--border);
+}
+
+.chron-tick.on {
+  background: var(--accent);
+}
+
+.chron-tick.none {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.chron-foot {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.chron-sub {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.chron-name {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chron-name:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+
+.chron-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chron-table th {
+  padding: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  text-align: right;
+}
+
+.chron-table td {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.chron-table th:first-child,
+.chron-table td:first-child {
+  text-align: left;
+  white-space: normal;
+}
+
+/* 순위표. 막대 없이 순위 숫자의 크기와 색으로만 차이를 준다: 1위는 강조색, 2~3위는 글자색, 그 아래는 옅게. */
+.chron-rank-table th:first-child,
+.chron-rank-table td:first-child {
+  width: 44px;
+  text-align: left;
+}
+
+.chron-rank-table th:nth-child(2),
+.chron-rank-table td:nth-child(2) {
+  text-align: left;
+  white-space: normal;
+}
+
+.chron-rank-table th {
+  padding-left: 12px;
+  white-space: nowrap;
+}
+
+.chron-rank-table th:first-child {
+  padding-left: 0;
+}
+
+.chron-rank-cell {
+  color: var(--muted);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.chron-rank-table tr.top .chron-rank-cell {
+  color: var(--fg);
+}
+
+.chron-rank-table tr.first .chron-rank-cell {
+  color: var(--accent);
+  font-size: 24px;
+}
+
+.chron-rank-table tr.first .chron-name {
+  font-weight: 600;
+}
+
+.chron-rank-table td {
+  padding: 11px 0 11px 12px;
+  color: var(--muted);
+}
+
+.chron-rank-table td:first-child {
+  padding-left: 0;
+}
+
+.chron-rank-table td.chron-strong {
+  color: var(--fg);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* 도서 목록처럼 좁고 촘촘하게 적는다: 번호, 이름, 점선, 값. 넓은 화면에서는 두 단으로 나눠 가로를 덜 쓴다. */
+.chron-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-bottom: 1px solid var(--border);
+}
+
+.chron-columns section:last-child {
+  border-bottom: 0;
+}
+
+@media (min-width: 860px) {
+  .chron-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 44px;
+  }
+
+  .chron-columns > section {
+    border-bottom: 0;
+  }
+}
+
+.chron-shelf {
+  margin-right: 8px;
+  color: var(--accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 400;
+}
+
+.chron-ledger {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chron-ledger > li {
+  padding: 6px 0;
+}
+
+.chron-entry {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.chron-entry .chron-no {
+  flex: none;
+  min-width: 26px;
+}
+
+.chron-entry .chron-name {
+  font-size: 14px;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chron-ledger > li:first-child .chron-name {
+  font-weight: 600;
+}
+
+.chron-leader {
+  flex: 1;
+  min-width: 16px;
+  border-bottom: 1px dotted var(--muted);
+  opacity: 0.55;
+  transform: translateY(-3px);
+}
+
+.chron-value {
+  flex: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chron-value small {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chron-name.plain {
+  cursor: default;
+}
+
+.chron-name.plain:hover {
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.chron-value small.before {
+  margin: 0 6px 0 0;
+}
+
+.chron-ledger .chron-strip {
+  margin: 5px 0 2px 34px;
+}
+
+.chron-ledger .chron-tick {
+  height: 6px;
+}
+
+.chron-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px 44px;
+}
+
+.chron-field-label {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chron-weekly {
+  padding: 8px 0;
+  font-size: 14px;
+}
+
+.chron-weekly > summary {
+  cursor: pointer;
+}
+
+.chron-weekly ol {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.chron-weekly li {
+  padding: 6px 0;
+}
+
+.chron-weekly p {
+  margin: 4px 0 0;
+  line-height: 1.7;
+}
+
+.chron-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 16px;
+}
+
+.chron-note {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.chron-no {
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chron-axis {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.chron-axis span {
+  overflow: visible;
+  white-space: nowrap;
+}
+
+/* 도감도 달별 기록과 같은 한 줄 모양이다. 넓은 화면에서는 두 단으로 나눈다. */
+.chron-dex-records {
+  padding: 4px 0 14px;
+}
+
+.chron-dex-records h3 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.chron-record-label {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.chron-dex-records .chron-name {
+  flex: 0 1 auto;
+}
+
+.chron-dex-list {
+  padding-top: 8px;
+  border-top: 2px solid var(--fg);
+}
+
+.chron-dex-list > li {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  break-inside: avoid;
+}
+
+.chron-dex-list .chron-entry .chron-no {
+  min-width: 32px;
+}
+
+.chron-dex-list > li:first-child .chron-name {
+  font-weight: 400;
+}
+
+.chron-dex-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: 2px 0 0 40px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chron-win {
+  color: var(--accent);
+}
+
+@media (min-width: 860px) {
+  .chron-dex-list {
+    column-count: 2;
+    column-gap: 44px;
+  }
+}

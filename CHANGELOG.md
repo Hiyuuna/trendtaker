@@ -49,6 +49,7 @@
 - Added optional thinning of snapshots older than 120 days to one per week, off by default (`SNAPSHOT_THIN`).
 - Automatic deploys wait while a collection is running, and log free memory and swap before and after a deploy. A collection record stuck in the running state does not block deploys forever.
 - The watchdog also watches memory: free memory, swap use and the rate of reading back from swap. It alerts only when a limit is passed twice in a row, since a deploy or a collection raises them for a short time.
+- An image built from an older commit still gets the `latest` tag when every later commit on main changed only documentation. Before, a failed build followed by a documentation-only commit left no commit that could get `latest`, so the server kept the old version while every check was green. The alert for a skipped `latest` now says how to rebuild.
 
 ## v0.8.0 (2026-12-13)
 

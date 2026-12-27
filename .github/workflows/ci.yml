@@ -104,19 +104,32 @@ jobs:
         working-directory: web
       - run: ./gradlew bootJar
       # 늦게 끝난 옛 커밋이 latest를 덮어쓰지 않게, main의 최신 커밋일 때만 latest를 붙인다.
-      - name: 최신 커밋일 때만 latest 태그 붙이기
+      # 다만 그 뒤에 올라온 커밋이 문서만 바꿨으면(이 워크플로의 paths-ignore와 같은 범위) 이 커밋이 빌드되는 마지막 커밋이다.
+      # 그때도 latest를 붙이지 않으면, 최신 커밋은 빌드가 안 돌고 이 커밋은 최신이 아니라서 아무도 latest를 받지 못한다.
+      - name: latest 태그를 붙일지 정하기
         id: tags
         run: |
-          head=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          head=$(git ls-remote "$repo" refs/heads/main | cut -f1)
           image=ghcr.io/hiyuuna/trendtaker
+          latest=false
           if [ "$head" = "$GITHUB_SHA" ]; then
+            latest=true
+          elif git fetch -q --no-tags "$repo" "$head" && git merge-base --is-ancestor "$GITHUB_SHA" "$head"; then
+            # 이 커밋에서 main 최신까지 바뀐 파일 가운데 문서가 아닌 것. 하나도 없으면 문서만 바뀐 것이다.
+            others=$(git -c core.quotepath=false diff --name-only "$GITHUB_SHA" "$head" | grep -Ev '(\.md$|^docs/)' || true)
+            if [ -z "$others" ]; then
+              echo "main 최신($head)까지 문서만 바뀌어서 latest를 붙임"
+              latest=true
+            fi
+          fi
+          if [ "$latest" = true ]; then
             echo "tags=$image:latest,$image:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-            echo "latest=true" >> "$GITHUB_OUTPUT"
           else
             echo "latest 건너뜀: main 최신은 $head"
             echo "tags=$image:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-            echo "latest=false" >> "$GITHUB_OUTPUT"
           fi
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -149,7 +162,7 @@ jobs:
             text="이미지 준비됨: $short (latest, 5분 안에 서버가 받음)"
             url=$SLACK_WEBHOOK_URL
           else
-            text="이미지 준비됨: $short (latest 아님, main 최신 커밋이 아니라 서버는 받지 않음)"
+            text="이미지 준비됨: $short (latest 아님, main에 더 새 코드 커밋이 있어 서버는 받지 않음. 새 커밋의 빌드가 없으면 Actions에서 ci를 Run workflow로 실행)"
           fi
           [ -n "$url" ] || exit 0
           jq -n --arg text "[trendtaker] $text" '{text: $text}' |

@@ -7,6 +7,9 @@
 - Added streak badges (`/trending/streaks`). A repository that stays in the daily top 10 or top 100 by star gain (at least 10 stars that day) for 5 days or more gets a badge such as "Top 10 7일째". After a streak ends, the badge stays dimmed for 5 days. Days with no collection are skipped and do not break a streak.
 - Added AI summaries of why the daily top 5 and the daily picks are rising (`/ai/summaries`), off by default (`AI_ENABLED`). After each collection, up to 8 repositories are sent in one request to Gemini by default, through its OpenAI-compatible endpoint, so another provider can be used by changing the URL. The model gets only values computed from the database and GitHub, and must name the values each sentence relies on; a summary that names anything else is dropped. A failed request is retried once and then sent to a fallback model; if that also fails, that day shows numbers only. A daily pick's summary stays hidden until the pick opens.
 - AI summaries are also written in English and shown in the EN view. Summaries made before this change get English the next time summaries run, once.
+- Added a weekly AI report (`/ai/weekly`), shown above the weekly ranking. Once a week, after the first collection on or after Monday, the weekly top 5 by star gain each get one paragraph on why they rose. Every number of three or more digits in a paragraph must be in the data sent for that repository; if fewer than three paragraphs pass, the report is dropped. A report older than 13 days is not shown.
+- Added a chronicle API (`/chronicle`, `/chronicle/{month}`, `/chronicle/dex`). After each collection the daily top 10 is saved as it was, a few rows a day, because stored rankings are deleted after 40 days and older months could not be computed again. A month becomes a chapter (the daily No.1, repositories first seen that month, the longest stayers, languages and topics, and that month's weekly reports), and the index lists every repository that has reached the daily top 10. Past days are filled only where a stored ranking remains. There is no screen for it yet.
+- Repositories first collected inside a period are now ranked in the weekly and monthly rankings, by their gain since the first snapshot in that period. They used to be left out for lack of a snapshot on the comparison day. The response carries `trackedDays`, and the web shows how many days the gain covers.
 
 ### Improvements
 
@@ -16,6 +19,25 @@
 - Comparison snapshots are read by date in one query, and the latest snapshot per repository before a date is found with one grouped query instead of one subquery per repository. Weekly and monthly rankings, owners, keywords and rising repositories got faster with it.
 - Ranking candidates (star gains between two days) are stored after each collection and read from the database, so restarts and empty caches no longer recompute them from snapshots. Rankings computed on request are stored too.
 - The web reloads keywords, owners, AI summaries and streaks after 5 and 15 seconds when a request fails, instead of hiding them.
+- Topics that mean the same thing are merged before grouping: plurals (`agent`, `agents`), hyphen differences (`self-hosted`, `selfhosted`) and an `ai-` prefix (`ai-agents`). Only spellings that actually appear together are merged, and groups and keyword rankings use the same name.
+- AI summaries keep going for a repository that rises several days in a row. The model also gets its last summary with how many days ago it was written, the previous day's gain and the length of the current streak. A stored "no clear reason" summary is written again when the repository has a description or a README.
+- The mobile view shows rising repositories above the most starred ones, keeps a long name and its save button on one line, and shows the badge hints as text when a row is opened.
+- The web sends only the repository that was saved or removed (`POST /me/saved/add`, `/me/saved/remove`) instead of the whole list. A tab left open on one device no longer deletes what another device saved, along with its note.
+- A repository already known to the collector gets its new description, language and topics when a search returns it again.
+- When GitHub returns incomplete search results, a short page is no longer taken as the last one and the next page is requested. The number of incomplete pages is logged.
+- A repository is marked as rising only when the rise is recent: the last 30 days are checked and one of the last 7 days must be above its usual gain.
+
+### Fixes
+
+- A repository that was not collected for several days no longer shows all those days as one day's gain. The gain is scaled to the length of the period in rankings, rising repositories, daily picks, the saved-list feed and the numbers sent for AI summaries.
+- Search no longer shows 0 stars for a repository that was skipped on the latest collection day; its last known star count is used. Repositories gone from GitHub are left out of search and similar repositories.
+- While a day's first collection is still running, rankings, rising repositories, streaks and the saved-list feed use the last finished day instead of a half-collected one.
+- AI summaries and the weekly report are not written after a collection that failed for many repositories or stopped on a rate limit, the same rule the daily pick uses.
+- The web attaches AI summaries only when they are for the same day as the ranking on screen.
+- A topic group and its repository count could use two different spellings of the same topic. Both now take the name from one place.
+- Wrong passwords on account deletion are limited the same way as on login.
+- Weekly feed entries keep the same id within a calendar week. The id used the period's end date, which moves every day, so feed readers showed every entry as new each day.
+- An approved repository request that keeps failing is marked `failed` after three tries instead of being retried every five minutes forever. It can be approved again.
 
 ### Operations
 
@@ -25,6 +47,8 @@
 - MySQL memory limits for a 1 GB server: temporary tables 64 MB, log buffer 16 MB, 30 connections.
 - Discovery search windows can be set with `COLLECT_DISCOVER_WINDOW_DAYS`.
 - Added optional thinning of snapshots older than 120 days to one per week, off by default (`SNAPSHOT_THIN`).
+- Automatic deploys wait while a collection is running, and log free memory and swap before and after a deploy. A collection record stuck in the running state does not block deploys forever.
+- The watchdog also watches memory: free memory, swap use and the rate of reading back from swap. It alerts only when a limit is passed twice in a row, since a deploy or a collection raises them for a short time.
 
 ## v0.8.0 (2026-12-13)
 

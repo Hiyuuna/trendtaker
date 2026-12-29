@@ -16,9 +16,8 @@ open issues through the GitHub REST API and compares daily snapshots.
 GitHub 리포 지표 기반 일간 트렌드 추적기  
 매일 stars 증가량으로 뽑은 GitHub 트렌딩을 알려드립니다.
 
-웹사이트: https://trendtaker.dev
-
-맥 앱: [Mac App Store](https://apps.apple.com/kr/app/trendtaker/id6844363019?mt=12) (무료, macOS 12 이상)
+[trendtaker.dev](https://trendtaker.dev)  
+<img src="docs/images/app-icon.png" alt="" height="18" align="center"> [macOS app](https://apps.apple.com/kr/app/trendtaker/id6844363019?mt=12) (Mac App Store, 무료, macOS 12 이상)
 
 AI 요약 기능이 추가되었습니다.
 
@@ -41,7 +40,7 @@ AI 요약 기능이 추가되었습니다.
 - 수집 현황(data): 추적 리포 수 추이, 언어 비율, 매일 신규, 수집 소요 시간, 수집 기록
 - 폰, 다크 모드, 영어 지원
 
-## 맥 앱
+## macOS app
 
 메뉴바에서 오늘의 순위를 바로 볼 수 있습니다.
 

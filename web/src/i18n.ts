@@ -63,7 +63,7 @@ const DICT = {
   'footer.tracked': { ko: '추적 {count}개', en: 'tracking {count}' },
   'period.partial': { ko: '현재 {days}일치', en: '{days} days so far' },
   'footer.none': { ko: '수집 기록 없음', en: 'No collection yet' },
-  'footer.macApp': { ko: '맥 앱', en: 'Mac app' },
+  'footer.macApp': { ko: 'macOS app', en: 'macOS app' },
   'footer.dataDate': { ko: '데이터 기준 {date}', en: 'Data as of {date}' },
   'footer.stale': { ko: '갱신 지연', en: 'Update delayed' },
   'footer.online': { ko: '지금 {count}명이 보고 있어요', en: '{count} people viewing now' },

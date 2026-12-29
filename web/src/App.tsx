@@ -718,6 +718,9 @@ function App() {
           <a href="https://github.com/Hiyuuna/trendtaker" target="_blank" rel="noreferrer">
             GitHub
           </a>
+          <a href="https://apps.apple.com/kr/app/trendtaker/id6844363019?mt=12" target="_blank" rel="noreferrer">
+            {t('footer.macApp')}
+          </a>
         </span>
       </footer>
     </main>

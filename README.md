@@ -16,8 +16,8 @@ open issues through the GitHub REST API and compares daily snapshots.
 GitHub 리포 지표 기반 일간 트렌드 추적기  
 매일 stars 증가량으로 뽑은 GitHub 트렌딩을 알려드립니다.
 
-[trendtaker.dev](https://trendtaker.dev)  
-<img src="docs/images/app-icon.png" alt="" height="18" align="center"> [macOS app](https://apps.apple.com/kr/app/trendtaker/id6844363019?mt=12) (Mac App Store, 무료, macOS 12 이상)
+<img src="web/public/favicon.svg" alt="" height="18" align="center"> [trendtaker.dev](https://trendtaker.dev) (Korean, English)  
+<img src="docs/images/app-icon.png" alt="" height="18" align="center"> [macOS app](https://apps.apple.com/kr/app/trendtaker/id6844363019?mt=12) (Mac App Store, free, macOS 12 or later)
 
 AI 요약 기능이 추가되었습니다.
 

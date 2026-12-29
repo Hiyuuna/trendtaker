@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- Released the macOS app (1.0) on the [Mac App Store](https://apps.apple.com/kr/app/trendtaker/id6844363019?mt=12) on 2026-12-29. It is a free menu bar app for macOS 12 or later, built with Tauri 2 (Rust), in Korean and English. The rankings come from trendtaker.dev.
+- The macOS app keeps the daily top 5 in the menu bar and shows how saved repositories moved since yesterday.
+- The macOS app sends a notification when a saved repository enters the top 100 or climbs sharply, or when a new repository matches a followed language or keyword.
+- The macOS app keeps the last downloaded rankings, so they can be read offline.
+
 ## v0.9.0 (2026-12-27)
 
 ### Features

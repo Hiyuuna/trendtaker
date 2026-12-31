@@ -3,10 +3,12 @@ import {
   fetchChronicleChapter,
   fetchChronicleDex,
   fetchChronicleIndex,
+  type CalendarDay,
   type ChronicleChapter,
   type ChronicleDex,
   type DexEntry,
 } from './api'
+import { shortDate } from './date'
 import { useT } from './i18n'
 
 type Props = {
@@ -32,6 +34,94 @@ function monthDays(month: string): string[] {
   const [year, mon] = month.split('-').map(Number)
   const length = new Date(Date.UTC(year, mon, 0)).getUTCDate()
   return Array.from({ length }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`)
+}
+
+// 2024년 1월 7일은 일요일이다. 요일 이름은 화면 언어를 따른다.
+function weekdayNames(locale: string): string[] {
+  const format = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' })
+  return Array.from({ length: 7 }, (_, i) => format.format(new Date(Date.UTC(2024, 0, 7 + i))))
+}
+
+const LEVELS = ['QUIET', 'NORMAL', 'BUSY'] as const
+
+// 한 달 달력. 칸의 진하기가 그날의 화제성이고, 누르면 그날 상위 10개를 옆에 편다.
+function Calendar({ month, calendar, onShowHistory }: { month: string; calendar: CalendarDay[]; onShowHistory: Props['onShowHistory'] }) {
+  const { t, locale } = useT()
+  const [picked, setPicked] = useState<string | null>(null)
+  const days = useMemo(() => monthDays(month), [month])
+  const recordOf = useMemo(() => new Map(calendar.map((day) => [day.day, day])), [calendar])
+  const offset = new Date(days[0]).getUTCDay()
+  const day = picked === null ? undefined : recordOf.get(picked)
+  const levelText = (record: CalendarDay) => t(record.heat ? `chron.cal.${record.heat.level}` : 'chron.cal.unknown')
+
+  return (
+    <section>
+      <h3><span className="chron-shelf">01</span>{t('chron.calendar')}</h3>
+      <div className="chron-cal-layout">
+        <div>
+          <div className="chron-cal">
+            {weekdayNames(locale).map((name) => <span key={name} className="chron-cal-weekday" aria-hidden="true">{name}</span>)}
+            {days.map((date, index) => {
+              const record = recordOf.get(date)
+              const style = index === 0 ? { gridColumnStart: offset + 1 } : undefined
+              if (!record) return <span key={date} className="chron-cal-day none" style={style} title={t('chron.noRecord')}>{index + 1}</span>
+              return (
+                <button
+                  key={date}
+                  type="button"
+                  className={`chron-cal-day ${record.heat?.level ?? 'unknown'}`}
+                  style={style}
+                  aria-pressed={date === picked}
+                  aria-label={`${shortDate(date, locale)}, ${levelText(record)}`}
+                  title={levelText(record)}
+                  onClick={() => setPicked(date === picked ? null : date)}
+                >
+                  {index + 1}
+                </button>
+              )
+            })}
+          </div>
+          <p className="chron-cal-legend">
+            {LEVELS.map((level) => (
+              <span key={level}><i className={`chron-cal-day ${level}`} aria-hidden="true" />{t(`chron.cal.${level}`)}</span>
+            ))}
+            {calendar.some((record) => !record.heat) && (
+              <span><i className="chron-cal-day unknown" aria-hidden="true" />{t('chron.cal.unknown')}</span>
+            )}
+          </p>
+        </div>
+        <div className="chron-cal-detail" aria-live="polite">
+          {!day && <p className="chron-foot">{t('chron.cal.hint')}</p>}
+          {day && (
+            <>
+              <p className="chron-cal-title">
+                <strong>{shortDate(day.day, locale)}</strong>
+                <span className="chron-sub">{levelText(day)}</span>
+              </p>
+              <p className="chron-cal-total">
+                {t('chron.cal.total', { gained: numberFormat.format(day.gained) })}
+                {day.heat && `, ${t('chron.cal.usual', { usual: numberFormat.format(day.heat.usualGained) })}`}
+              </p>
+              <ol className="chron-ledger">
+                {day.items.map((item) => (
+                  <li key={item.rank}>
+                    <div className="chron-entry">
+                      <span className="chron-no">{String(item.rank).padStart(2, '0')}</span>
+                      <button type="button" className="chron-name" onClick={() => onShowHistory(item.fullName)}>{item.fullName}</button>
+                      {item.entered && <span className="change new">NEW</span>}
+                      <span className="chron-leader" aria-hidden="true" />
+                      <span className="chron-value">+{numberFormat.format(item.gained)}</span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+        </div>
+      </div>
+      <p className="chron-foot">{t('chron.cal.note')}</p>
+    </section>
+  )
 }
 
 // 도서 목록처럼 읽히게 한다: 번호, 이름, 점선, 값. 막대는 쓰지 않고, 색은 강조색 하나만 쓴다.
@@ -65,9 +155,13 @@ function Chapter({ chapter, onShowHistory, onMove }: { chapter: ChronicleChapter
         </dl>
       </header>
 
+      {chapter.calendar.length > 0 && (
+        <Calendar key={chapter.month} month={chapter.month} calendar={chapter.calendar} onShowHistory={onShowHistory} />
+      )}
+
       <div className="chron-columns">
         <section>
-          <h3><span className="chron-shelf">01</span>{t('chron.champions')}</h3>
+          <h3><span className="chron-shelf">02</span>{t('chron.champions')}</h3>
           <ol className="chron-ledger">
             {chapter.championCounts.map((repo, index) => (
               <li key={repo.fullName}>
@@ -96,7 +190,7 @@ function Chapter({ chapter, onShowHistory, onMove }: { chapter: ChronicleChapter
 
         <div>
           <section>
-            <h3><span className="chron-shelf">02</span>{t('chron.stayers')}</h3>
+            <h3><span className="chron-shelf">03</span>{t('chron.stayers')}</h3>
             <ol className="chron-ledger">
               {chapter.stayers.map((repo, index) => (
                 <li key={repo.fullName}>
@@ -116,7 +210,7 @@ function Chapter({ chapter, onShowHistory, onMove }: { chapter: ChronicleChapter
 
           {chapter.newcomers.length > 0 && (
             <section>
-              <h3><span className="chron-shelf">03</span>{t('chron.newcomers')}</h3>
+              <h3><span className="chron-shelf">04</span>{t('chron.newcomers')}</h3>
               <ol className="chron-ledger">
                 {chapter.newcomers.map((repo) => (
                   <li key={repo.fullName}>
@@ -140,7 +234,7 @@ function Chapter({ chapter, onShowHistory, onMove }: { chapter: ChronicleChapter
 
       {(chapter.languages.length > 0 || chapter.topics.length > 0) && (
         <section>
-          <h3><span className="chron-shelf">04</span>{t('chron.fields')}</h3>
+          <h3><span className="chron-shelf">05</span>{t('chron.fields')}</h3>
           <div className="chron-fields">
             {fields.map(([label, list]) => {
               if (list.length === 0) return null
@@ -171,7 +265,7 @@ function Chapter({ chapter, onShowHistory, onMove }: { chapter: ChronicleChapter
 
       {chapter.weeklies.length > 0 && (
         <section>
-          <h3><span className="chron-shelf">05</span>{t('chron.weeklies')}</h3>
+          <h3><span className="chron-shelf">06</span>{t('chron.weeklies')}</h3>
           {chapter.weeklies.map((weekly) => (
             <details key={weekly.to ?? ''} className="chron-weekly">
               <summary>

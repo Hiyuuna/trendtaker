@@ -248,6 +248,21 @@ export type ChronicleRepoDays = { fullName: string; days: number; bestRank: numb
 
 export type ChronicleField = { name: string; repos: number; previousRepos: number | null }
 
+export type DayHeat = {
+  day: string
+  level: 'QUIET' | 'NORMAL' | 'BUSY'
+  gained: number
+  usualGained: number
+  newcomers: number
+}
+
+export type CalendarDay = {
+  day: string
+  gained: number
+  heat: DayHeat | null
+  items: { rank: number; fullName: string; gained: number; entered: boolean }[]
+}
+
 export type ChronicleChapter = {
   month: string
   firstDay: string | null
@@ -260,6 +275,7 @@ export type ChronicleChapter = {
   stayers: ChronicleRepoDays[]
   languages: ChronicleField[]
   topics: ChronicleField[]
+  calendar: CalendarDay[]
   weeklies: AiWeeklyResponse[]
   previousMonth: string | null
   nextMonth: string | null
@@ -279,14 +295,6 @@ export type DexEntry = {
 }
 
 export type ChronicleDex = { total: number; firstDay: string | null; lastDay: string | null; entries: DexEntry[] }
-
-export type DayHeat = {
-  day: string
-  level: 'QUIET' | 'NORMAL' | 'BUSY'
-  gained: number
-  usualGained: number
-  newcomers: number
-}
 
 export function fetchDayHeat() {
   return get<{ heat: DayHeat | null }>('/chronicle/heat')

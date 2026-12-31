@@ -136,4 +136,28 @@ class ChronicleTest {
         assertEquals(LocalDate.parse("2099-03-01"), first.firstDay)
         assertEquals(LocalDate.parse("2099-03-03"), first.lastDay)
     }
+
+    @Test
+    fun calendarListsEachDayInRankOrderAndMarksReposThatEntered() {
+        val calendar = Chronicle.chapter(
+            month,
+            listOf(row("2099-03-02", 2, 1, gained = 20), row("2099-03-02", 1, 3, gained = 40), row("2099-03-01", 1, 1, gained = 30)),
+            listOf(row("2099-02-28", 1, 2)),
+        ).calendar
+
+        assertEquals(listOf("2099-03-01", "2099-03-02"), calendar.map { it.day.toString() })
+        assertEquals(listOf(30, 60), calendar.map { it.gained })
+        assertEquals(listOf(true), calendar[0].items.map { it.entered })
+        assertEquals(listOf("octo/repo-3" to true, "octo/repo-1" to false), calendar[1].items.map { it.fullName to it.entered })
+    }
+
+    @Test
+    fun calendarUsesLastMonthToJudgeTheFirstDays() {
+        fun full(day: LocalDate, gained: Int) = (1..Chronicle.TOP).map { row(day.toString(), it, it.toLong(), gained = gained) }
+        val first = month.atDay(1)
+        val previous = (1L..14L).flatMap { full(first.minusDays(it), 100) }
+
+        assertEquals(HeatLevel.BUSY, Chronicle.chapter(month, full(first, 300), previous).calendar.single().heat?.level)
+        assertNull(Chronicle.chapter(month, full(first, 300), null).calendar.single().heat)
+    }
 }

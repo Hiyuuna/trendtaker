@@ -26,6 +26,7 @@ import {
   type AiWeeklyResponse,
   type DayHeat,
 } from './api'
+import { shortDate } from './date'
 import { LANGS, useT, type Key } from './i18n'
 import { THEME_ICON, useTheme } from './theme'
 import RepoHistory from './RepoHistory'
@@ -117,10 +118,6 @@ function spanDays(from: string, to: string) {
 
 function formatTime(value: string, locale: string) {
   return new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })
-}
-
-function shortDate(day: string, locale: string) {
-  return new Date(day).toLocaleDateString(locale, { month: locale.startsWith('ko') ? 'long' : 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
 // 수집은 하루 한 번이라, 그날 수집 전에는 어제 순위가 떠 있다. 보는 사람의 날짜로 오늘인지 가린다.

@@ -2418,6 +2418,116 @@
   font-weight: 400;
 }
 
+/* 화제성 달력. 강조색 하나의 진하기로만 나눈다. 비교할 기록이 모자란 날은 테두리만, 기록이 없는 날은 글자만 옅게 둔다. */
+.chron-cal-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px 44px;
+}
+
+@media (min-width: 860px) {
+  .chron-cal-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.chron-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.chron-cal-weekday {
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.chron-cal-day {
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+button.chron-cal-day {
+  cursor: pointer;
+}
+
+button.chron-cal-day:hover {
+  border-color: var(--fg);
+}
+
+button.chron-cal-day[aria-pressed='true'] {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+}
+
+.chron-cal-day.unknown {
+  border-style: dashed;
+}
+
+.chron-cal-day.none {
+  display: grid;
+  place-items: center;
+  border-color: transparent;
+  color: var(--muted);
+  opacity: 0.5;
+}
+
+.chron-cal-day.QUIET {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.chron-cal-day.NORMAL {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.chron-cal-day.BUSY {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.chron-cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chron-cal-legend i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 5px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+.chron-cal-detail > p {
+  margin-top: 0;
+}
+
+.chron-cal-title,
+.chron-cal-total {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.chron-cal-total {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 /* 한 달을 날짜 수만큼의 눈금으로 편다. 이 리포가 1위였던 날만 진하게, 다른 리포가 1위였던 날은 옅게, 기록이 없는 날은 비운다. */
 .chron-strip {
   display: grid;

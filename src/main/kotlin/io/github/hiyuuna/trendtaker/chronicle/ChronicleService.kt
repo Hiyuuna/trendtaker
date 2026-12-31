@@ -119,7 +119,7 @@ class ChronicleService(
 
     /** 최근 기록 백여 줄만 읽어 화제성을 다시 계산한다. */
     fun refreshHeat() {
-        heat = DayHeats.latest(
+        heat = DayHeats(
             jdbc.query(
                 """
                 SELECT day, repo_id, gained FROM chronicle_days
@@ -128,7 +128,7 @@ class ChronicleService(
                 { rs, _ -> HeatRow(rs.getDate(1).toLocalDate(), rs.getLong(2), rs.getInt(3)) },
                 DayHeats.BASE_DAYS,
             ),
-        )
+        ).latest()
     }
 
     /** 기록이 있는 달 목록, 최근 달부터. */

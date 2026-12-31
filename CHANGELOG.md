@@ -8,6 +8,13 @@
 - The macOS app keeps the daily top 5 in the menu bar and shows how saved repositories moved since yesterday.
 - The macOS app sends a notification when a saved repository enters the top 100 or climbs sharply, or when a new repository matches a followed language or keyword.
 - The macOS app keeps the last downloaded rankings, so they can be read offline.
+- Added a line above the daily ranking that says whether the day is busier than usual (`/chronicle/heat`). It compares the stars gained by the top 10 with the median of the previous 14 days: 20% or more above is busy, 20% or more below is quiet. It is computed once after each collection and kept in memory. Nothing is shown when fewer than 7 earlier days are recorded.
+- Added a calendar to each month in the Index tab. Each day is shaded by the same measure, and picking a day lists its top 10, with repositories that were not there the day before marked NEW.
+
+### Improvements
+
+- Rankings that are not cached are now computed one at a time. Each one reads thousands of repositories, so asking for several past days at once used to load all of them into memory together. A request that waits more than 10 seconds gets a 503.
+- `/status/untracked` is now computed once per collection. It used to read every stored repository with its topics on each request. Rising, topics, owners, languages and the repository catalog are also computed once when several requests arrive while the cache is empty.
 
 ## v0.9.0 (2026-12-27)
 

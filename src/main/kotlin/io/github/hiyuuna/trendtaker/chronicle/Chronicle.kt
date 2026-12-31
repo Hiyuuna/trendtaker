@@ -27,6 +27,11 @@ data class Newcomer(val fullName: String, val firstSeenOn: LocalDate, val bestRa
 /** 분야(언어, 토픽)에 든 리포 수. 지난달 장이 없으면 previousRepos는 null이다. */
 data class FieldCount(val name: String, val repos: Int, val previousRepos: Int?)
 
+data class CalendarItem(val rank: Int, val fullName: String, val gained: Int, val entered: Boolean)
+
+/** 달력 한 칸. 견줄 기록이 모자란 날은 heat가 null이다. */
+data class CalendarDay(val day: LocalDate, val gained: Int, val heat: DayHeat?, val items: List<CalendarItem>)
+
 data class ChronicleChapter(
     val month: String,
     val firstDay: LocalDate?,
@@ -39,6 +44,7 @@ data class ChronicleChapter(
     val stayers: List<RepoDays>,
     val languages: List<FieldCount>,
     val topics: List<FieldCount>,
+    val calendar: List<CalendarDay> = emptyList(),
     val weeklies: List<AiWeeklyResponse> = emptyList(),
     val previousMonth: String? = null,
     val nextMonth: String? = null,
@@ -110,7 +116,19 @@ object Chronicle {
             stayers = stayers,
             languages = fields(rows, previous) { listOfNotNull(it.language?.takeIf(String::isNotBlank)) },
             topics = fields(rows, previous) { it.topics },
+            calendar = calendar(rows, previous.orEmpty(), nameOf),
         )
+    }
+
+    /** 날짜별 상위 목록과 화제성. 달 초의 평소 값은 지난달 기록까지 봐야 나온다. */
+    private fun calendar(rows: List<ChronicleRow>, previous: List<ChronicleRow>, nameOf: Map<Long, String>): List<CalendarDay> {
+        val heats = DayHeats((previous + rows).map { HeatRow(it.day, it.repoId, it.gained) })
+        return rows.groupBy { it.day }.toSortedMap().map { (day, list) ->
+            CalendarDay(
+                day, list.sumOf { it.gained }, heats.of(day),
+                list.sortedBy { it.rank }.map { CalendarItem(it.rank, nameOf.getValue(it.repoId), it.gained, heats.isNew(day, it.repoId)) },
+            )
+        }
     }
 
     /** 기록 전체로 도감을 만든다. 이름, 언어, 별 수는 그 리포의 마지막 기록을 쓴다. */

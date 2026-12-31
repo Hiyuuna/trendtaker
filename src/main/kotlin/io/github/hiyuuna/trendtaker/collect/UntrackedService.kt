@@ -3,6 +3,8 @@ package io.github.hiyuuna.trendtaker.collect
 import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshot
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
+import io.github.hiyuuna.trendtaker.trend.TrendCache
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
@@ -42,11 +44,13 @@ class UntrackedService(
     private val completeDay: CompleteDay,
 ) {
 
+    // 저장된 리포 전체와 빠진 리포의 스냅샷을 훑는 계산이라, 수집이 끝날 때마다 한 번만 하고 캐시한다.
+    @Cacheable(TrendCache.UNTRACKED, sync = true)
     fun untracked(): UntrackedResponse {
         // 수집이 도는 동안 오늘을 보면 아직 차례가 안 온 리포가 모두 빠진 것으로 보인다. 끝난 날을 본다.
         val day = completeDay.latest() ?: return UntrackedResponse(null, 0, 0, emptyList())
         val captured = snapshotRepository.findRepoIdsCapturedOn(day).toHashSet()
-        val repos = repoRepository.findAll()
+        val repos = repoRepository.findTrackingRows()
         val missing = repos.filter { it.id !in captured }
 
         // 수집 날짜는 UTC 기준이라, 그날 UTC 0시부터 다음 날 0시 전까지 시작한 실행을 본다(재수집 포함).

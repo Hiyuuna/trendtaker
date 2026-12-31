@@ -5,10 +5,14 @@ import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshot
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import org.springframework.cache.annotation.Cacheable
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
+import org.springframework.web.server.ResponseStatusException
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
 
 @Service
 class TrendService(
@@ -20,6 +24,11 @@ class TrendService(
     private val completeDay: CompleteDay,
 ) {
     private val strategies = rankingStrategies.associateBy { it.sort }
+
+    // 캐시에 없는 순위는 한 번에 하나만 계산한다. 계산마다 리포 수천 개를 읽어 들여서,
+    // 지난 날짜 여러 개를 동시에 물으면 같은 양이 요청 수만큼 메모리에 겹쳐 올라간다.
+    // 온 순서대로 차례를 준다. 리포 상세 하나가 30일 치를 이어서 물어도 다른 요청이 사이에 들어간다.
+    private val computing = ReentrantLock(true)
 
     init {
         val missing = TrendSort.entries - strategies.keys
@@ -140,7 +149,7 @@ class TrendService(
     private fun standingAt(repoId: Long, to: LocalDate, from: LocalDate): Standing =
         rankTable(to, from)[repoId] ?: Standing(null, null)
 
-    @Cacheable(TrendCache.LANGUAGES)
+    @Cacheable(TrendCache.LANGUAGES, sync = true)
     fun languages(limit: Int): List<LanguageCount> {
         val to = completeDay.latest() ?: return emptyList()
         val repoIds = snapshotRepository.findByCapturedOn(to).map { it.repoId }
@@ -157,7 +166,7 @@ class TrendService(
     /**
      * 순위 계산 결과를 구간, 정렬, 필터별로 캐시한다. 일간 순위 한 번에 오늘 순위와 비교용 이전 순위를 계산하고,
      * 리포 상세(rankTable), 주인별 순위(weeklyGains)도 같은 계산을 다시 했다. 이제 한 번 계산하면 함께 쓴다.
-     * 같은 키를 동시에 요청하면 한 요청만 계산하고 나머지는 결과를 기다린다.
+     * 같은 키를 동시에 요청하면 한 요청만 계산하고 나머지는 결과를 기다린다. 다른 키끼리도 계산은 한 번에 하나씩 한다.
      */
     private fun ranking(
         to: LocalDate,
@@ -168,7 +177,22 @@ class TrendService(
     ): Ranking {
         val cache = trendCache.ranking() ?: return computeRanking(to, from, sort, language, newOnly)
         val key = RankingKey(to, from, sort, language?.lowercase(), newOnly)
-        return cache.get(key) { computeRanking(to, from, sort, language, newOnly) }!!
+        cache.get(key, Ranking::class.java)?.let { return it }
+        // 기다리는 동안 다른 요청이 같은 순위를 채웠을 수 있어서, 차례가 오면 캐시를 다시 본다.
+        // 잠금을 캐시 안쪽에 두면 503이 캐시 예외로 감싸여 500으로 나간다.
+        return oneAtATime { cache.get(key) { computeRanking(to, from, sort, language, newOnly) }!! }
+    }
+
+    /** 차례가 오래 오지 않으면 503으로 돌려보낸다. 끝없이 기다리면 요청 스레드가 다 묶여 다른 화면까지 멈춘다. */
+    private fun oneAtATime(compute: () -> Ranking): Ranking {
+        if (!computing.tryLock(COMPUTE_WAIT_SECONDS, TimeUnit.SECONDS)) {
+            throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "too many rankings are being computed, try again shortly")
+        }
+        return try {
+            compute()
+        } finally {
+            computing.unlock()
+        }
     }
 
     private data class RankingKey(
@@ -306,6 +330,7 @@ class TrendService(
     data class WeeklyGains(val from: LocalDate?, val to: LocalDate?, val gains: List<Gain>)
 
     companion object {
+        private const val COMPUTE_WAIT_SECONDS = 10L
         const val MAX_LIMIT = 100
         const val PUSH_WINDOW_DAYS = 90L
         // 리포 상세의 30일 일간 순위까지 저장분으로 읽도록 그보다 조금 넉넉히 둔다.

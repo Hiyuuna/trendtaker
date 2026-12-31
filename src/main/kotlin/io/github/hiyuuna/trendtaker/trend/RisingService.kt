@@ -19,7 +19,7 @@ class RisingService(
     private val completeDay: CompleteDay,
 ) {
 
-    @Cacheable(TrendCache.RISING)
+    @Cacheable(TrendCache.RISING, sync = true)
     fun rising(limit: Int): RisingResponse {
         val result = candidates(limit)
         val repos = repoRepository.findAllById(result.items.map { it.repoId }).associateBy { it.id }

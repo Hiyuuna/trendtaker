@@ -26,7 +26,7 @@ class LanguageTrendService(
 ) {
 
     // 이번 주와 지난주 주간 상위 100개를 언어별로 세서 비교한다.
-    @Cacheable(TrendCache.LANGUAGE_TREND)
+    @Cacheable(TrendCache.LANGUAGE_TREND, sync = true)
     fun weekly(): LanguageTrendResponse {
         val top = trendService.topRepoIds(TrendService.MAX_LIMIT, TrendPeriod.WEEK)
         val previous = top.from

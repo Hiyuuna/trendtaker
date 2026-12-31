@@ -10,7 +10,7 @@ class TopicGroupService(
     private val repoRepository: RepoRepository,
 ) {
 
-    @Cacheable(TrendCache.TOPICS)
+    @Cacheable(TrendCache.TOPICS, sync = true)
     fun weekly(): TopicGroupResponse {
         val top = trendService.topRepoIds(TrendService.MAX_LIMIT, TrendPeriod.WEEK)
         val repos = repoRepository.findAllById(top.repoIds).associateBy { it.id }

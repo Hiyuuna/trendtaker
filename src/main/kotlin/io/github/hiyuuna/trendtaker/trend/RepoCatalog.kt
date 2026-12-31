@@ -17,7 +17,7 @@ class RepoCatalog(private val repoRepository: RepoRepository) {
 
     // 리포 상세를 열 때마다 전체 리포를 DB에서 다시 읽던 것을, 수집 한 번에 한 번만 읽도록 캐시한다.
     // 수집이 끝나면 TrendCache.evictAll()이 다른 캐시와 함께 비운다.
-    @Cacheable(TrendCache.CATALOG)
+    @Cacheable(TrendCache.CATALOG, sync = true)
     fun entries(): List<CatalogEntry> =
         // GitHub에서 사라진 리포를 비슷한 리포나 미러로 추천하면 없는 페이지로 보내게 된다.
         repoRepository.findAll().filter { it.goneAt == null }

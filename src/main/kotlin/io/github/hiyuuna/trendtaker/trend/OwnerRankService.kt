@@ -11,7 +11,7 @@ class OwnerRankService(
 ) {
 
     /** 주간 순위를 매길 때 쓰는 리포별 별 수와 증가를 그대로 받아 주인별로 더한다. 새로 수집하는 것은 없다. */
-    @Cacheable(TrendCache.OWNERS)
+    @Cacheable(TrendCache.OWNERS, sync = true)
     fun weekly(): OwnerRankResponse {
         val week = trendService.weeklyGains()
         if (week.gains.isEmpty()) return OwnerRankResponse(week.from, week.to)

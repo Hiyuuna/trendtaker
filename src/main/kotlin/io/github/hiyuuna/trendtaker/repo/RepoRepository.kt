@@ -26,6 +26,10 @@ interface RepoRepository : JpaRepository<Repo, Long> {
     // 쉬는 리포를 가릴 때는 처음 본 시각만 쓴다.
     @Query("select r.id as id, r.firstSeenAt as firstSeenAt from Repo r")
     fun findWatchRows(): List<RepoWatchRow>
+
+    // 빠진 리포를 이유별로 셀 때는 이 세 칸만 쓴다. 엔티티로 읽으면 전체 리포의 설명과 토픽까지 같이 불러온다.
+    @Query("select r.id as id, r.firstSeenAt as firstSeenAt, r.goneAt as goneAt from Repo r")
+    fun findTrackingRows(): List<RepoTrackingRow>
 }
 
 interface RepoFilterRow {
@@ -39,6 +43,12 @@ interface RepoOwnerRow {
     val id: Long
     val fullName: String
     val ownerType: String?
+}
+
+interface RepoTrackingRow {
+    val id: Long
+    val firstSeenAt: Instant
+    val goneAt: Instant?
 }
 
 interface RepoWatchRow {

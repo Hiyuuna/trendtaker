@@ -18,6 +18,10 @@ class ChronicleController(private val chronicleService: ChronicleService) {
     @GetMapping("/chronicle/dex")
     fun dex(): ChronicleDex = chronicleService.dex()
 
+    /** 가장 최근 날이 평소보다 화제가 많았는지. */
+    @GetMapping("/chronicle/heat")
+    fun heat(): DayHeatResponse = DayHeatResponse(chronicleService.heat())
+
     /** 한 달의 장. 달 형식이 틀리면 400, 기록이 없는 달이면 404. */
     @GetMapping("/chronicle/{month}")
     fun chapter(@PathVariable month: String): ResponseEntity<ChronicleChapter> {

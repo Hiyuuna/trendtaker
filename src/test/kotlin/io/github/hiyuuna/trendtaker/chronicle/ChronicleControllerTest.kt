@@ -37,4 +37,11 @@ class ChronicleControllerTest(@Autowired val mockMvc: MockMvc) {
             jsonPath("$.total") { value(0) }
         }
     }
+
+    @Test
+    fun heatIsNotMistakenForAMonth() {
+        given(chronicleService.heat()).willReturn(null)
+
+        mockMvc.get("/chronicle/heat").andExpect { status { isOk() } }
+    }
 }

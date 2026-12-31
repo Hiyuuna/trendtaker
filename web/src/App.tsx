@@ -4,6 +4,7 @@ import {
   fetchPicks,
   fetchAiSummaries,
   fetchAiWeekly,
+  fetchDayHeat,
   fetchStreaks,
   fetchRising,
   fetchStatus,
@@ -23,6 +24,7 @@ import {
   type TopicKeyword,
   type AiSummaryItem,
   type AiWeeklyResponse,
+  type DayHeat,
 } from './api'
 import { LANGS, useT, type Key } from './i18n'
 import { THEME_ICON, useTheme } from './theme'
@@ -115,6 +117,16 @@ function spanDays(from: string, to: string) {
 
 function formatTime(value: string, locale: string) {
   return new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+function shortDate(day: string, locale: string) {
+  return new Date(day).toLocaleDateString(locale, { month: locale.startsWith('ko') ? 'long' : 'short', day: 'numeric', timeZone: 'UTC' })
+}
+
+// 수집은 하루 한 번이라, 그날 수집 전에는 어제 순위가 떠 있다. 보는 사람의 날짜로 오늘인지 가린다.
+function isToday(day: string) {
+  const now = new Date()
+  return day >= [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
 }
 
 function signed(value: number | null) {
@@ -232,6 +244,8 @@ function App() {
   const [aiWeekly, setAiWeekly] = useState<AiWeeklyResponse | null>(null)
   const weeklyItems = aiWeekly?.items ?? []
   const weeklyIntro = lang === 'en' ? aiWeekly?.introEn ?? aiWeekly?.intro : aiWeekly?.intro
+  // 일간 순위 위의 화제성 한 줄. 보조 정보라 없으면 순위표만 보여 준다.
+  const [heat, setHeat] = useState<DayHeat | null>(null)
   // 리포 이름으로 스트릭 배지를 찾는다. 보조 정보라 불러오지 못하면 배지 없이 보여 준다.
   const [streaks, setStreaks] = useState<Map<string, StreakItem>>(new Map())
 
@@ -261,6 +275,9 @@ function App() {
     withRetry(fetchAiWeekly)
       .then(setAiWeekly)
       .catch(() => setAiWeekly(null))
+    withRetry(fetchDayHeat)
+      .then((result) => setHeat(result.heat))
+      .catch(() => setHeat(null))
     withRetry(fetchStreaks)
       .then((result) => setStreaks(new Map(result.items.map((item) => [item.fullName, item]))))
       .catch(() => setStreaks(new Map()))
@@ -508,6 +525,20 @@ function App() {
               : language
                 ? t('empty.language', { language })
                 : t('empty.noData')}
+          </p>
+        )}
+
+        {/* 전체 일간 순위로 잰 값이라, 정렬이나 필터를 바꾼 표나 다른 날의 표 위에는 두지 않는다. */}
+        {!loading && view === 'day' && sort === 'gained' && !language && !newOnly && heat && trend?.to === heat.day && (
+          <p className="day-heat">
+            <strong>{t(`heat.${isToday(heat.day) ? 'today' : 'past'}.${heat.level}`, { date: shortDate(heat.day, locale) })}</strong>
+            <span>
+              {t('heat.detail', {
+                gained: numberFormat.format(heat.gained),
+                usual: numberFormat.format(heat.usualGained),
+                newcomers: heat.newcomers,
+              })}
+            </span>
           </p>
         )}
 

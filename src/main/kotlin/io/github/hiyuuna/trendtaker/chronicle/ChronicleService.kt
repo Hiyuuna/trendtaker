@@ -39,6 +39,10 @@ class ChronicleService(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
+    // 하루에 한 번만 바뀌는 값이라 요청 때 계산하지 않고, 기록을 적은 뒤에 한 번 계산해 둔다.
+    @Volatile
+    private var heat: DayHeat? = null
+
     /**
      * 수집이 끝났을 때와 서버가 켜질 때 돈다. 가장 최근의 끝난 날은 다시 적고(재수집으로 순위가 바뀔 수 있다),
      * 그 전 날들은 빠진 날만 채운다. 실패해도 순위 화면과는 상관없으니 로그만 남긴다.
@@ -51,6 +55,7 @@ class ChronicleService(
             val hold = collectRunRepository.findTopByOrderByStartedAtDesc()?.let { PickHoldRule.reason(it) }
             if (hold == null) record(latest) else log.info("chronicle skipped for {}: {}", latest, hold)
             backfill(latest)
+            refreshHeat()
         } catch (e: Exception) {
             log.warn("chronicle update failed: {}", e.message)
         }
@@ -107,6 +112,23 @@ class ChronicleService(
             )
         }
         return rows.size
+    }
+
+    /** 가장 최근 날의 화제성. DB를 읽지 않는다. */
+    fun heat(): DayHeat? = heat
+
+    /** 최근 기록 백여 줄만 읽어 화제성을 다시 계산한다. */
+    fun refreshHeat() {
+        heat = DayHeats.latest(
+            jdbc.query(
+                """
+                SELECT day, repo_id, gained FROM chronicle_days
+                WHERE day >= (SELECT MAX(day) FROM chronicle_days) - INTERVAL ? DAY
+                """.trimIndent(),
+                { rs, _ -> HeatRow(rs.getDate(1).toLocalDate(), rs.getLong(2), rs.getInt(3)) },
+                DayHeats.BASE_DAYS,
+            ),
+        )
     }
 
     /** 기록이 있는 달 목록, 최근 달부터. */

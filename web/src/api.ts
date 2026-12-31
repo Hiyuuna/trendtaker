@@ -280,6 +280,18 @@ export type DexEntry = {
 
 export type ChronicleDex = { total: number; firstDay: string | null; lastDay: string | null; entries: DexEntry[] }
 
+export type DayHeat = {
+  day: string
+  level: 'QUIET' | 'NORMAL' | 'BUSY'
+  gained: number
+  usualGained: number
+  newcomers: number
+}
+
+export function fetchDayHeat() {
+  return get<{ heat: DayHeat | null }>('/chronicle/heat')
+}
+
 export function fetchChronicleIndex() {
   return get<{ months: string[] }>('/chronicle')
 }

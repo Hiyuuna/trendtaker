@@ -206,6 +206,19 @@
 }
 
 /* 주간 리포트: 주간 순위표 위에 접어 두는 AI 글. 누르면 리포마다 한 단락씩 문서처럼 펼쳐진다. */
+.day-heat {
+  margin: 14px 0;
+  font-size: 14px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+
+.day-heat > span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .ai-weekly {
   max-width: 720px;
   margin: 0 0 14px;

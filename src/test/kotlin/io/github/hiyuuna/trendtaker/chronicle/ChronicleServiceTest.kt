@@ -113,4 +113,21 @@ class ChronicleServiceTest {
         assertEquals(listOf("octo/chron-$second", "octo/chron-$first"), mine.map { it.fullName })
         assertEquals(listOf(1, 0), mine.map { it.wins })
     }
+
+    @Test
+    fun heatIsReadFromTheRecordedDays() {
+        val last = LocalDate.parse("2099-06-20")
+        for (ago in 0L..14L) {
+            for (rank in 1..Chronicle.TOP) {
+                jdbc.update(
+                    "INSERT INTO chronicle_days (day, day_rank, repo_id, full_name, stars, gained) VALUES (?, ?, ?, ?, 1000, ?)",
+                    java.sql.Date.valueOf(last.minusDays(ago)), rank, 980000L + rank, "octo/heat-$rank", if (ago == 0L) 50 else 100,
+                )
+            }
+        }
+
+        chronicleService.refreshHeat()
+
+        assertEquals(DayHeat(last, HeatLevel.QUIET, 500, 1000, 0), chronicleService.heat())
+    }
 }

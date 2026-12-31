@@ -20,9 +20,13 @@ function Heart({ active }: { active: boolean }) {
   )
 }
 
+// 지난 리포는 한 번에 이만큼만 보여 주고 나머지는 페이지로 넘긴다.
+const PAST_PER_PAGE = 8
+
 function Pick({ picks, error, onShowHistory, summaries }: Props) {
   const { t } = useT()
   const [seen, setSeen] = useState<string[]>(loadSeen)
+  const [pastPage, setPastPage] = useState(1)
 
   function markSeen(fullName: string) {
     if (seen.includes(fullName)) return
@@ -45,6 +49,9 @@ function Pick({ picks, error, onShowHistory, summaries }: Props) {
   const url = repoUrl(today.fullName)
   const days = ageDays(today)
   const title = today.descriptionKo ?? today.description ?? today.fullName
+  const pageCount = Math.ceil(past.length / PAST_PER_PAGE)
+  const page = Math.min(pastPage, Math.max(pageCount, 1))
+  const pastShown = past.slice((page - 1) * PAST_PER_PAGE, page * PAST_PER_PAGE)
 
   return (
     <section className="pick">
@@ -155,13 +162,36 @@ function Pick({ picks, error, onShowHistory, summaries }: Props) {
 
       {past.length > 0 && (
         <>
-          <h3 className="pick-past-title">{t('pick.past')}</h3>
+          <div className="pick-past-head">
+            <h3 className="pick-past-title">{t('pick.past')}</h3>
+            {pageCount > 1 && (
+              <nav className="pager" aria-label={t('pick.pages')}>
+                <button type="button" aria-label={t('pick.prevPage')} disabled={page === 1} onClick={() => setPastPage(page - 1)}>
+                  ‹
+                </button>
+                {Array.from({ length: pageCount }, (_, index) => index + 1).map((number) => (
+                  <button
+                    key={number}
+                    type="button"
+                    aria-label={t('pick.page', { page: number })}
+                    aria-current={number === page ? 'page' : undefined}
+                    onClick={() => setPastPage(number)}
+                  >
+                    {number}
+                  </button>
+                ))}
+                <button type="button" aria-label={t('pick.nextPage')} disabled={page === pageCount} onClick={() => setPastPage(page + 1)}>
+                  ›
+                </button>
+              </nav>
+            )}
+          </div>
           <ul className="pick-past">
-            {past.map((pick) => {
+            {pastShown.map((pick) => {
               const pastUrl = repoUrl(pick.fullName)
               const isSeen = seen.includes(pick.fullName)
               return (
-                <li key={pick.pickedOn} className={isSeen ? 'pick-past-card seen' : 'pick-past-card'}>
+                <li key={`${pick.pickedOn}-${pick.slot ?? 0}-${pick.fullName}`} className={isSeen ? 'pick-past-card seen' : 'pick-past-card'}>
                   <div className="pick-past-meta">
                     {pick.pickedOn.slice(5).replace('-', '.')}, {badge(pick)}
                     {isSeen && `, ${t('pick.seen')}`}

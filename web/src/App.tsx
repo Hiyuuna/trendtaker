@@ -407,7 +407,7 @@ function App() {
           <button
             key={v.value}
             type="button"
-            className={v.value === view ? 'tab active' : 'tab'}
+            className={`tab${v.value === 'chronicle' ? ' chronicle-tab' : ''}${v.value === view ? ' active' : ''}`}
             aria-pressed={v.value === view}
             onClick={() => {
               // 탭으로 검색에 들어오면 전에 누른 키워드를 다시 검색하지 않는다. 제보 칸도 비우고 맨 위에서 연다.

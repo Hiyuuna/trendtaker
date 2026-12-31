@@ -1113,9 +1113,53 @@
 .pick-link.done { cursor: default; }
 .pick-link.small { margin-top: 8px; font-size: 12px; }
 
-.pick-past-title {
+.pick-past-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
   margin: 24px 0 10px;
+}
+
+.pick-past-title {
+  margin: 0;
   font-size: 15px;
+}
+
+.pager {
+  display: flex;
+  gap: 4px;
+}
+
+.pager button {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.pager button:hover:not(:disabled) {
+  border-color: var(--border);
+  color: var(--fg);
+}
+
+.pager button[aria-current='page'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.pager button:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .pick-past {
@@ -1820,6 +1864,25 @@
   height: 14px;
   margin-right: 5px;
   vertical-align: -2px;
+}
+
+/* 도감 탭: 보라색으로 다른 탭과 구분한다. 테두리를 없애야 양 끝에 그러데이션이 되풀이되지 않는다. */
+.tab.chronicle-tab {
+  padding: 7px 15px;
+  border: none;
+  background: linear-gradient(90deg, #4c6ef5, #845ef7);
+  color: #ffffff;
+  font-weight: 600;
+  transition: box-shadow 0.15s ease;
+}
+
+.tab.chronicle-tab:hover {
+  box-shadow: 0 0 14px rgb(132 94 247 / 50%);
+}
+
+.tab.chronicle-tab.active {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #845ef7;
+  color: #ffffff;
 }
 
 /* 수집 현황(data) 버튼: 탭 줄 맨 오른쪽의 작은 핑크 네모 */
@@ -2728,6 +2791,12 @@ button.chron-cal-day[aria-pressed='true'] {
 
 .chron-ledger > li:first-child .chron-name {
   font-weight: 600;
+}
+
+/* 리포 이름이 길어도 NEW 표시가 두 줄로 꺾이지 않게 한다. */
+.chron-entry .change {
+  flex: none;
+  white-space: nowrap;
 }
 
 .chron-leader {

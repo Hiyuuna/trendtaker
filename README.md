@@ -6,7 +6,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Hiyuuna/trendtaker/badge)](https://scorecard.dev/viewer/?uri=github.com/Hiyuuna/trendtaker)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?logo=springboot&logoColor=white)
-![Java](https://img.shields.io/badge/Java-21-E76F00?logo=openjdk&logoColor=white)
+![JDK](https://img.shields.io/badge/JDK-21-E76F00?logo=openjdk&logoColor=white)
 
 Tracks GitHub repository metrics day by day to find what is trending.
 

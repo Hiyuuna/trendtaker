@@ -223,4 +223,22 @@ class AuthServiceTest {
         authService.replaceSavedRepos(account, listOf("octo/plain"), now)
         assertEquals(emptyMap(), authService.savedNotes(account))
     }
+
+    @Test
+    fun namesThatCannotExistAreCountedOnlyByIp() {
+        val long = "x".repeat(60_000)
+        repeat(30) { assertEquals(LoginResult.Failed, authService.login(long, password, "10.0.5.1", now)) }
+
+        // 아이디로는 막히지 않고(기억하지 않고), 같은 IP의 실패 횟수로만 막힌다.
+        assertEquals(LoginResult.TooManyAttempts, authService.login(long, password, "10.0.5.1", now))
+        assertEquals(LoginResult.Failed, authService.login(long, password, "10.0.5.2", now))
+    }
+
+    @Test
+    fun successfulLoginsDoNotUseUpAttempts() {
+        signup("often-here")
+
+        repeat(8) { assertIs<LoginResult.Success>(authService.login("often-here", password, "10.0.6.1", now)) }
+    }
+
 }

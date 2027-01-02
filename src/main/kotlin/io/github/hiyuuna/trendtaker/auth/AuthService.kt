@@ -63,22 +63,34 @@ class AuthService(
         val username = Username.normalize(rawUsername)
         if (!Username.isValid(username)) return SignupResult.InvalidUsername
         PasswordPolicy.problem(username, password, minPasswordLength)?.let { return SignupResult.WeakPassword(it) }
-        signupsPerIp.record(ip)
+        if (!signupsPerIp.tryTake(ip)) return SignupResult.TooManyAttempts
         val id = store.createAccount(username, passwords.hash(password), now) ?: return SignupResult.Taken
         return SignupResult.Created(newSession(id, now))
     }
 
     fun login(rawUsername: String, password: String, ip: String, now: Instant = Instant.now()): LoginResult {
         val username = Username.normalize(rawUsername)
-        if (failuresPerUsername.isBlocked(username) || failuresPerIp.isBlocked(ip)) return LoginResult.TooManyAttempts
         if (password.length > PasswordPolicy.MAX_LENGTH * 2) return LoginResult.Failed
-        val account = store.findByUsername(username)
-        // 없는 아이디여도 해시를 한 번 계산해서, 응답 시간으로 아이디가 있는지 알 수 없게 한다.
-        if (!passwords.matches(password, account?.passwordHash) || account == null) {
-            failuresPerUsername.record(username)
-            failuresPerIp.record(ip)
-            return LoginResult.Failed
+        // 가입할 수 없는 모양의 아이디는 계정이 없다. 횟수도 세지 않는다. 받은 문자열을 그대로 기억하면
+        // 아주 긴 아이디를 계속 보내서 힙을 채울 수 있다. 걸리는 시간은 다른 실패와 같게 해시를 한 번 계산한다.
+        val known = username.takeIf(Username::isValid)
+        if (!failuresPerIp.tryTake(ip)) return LoginResult.TooManyAttempts
+        if (known != null && !failuresPerUsername.tryTake(known)) {
+            failuresPerIp.giveBack(ip)
+            return LoginResult.TooManyAttempts
         }
+        val account = known?.let(store::findByUsername)
+        // 없는 아이디여도 해시를 한 번 계산해서, 응답 시간으로 아이디가 있는지 알 수 없게 한다.
+        val matched = try {
+            passwords.matches(password, account?.passwordHash)
+        } catch (e: Exception) {
+            // 몰려서 확인하지 못한 것은 틀린 것이 아니다.
+            failuresPerIp.giveBack(ip)
+            known?.let(failuresPerUsername::giveBack)
+            throw e
+        }
+        if (!matched || account == null) return LoginResult.Failed
+        failuresPerIp.giveBack(ip)
         failuresPerUsername.reset(username)
         val upgraded = if (passwords.needsUpgrade(account.passwordHash)) passwords.hash(password) else null
         store.recordLogin(account.id, now, upgraded)
@@ -117,11 +129,8 @@ class AuthService(
         currentToken: String?,
         now: Instant = Instant.now(),
     ): PasswordChangeResult {
-        if (failuresPerUsername.isBlocked(account.username)) return PasswordChangeResult.TooManyAttempts
-        if (!passwords.matches(currentPassword, account.passwordHash)) {
-            failuresPerUsername.record(account.username)
-            return PasswordChangeResult.WrongPassword
-        }
+        val confirmed = confirmPassword(account, currentPassword) ?: return PasswordChangeResult.TooManyAttempts
+        if (!confirmed) return PasswordChangeResult.WrongPassword
         if (newPassword == currentPassword) return PasswordChangeResult.SameAsBefore
         PasswordPolicy.problem(account.username, newPassword, minPasswordLength)?.let { return PasswordChangeResult.WeakPassword(it) }
         store.changePassword(account.id, passwords.hash(newPassword), now)
@@ -139,14 +148,23 @@ class AuthService(
      * 이 확인 창에 비밀번호를 끝없이 대입할 수 있다. 막힌 동안에는 맞는 비밀번호도 받지 않는다.
      */
     fun deleteAccount(account: Account, password: String): Boolean {
-        if (failuresPerUsername.isBlocked(account.username)) return false
-        if (!passwords.matches(password, account.passwordHash)) {
-            failuresPerUsername.record(account.username)
-            return false
-        }
+        if (confirmPassword(account, password) != true) return false
         store.deleteAccount(account.id)
         failuresPerUsername.reset(account.username)
         return true
+    }
+
+    /** 로그인한 사람의 비밀번호를 한 번 더 확인한다. 틀린 횟수를 다 썼으면 확인하지 않고 null. */
+    private fun confirmPassword(account: Account, password: String): Boolean? {
+        if (!failuresPerUsername.tryTake(account.username)) return null
+        val matched = try {
+            passwords.matches(password, account.passwordHash)
+        } catch (e: Exception) {
+            failuresPerUsername.giveBack(account.username)
+            throw e
+        }
+        if (matched) failuresPerUsername.giveBack(account.username)
+        return matched
     }
 
     fun savedRepos(account: Account): List<String> = store.savedRepos(account.id)

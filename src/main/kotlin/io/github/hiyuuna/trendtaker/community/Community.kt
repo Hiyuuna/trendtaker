@@ -93,8 +93,7 @@ class CommunityService(
         val parsed = FeedbackKind.entries.firstOrNull { it.name.equals(kind, ignoreCase = true) } ?: return FeedbackResult.Invalid
         val text = body.trim()
         if (text.length !in MIN_BODY..MAX_BODY) return FeedbackResult.Invalid
-        if (feedbackPerIp.isBlocked(ip)) return FeedbackResult.TooMany
-        feedbackPerIp.record(ip)
+        if (!feedbackPerIp.tryTake(ip)) return FeedbackResult.TooMany
         jdbc.update(
             "INSERT INTO feedback (kind, body, public_ok, user_id, created_at) VALUES (?, ?, ?, ?, ?)",
             parsed.name.lowercase(), text, publicOk, userId, Timestamp.from(now),
@@ -112,8 +111,7 @@ class CommunityService(
         val name = rawName.trim().removePrefix("https://github.com/").trimEnd('/')
         val parts = name.split("/")
         if (parts.size != 2 || !RepoName.isPlausible(parts[0], parts[1])) return RepoRequestResult.Invalid
-        if (requestsPerIp.isBlocked(ip)) return RepoRequestResult.TooMany
-        requestsPerIp.record(ip)
+        if (!requestsPerIp.tryTake(ip)) return RepoRequestResult.TooMany
         if (repoRepository.findFirstByFullNameOrderByUpdatedAtDesc(name) != null) return RepoRequestResult.AlreadyTracked
         val repo = try {
             gitHubClient.getRepositoryByName(name)

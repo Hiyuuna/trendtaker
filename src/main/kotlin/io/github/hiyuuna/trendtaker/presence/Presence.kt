@@ -40,8 +40,7 @@ class PresenceService(
     /** 적을 때는 숫자를 내보내지 않는다. 화면이 "지금 1명"으로 조용해 보이지 않게 하려는 것이다. */
     fun beat(id: String, ip: String, memberId: Long? = null): PresenceResponse? {
         if (!PresenceTracker.isValidId(id)) return null
-        if (beatsPerIp.isBlocked(ip)) return response(tracker.onlineNow())
-        beatsPerIp.record(ip)
+        if (!beatsPerIp.tryTake(ip)) return response(tracker.onlineNow())
         val (online, finished) = tracker.beat(id, memberId)
         finished?.let(::save)
         return response(online)

@@ -104,24 +104,39 @@ object Text {
 /**
  * 자동완성용 트라이. 글자마다 노드를 따라 내려가서 접두사가 같은 단어를 한 번에 찾는다.
  * 각 단어에 가중치(예: 별 수)를 주고, 접두사로 찾은 단어를 가중치 높은 순서로 돌려준다.
+ *
+ * 자식은 노드마다 HashMap을 두지 않고 첫 자식과 다음 형제로 잇는다. 리포 이름은 앞 몇 글자만 지나면 대부분 외길이라
+ * 자식이 하나뿐인 노드가 수십만 개인데, 노드마다 빈 표를 만들면 이름 1만 개에 수십 MB가 든다.
  */
 class Trie {
-    private class Node {
-        val children = HashMap<Char, Node>()
+    private class Node(val char: Char) {
+        var firstChild: Node? = null
+        var nextSibling: Node? = null
         var word: String? = null
         var weight = 0L
         // 이 노드 아래(자기 포함)에 있는 단어 중 가장 큰 가중치. 아래를 다 뒤지지 않고 상한으로 쓴다.
         var best = Long.MIN_VALUE
+
+        fun child(ch: Char): Node? {
+            var node = firstChild
+            while (node != null && node.char != ch) node = node.nextSibling
+            return node
+        }
+
+        fun childOrNew(ch: Char): Node = child(ch) ?: Node(ch).also {
+            it.nextSibling = firstChild
+            firstChild = it
+        }
     }
 
-    private val root = Node()
+    private val root = Node('\u0000')
 
     /** key 경로에 word를 넣는다. 리포 이름(key)으로 찾아도 전체 이름(word)을 돌려주고 싶을 때 둘을 다르게 준다. */
     fun insert(word: String, weight: Long, key: String = word) {
         var node = root
         node.best = maxOf(node.best, weight)
         for (ch in key.lowercase()) {
-            node = node.children.getOrPut(ch) { Node() }
+            node = node.childOrNew(ch)
             node.best = maxOf(node.best, weight)
         }
         if (node.word == null || weight > node.weight) {
@@ -138,7 +153,7 @@ class Trie {
      */
     fun complete(prefix: String, limit: Int): List<String> {
         var node = root
-        for (ch in prefix.lowercase()) node = node.children[ch] ?: return emptyList()
+        for (ch in prefix.lowercase()) node = node.child(ch) ?: return emptyList()
         if (limit <= 0 || node.best == Long.MIN_VALUE) return emptyList()
         val queue = PriorityQueue(
             compareByDescending<Entry> { it.bound }.thenBy { it.word != null }.thenBy { it.word },
@@ -153,7 +168,11 @@ class Trie {
             }
             val current = entry.node
             current.word?.let { queue.add(Entry(current.weight, current, it)) }
-            current.children.values.forEach { queue.add(Entry(it.best, it, null)) }
+            var child = current.firstChild
+            while (child != null) {
+                queue.add(Entry(child.best, child, null))
+                child = child.nextSibling
+            }
         }
         return result.toList()
     }

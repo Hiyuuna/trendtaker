@@ -7,6 +7,8 @@ APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 STATE_DIR=${STATE_DIR:-/var/lib/trendtaker-watchdog}
 DISK_LIMIT=${DISK_LIMIT:-85}
 STATUS_URL=${STATUS_URL:-http://localhost:8080/status}
+BACKUP_DIR=${BACKUP_DIR:-/var/backups/trendtaker}
+BACKUP_MAX_HOURS=${BACKUP_MAX_HOURS:-26}
 # 메모리 기준. 여유 메모리(MB), 스왑 사용률(%), 스왑에서 읽어 오는 속도(초당 쪽 수, 한 쪽은 4KB).
 MEM_LIMIT=${MEM_LIMIT:-50}
 SWAP_LIMIT=${SWAP_LIMIT:-80}
@@ -59,6 +61,12 @@ usage=$(df -P / | awk 'NR == 2 { sub("%", "", $5); print $5 }')
 disk=0
 (( usage >= DISK_LIMIT )) && disk=1
 check disk "$disk" 1 "디스크 사용량 ${usage}% (기준 ${DISK_LIMIT}%)" "디스크 사용량 ${usage}%로 내려옴"
+
+# 백업 실패 알림은 backup.sh가 직접 보내서, cron이 빠졌거나 도중에 강제로 죽으면 오지 않는다.
+# 그래서 끝까지 만들어진 백업 파일이 기준 시간 안에 있는지 밖에서 따로 본다.
+backup=0
+[[ -z "$(find "$BACKUP_DIR" -name 'trendtaker-*.sql.gz' -mmin "-$((BACKUP_MAX_HOURS * 60))" 2> /dev/null)" ]] && backup=1
+check backup "$backup" 1 "백업 없음: ${BACKUP_MAX_HOURS}시간 안에 만들어진 백업 파일이 없음" "백업 복구: 새 백업 파일 확인"
 
 # 메모리. 스왑 사용량은 한 번 밀려난 뒤 안 쓰여도 그대로 남아서, 그 숫자만으로는 지금 느린지 알 수 없다.
 # 그래서 스왑에서 다시 읽어 오는 속도(pswpin 증가량)를 같이 본다. 이 값이 이어서 높으면 디스크를 기다리느라 응답이 느려진 상태다.

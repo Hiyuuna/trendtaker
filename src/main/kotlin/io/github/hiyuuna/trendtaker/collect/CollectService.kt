@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.web.client.HttpStatusCodeException
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -58,6 +59,7 @@ class CollectService(
     private val slackNotifier: SlackNotifier,
     private val dailyPickService: DailyPickService,
     private val eventPublisher: ApplicationEventPublisher,
+    private val tx: TransactionTemplate,
     @Value("\${collect.discover-pages:10}") private val discoverPages: Int,
     // GitHub 검색은 검색어 하나에 결과를 1,000개까지만 준다. 기간을 이 일수씩 나눠 따로 검색해 그 한도를 넘는다.
     @Value("\${collect.discover-window-days:3}") private val discoverWindowDays: Int,
@@ -153,6 +155,8 @@ class CollectService(
                         gitHubClient.searchRepositories(query, DISCOVER_PER_PAGE, page)
                     }
                     val items = response.items
+                    // 스냅샷은 한 쪽을 다 본 뒤 한 번에 저장한다. 하나씩 저장하면 커밋이 리포 수만큼 생긴다.
+                    val newSnapshots = ArrayList<RepoSnapshot>(items.size)
                     for (item in items) {
                         val existing = repoRepository.findById(item.id).orElse(null)
                         if (existing == null) {
@@ -190,22 +194,21 @@ class CollectService(
                             continue
                         }
                         if (searchSnapshot && captured.add(item.id)) {
-                            snapshotRepository.save(
-                                RepoSnapshot(
-                                    repoId = item.id,
-                                    capturedOn = today,
-                                    stars = item.stargazersCount,
-                                    forks = item.forksCount,
-                                    openIssues = item.openIssuesCount,
-                                    capturedAt = now,
-                                    // 검색 결과에는 Watch 수(subscribers_count)가 없다.
-                                    watchers = null,
-                                    sizeKb = item.size,
-                                )
+                            newSnapshots += RepoSnapshot(
+                                repoId = item.id,
+                                capturedOn = today,
+                                stars = item.stargazersCount,
+                                forks = item.forksCount,
+                                openIssues = item.openIssuesCount,
+                                capturedAt = now,
+                                // 검색 결과에는 Watch 수(subscribers_count)가 없다.
+                                watchers = null,
+                                sizeKb = item.size,
                             )
-                            snapshots++
                         }
                     }
+                    snapshotRepository.saveAll(newSnapshots)
+                    snapshots += newSnapshots.size
                     // 한 페이지가 덜 차면 그 구간은 끝난 것이다. 다만 GitHub가 결과 일부만 돌려준 경우(incomplete_results)는
                     // 덜 찬 게 끝이라는 뜻이 아니어서, 받은 게 있으면 다음 페이지도 물어본다.
                     if (response.incompleteResults) {
@@ -253,6 +256,7 @@ class CollectService(
         val goneIds = repos.filter { it.id !in capturedToday && skipGone(it.goneAt, now) }.mapTo(HashSet()) { it.id }
         result.goneSkipped = goneIds.size
         val pending = repos.filter { it.id !in capturedToday && it.id !in inactiveIds && it.id !in goneIds }
+        val fetched = ArrayList<Fetched>(SAVE_CHUNK)
         for (repo in inChunks(prioritize(pending.map { it.id }, today), runId, result)) {
             try {
                 val item = fetchRepository(repo.id)
@@ -277,21 +281,9 @@ class CollectService(
                 repo.pushedAt = item.pushedAt
                 repo.applyMetadata(item)
                 repo.updatedAt = now
-                repoRepository.save(repo)
 
-                snapshotRepository.save(
-                    RepoSnapshot(
-                        repoId = repo.id,
-                        capturedOn = today,
-                        stars = item.stargazersCount,
-                        forks = item.forksCount,
-                        openIssues = item.openIssuesCount,
-                        capturedAt = now,
-                        watchers = item.subscribersCount,
-                        sizeKb = item.size,
-                    )
-                )
-                result.tracked++
+                fetched += Fetched(repo, item)
+                if (fetched.size >= SAVE_CHUNK) saveFetched(fetched, today, now, runId, result)
             } catch (e: GitHubRateLimitException) {
                 log.warn("rate limit reached until {}, stopping track", e.resetAt)
                 result.stoppedByRateLimit = true
@@ -302,7 +294,55 @@ class CollectService(
                 result.failed++
             }
         }
+        saveFetched(fetched, today, now, runId, result)
         return result
+    }
+
+    private data class Fetched(val repo: Repo, val item: GitHubRepo)
+
+    /**
+     * 받아 둔 리포를 한 트랜잭션으로 저장하고 비운다. 리포마다 따로 저장하면 커밋과 디스크 기록이 리포 수만큼 생겨서,
+     * 수집이 도는 내내 작은 서버의 디스크가 바쁘다. 도중에 앱이 꺼지면 모아 둔 SAVE_CHUNK개까지만 다시 받으면 된다.
+     * 묶음에 저장할 수 없는 리포가 하나 섞여 있으면 하나씩 다시 저장해서 그 리포만 실패로 적는다.
+     */
+    private fun saveFetched(fetched: MutableList<Fetched>, today: LocalDate, now: Instant, runId: Long, result: TrackResult) {
+        if (fetched.isEmpty()) return
+        try {
+            tx.executeWithoutResult { save(fetched, today, now) }
+            result.tracked += fetched.size
+        } catch (e: Exception) {
+            log.warn("saving {} repos together failed, saving one by one: {}", fetched.size, e.message)
+            for (one in fetched) {
+                try {
+                    tx.executeWithoutResult { save(listOf(one), today, now) }
+                    result.tracked++
+                } catch (single: Exception) {
+                    log.warn("track failed for repo {}", one.repo.id, single)
+                    recordFailure(runId, CollectStage.TRACK, one.repo.id, single)
+                    result.failed++
+                }
+            }
+        }
+        fetched.clear()
+    }
+
+    // 스냅샷은 저장할 때마다 새로 만든다. 저장하다 실패한 엔티티는 번호가 이미 붙어 있어서 다시 저장할 수 없다.
+    private fun save(items: List<Fetched>, today: LocalDate, now: Instant) {
+        repoRepository.saveAll(items.map { it.repo })
+        snapshotRepository.saveAll(
+            items.map { (repo, item) ->
+                RepoSnapshot(
+                    repoId = repo.id,
+                    capturedOn = today,
+                    stars = item.stargazersCount,
+                    forks = item.forksCount,
+                    openIssues = item.openIssuesCount,
+                    capturedAt = now,
+                    watchers = item.subscribersCount,
+                    sizeKb = item.size,
+                )
+            },
+        )
     }
 
     // 기준일 넘게 지켜본 리포 중 그 기간 별이 기준보다 적게 는 리포(쉬는 리포)와 마지막 스냅샷을 돌려준다.
@@ -481,6 +521,7 @@ class CollectService(
         private const val DISCOVER_PER_PAGE = 100
         private const val ID_CHUNK = 1000
         private const val TRACK_CHUNK = 200
+        private const val SAVE_CHUNK = 50
         private val TRANSIENT_RETRY_DELAY = Duration.ofSeconds(3)
         const val FAILURE_KEEP_DAYS = 90L
 

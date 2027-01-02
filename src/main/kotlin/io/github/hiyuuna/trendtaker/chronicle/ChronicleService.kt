@@ -87,7 +87,7 @@ class ChronicleService(
         val trend = trendService.trending(Chronicle.TOP, day, TrendPeriod.DAY, TrendSort.GAINED, null)
         // 그날 수집이 없었으면 trending이 그 전 날의 순위를 돌려준다. 다른 날 순위를 이 날로 적지 않는다.
         if (trend.to != day || trend.items.isEmpty()) return 0
-        val repos = repoRepository.findAllByLowerFullNameIn(trend.items.map { it.fullName.lowercase() })
+        val repos = repoRepository.findAllByFullNames(trend.items.map { it.fullName.lowercase() })
             .associateBy { it.fullName.lowercase() }
         val rows = trend.items.mapNotNull { item ->
             val repo = repos[item.fullName.lowercase()] ?: return@mapNotNull null

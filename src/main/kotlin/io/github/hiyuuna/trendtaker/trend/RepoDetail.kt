@@ -58,7 +58,7 @@ class RepoDetailService(
     // 없는 리포 이름으로 캐시가 채워지지 않게 null은 담지 않는다. 수집이 끝나면 TrendCache가 비운다.
     @Cacheable(TrendCache.REPO_DETAIL, key = "#p0.toLowerCase()", unless = "#result == null")
     fun detail(fullName: String): RepoDetailResponse? {
-        val repo = repoRepository.findFirstByFullNameIgnoreCaseOrderByUpdatedAtDesc(fullName) ?: return null
+        val repo = repoRepository.findFirstByFullNameOrderByUpdatedAtDesc(fullName) ?: return null
         val points = snapshotRepository.findByRepoIdOrderByCapturedOnAsc(repo.id)
             .map { HistoryPoint(it.capturedOn, it.stars, it.forks) }
         // 순위 표는 리포와 상관없이 구간마다 같아서 캐시된 표를 꺼내 이 리포 줄만 읽는다.

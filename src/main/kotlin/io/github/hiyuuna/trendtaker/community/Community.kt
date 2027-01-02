@@ -114,7 +114,7 @@ class CommunityService(
         if (parts.size != 2 || !RepoName.isPlausible(parts[0], parts[1])) return RepoRequestResult.Invalid
         if (requestsPerIp.isBlocked(ip)) return RepoRequestResult.TooMany
         requestsPerIp.record(ip)
-        if (repoRepository.findFirstByFullNameIgnoreCaseOrderByUpdatedAtDesc(name) != null) return RepoRequestResult.AlreadyTracked
+        if (repoRepository.findFirstByFullNameOrderByUpdatedAtDesc(name) != null) return RepoRequestResult.AlreadyTracked
         val repo = try {
             gitHubClient.getRepositoryByName(name)
         } catch (e: GitHubRateLimitException) {

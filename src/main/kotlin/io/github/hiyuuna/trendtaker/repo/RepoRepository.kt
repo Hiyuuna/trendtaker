@@ -6,11 +6,15 @@ import org.springframework.data.repository.query.Param
 import java.time.Instant
 
 interface RepoRepository : JpaRepository<Repo, Long> {
-    fun findFirstByFullNameIgnoreCaseOrderByUpdatedAtDesc(fullName: String): Repo?
+    /**
+     * 대소문자를 가리지 않고 찾는다. full_name 열의 정렬 규칙(utf8mb4_0900_ai_ci)이 이미 대소문자를 구분하지 않는다.
+     * IgnoreCase나 lower()를 붙이면 열을 함수로 감싸 인덱스를 못 쓰고 표 전체를 훑게 된다.
+     */
+    fun findFirstByFullNameOrderByUpdatedAtDesc(fullName: String): Repo?
 
-    /** 이름은 소문자로 넘긴다. GitHub 이름은 대소문자를 구분하지 않는다. */
-    @Query("select r from Repo r where lower(r.fullName) in :names")
-    fun findAllByLowerFullNameIn(@Param("names") names: Collection<String>): List<Repo>
+    /** 위와 같은 이유로 대소문자를 가리지 않는다. */
+    @Query("select r from Repo r where r.fullName in :names")
+    fun findAllByFullNames(@Param("names") names: Collection<String>): List<Repo>
 
     /**
      * 순위 후보를 거를 때 쓰는 네 칸만 읽는다. Repo를 통째로 읽으면 토픽(EAGER)과 설명까지 같이 불러와서,

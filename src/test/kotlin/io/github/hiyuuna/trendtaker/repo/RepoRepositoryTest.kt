@@ -38,4 +38,27 @@ class RepoRepositoryTest {
         assertEquals("octocat/hello-world", found.fullName)
         assertEquals(listOf("kotlin", "spring"), found.topics)
     }
+
+    @Test
+    fun nameIsFoundWithoutMatchingCase() {
+        val now = Instant.now()
+        repoRepository.saveAndFlush(
+            Repo(
+                id = 2,
+                fullName = "OctoCat/Case-Check",
+                description = null,
+                language = "Kotlin",
+                htmlUrl = "https://github.com/OctoCat/Case-Check",
+                topics = emptyList(),
+                fork = false,
+                archived = false,
+                createdAt = now,
+                firstSeenAt = now,
+                updatedAt = now,
+            ),
+        )
+
+        assertEquals(2L, repoRepository.findFirstByFullNameOrderByUpdatedAtDesc("octocat/case-CHECK")?.id)
+        assertEquals(listOf(2L), repoRepository.findAllByFullNames(listOf("octocat/case-check", "octocat/none")).map { it.id })
+    }
 }

@@ -50,7 +50,7 @@ class SavedFeedService(
 ) {
     fun feed(names: List<String>): SavedFeedResponse {
         val day = completeDay.latest()
-        val repos = repoRepository.findAllByLowerFullNameIn(names.map { it.lowercase() }.toSet())
+        val repos = repoRepository.findAllByFullNames(names.map { it.lowercase() }.toSet())
             .associateBy { it.fullName.lowercase() }
         if (day == null || repos.isEmpty()) {
             val items = names.map { name ->

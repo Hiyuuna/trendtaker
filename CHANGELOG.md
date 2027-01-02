@@ -16,6 +16,7 @@
 - Earlier picks are now shown eight at a time with page buttons, instead of all of them in one long list.
 - Rankings that are not cached are now computed one at a time. Each one reads thousands of repositories, so asking for several past days at once used to load all of them into memory together. A request that waits more than 10 seconds gets a 503.
 - `/status/untracked` is now computed once per collection. It used to read every stored repository with its topics on each request. Rising, topics, owners, languages and the repository catalog are also computed once when several requests arrive while the cache is empty.
+- Repository names are now indexed. Opening a repository, its history or insights, and the saved list used to scan the whole table.
 - An alert is sent to Slack when the daily AI summaries or the weekly AI report could not be written after every retry, at most once a day for each. Before, the failure was only in the log and the page just showed numbers.
 - The watchdog alerts when no finished backup file is newer than 26 hours. A failed backup already sent an alert, but one that never started or was killed did not.
 

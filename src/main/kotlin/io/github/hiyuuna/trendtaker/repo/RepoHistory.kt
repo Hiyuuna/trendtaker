@@ -25,7 +25,7 @@ class RepoHistoryService(
 ) {
 
     fun history(fullName: String): RepoHistoryResponse? {
-        val repo = repoRepository.findFirstByFullNameIgnoreCaseOrderByUpdatedAtDesc(fullName) ?: return null
+        val repo = repoRepository.findFirstByFullNameOrderByUpdatedAtDesc(fullName) ?: return null
         val points = snapshotRepository.findByRepoIdOrderByCapturedOnAsc(repo.id)
             .map { HistoryPoint(it.capturedOn, it.stars, it.forks) }
         return RepoHistoryResponse(repo.fullName, repo.htmlUrl, repo.description, repo.language, points)

@@ -57,7 +57,7 @@ class RepoInsightsService(
 
     @Cacheable(TrendCache.INSIGHTS, key = "#p0.toLowerCase()", unless = "#result == null")
     fun insights(fullName: String): RepoInsights? {
-        val repo = repoRepository.findFirstByFullNameIgnoreCaseOrderByUpdatedAtDesc(fullName) ?: return null
+        val repo = repoRepository.findFirstByFullNameOrderByUpdatedAtDesc(fullName) ?: return null
         val points = snapshotRepository.findByRepoIdOrderByCapturedOnAsc(repo.id).map { it.capturedOn to it.stars }
         val gains = dailyGains(points)
         val values = gains.map { it.gained }

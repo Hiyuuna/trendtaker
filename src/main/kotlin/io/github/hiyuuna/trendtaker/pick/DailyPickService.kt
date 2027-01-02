@@ -93,7 +93,7 @@ class DailyPickService(
         return picks.mapNotNull { repos[it.repoId]?.fullName }
     }
 
-    @Cacheable(TrendCache.PICKS)
+    @Cacheable(TrendCache.PICKS, sync = true)
     fun recent(limit: Int): List<PickItem> {
         // 아직 공개 전인 몫까지 담아 두고, 보일지는 요청 시각에 컨트롤러가 거른다. 그래서 그만큼 더 읽는다.
         val picks = pickRepository.findAllByOrderByPickedOnDescSlotDesc(PageRequest.of(0, limit.coerceIn(1, MAX_LIMIT + SLOTS - 1)))

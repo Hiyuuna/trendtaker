@@ -169,7 +169,7 @@ class TrendService(
     @Cacheable(TrendCache.LANGUAGES, sync = true)
     fun languages(limit: Int): List<LanguageCount> {
         val to = completeDay.latest() ?: return emptyList()
-        val repoIds = snapshotRepository.findByCapturedOn(to).map { it.repoId }
+        val repoIds = snapshotRepository.findRepoIdsCapturedOn(to)
         // 언어 개수만 세므로 리포 엔티티(토픽, 설명) 대신 필요한 칸만 읽는다.
         return repoRepository.findFilterRows(repoIds)
             .mapNotNull { it.language }

@@ -42,6 +42,7 @@ class AiSummaryService(
     private val summaryRepository: AiSummaryRepository,
     private val streakService: StreakService,
     private val collectRunRepository: CollectRunRepository,
+    private val failureAlert: AiFailureAlert,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val mapper = JsonMapper.builder().build()
@@ -58,6 +59,7 @@ class AiSummaryService(
             generate(now)
         } catch (e: Exception) {
             log.warn("ai summary failed: {}", e.message)
+            failureAlert.report(ALERT_KIND, AiFailureAlert.causeOf(e))
             0
         }
 
@@ -136,15 +138,19 @@ class AiSummaryService(
         val describable = signals.filter { it.describable }.mapTo(HashSet()) { it.repo }
         val user = SummaryPrompt.user(signals, mapper)
         val models = listOf(aiChatClient.model, aiChatClient.model, aiChatClient.fallbackModel).filter { it.isNotBlank() }
+        var cause = AiFailureAlert.REJECTED
         for (model in models) {
             try {
                 val lines = SummaryPrompt.parse(aiChatClient.complete(model, SummaryPrompt.SYSTEM, user), expected, mapper, describable)
                 if (lines.isNotEmpty()) return model to lines
                 log.warn("ai summary from {} had no valid lines", model)
+                cause = AiFailureAlert.REJECTED
             } catch (e: Exception) {
                 log.warn("ai summary call to {} failed: {}", model, e.message)
+                cause = AiFailureAlert.causeOf(e)
             }
         }
+        failureAlert.report(ALERT_KIND, cause)
         return null
     }
 
@@ -233,6 +239,7 @@ class AiSummaryService(
 
     companion object {
         const val DAILY_TOP = 5
+        const val ALERT_KIND = "AI 일간 요약"
         private const val MAX_TARGETS = 8
         private const val USUAL_DAYS = 7L
 

@@ -22,6 +22,7 @@ import org.mockito.BDDMockito.given
 import org.mockito.Mockito.never
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.bean.override.mockito.MockitoBean
@@ -61,6 +62,9 @@ class AiSummaryServiceTest {
 
     @MockitoBean
     lateinit var gitHubClient: GitHubClient
+
+    @MockitoBean
+    lateinit var failureAlert: AiFailureAlert
 
     private val now = Instant.parse("2099-02-09T03:00:00Z")
     private val day = LocalDate.parse("2099-02-09")
@@ -108,6 +112,26 @@ class AiSummaryServiceTest {
 
     private fun answer(vararg repos: Long) = repos.joinToString(",", "[", "]") {
         """{"repo":"octocat/ai-$it","summary":"어제 v2.0 릴리스가 나왔습니다. 하루에 별이 많이 늘었습니다.","signals":["latest_release","stars_gained_today"]}"""
+    }
+
+    @Test
+    fun failureOfEveryModelIsReported() {
+        given(aiChatClient.complete(anyString(), anyString(), anyString())).willThrow(IllegalStateException("down"))
+
+        aiSummaryService.generate(now)
+
+        verify(failureAlert).report(AiSummaryService.ALERT_KIND, "IllegalStateException")
+    }
+
+    @Test
+    fun recoveryOnRetryIsNotReported() {
+        given(aiChatClient.complete(model("main-model"), anyString(), anyString()))
+            .willThrow(IllegalStateException("down"))
+            .willReturn(answer(alpha, beta))
+
+        aiSummaryService.generate(now)
+
+        verifyNoInteractions(failureAlert)
     }
 
     @Test

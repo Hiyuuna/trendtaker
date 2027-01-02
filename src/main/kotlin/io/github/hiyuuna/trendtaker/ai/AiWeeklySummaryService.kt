@@ -49,6 +49,7 @@ class AiWeeklySummaryService(
     private val itemRepository: AiWeeklyItemRepository,
     private val transactionTemplate: TransactionTemplate,
     private val collectRunRepository: CollectRunRepository,
+    private val failureAlert: AiFailureAlert,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val mapper = JsonMapper.builder().build()
@@ -64,6 +65,7 @@ class AiWeeklySummaryService(
             generate(now)
         } catch (e: Exception) {
             log.warn("ai weekly report failed: {}", e.message)
+            failureAlert.report(ALERT_KIND, AiFailureAlert.causeOf(e))
             false
         }
 
@@ -168,20 +170,25 @@ class AiWeeklySummaryService(
     private fun ask(signals: WeeklySignals): Pair<String, WeeklyReport>? {
         val user = WeeklyPrompt.user(signals, mapper)
         val models = listOf(aiChatClient.model, aiChatClient.model, aiChatClient.fallbackModel).filter { it.isNotBlank() }
+        var cause = AiFailureAlert.REJECTED
         for (model in models) {
             try {
                 val report = WeeklyPrompt.parse(aiChatClient.complete(model, WeeklyPrompt.SYSTEM, user), signals, mapper)
                 if (report != null) return model to report
                 log.warn("ai weekly report from {} did not pass checks", model)
+                cause = AiFailureAlert.REJECTED
             } catch (e: Exception) {
                 log.warn("ai weekly report call to {} failed: {}", model, e.message)
+                cause = AiFailureAlert.causeOf(e)
             }
         }
+        failureAlert.report(ALERT_KIND, cause)
         return null
     }
 
     companion object {
         const val WEEKLY_TOP = 5
+        const val ALERT_KIND = "AI 주간 리포트"
         private const val MAX_TOPICS = 8
         private const val MAX_TOPICS_PER_REPO = 8
         private const val MAX_DAILY_SUMMARIES = 3

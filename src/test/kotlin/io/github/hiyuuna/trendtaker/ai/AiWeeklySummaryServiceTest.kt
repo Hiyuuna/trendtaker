@@ -20,6 +20,7 @@ import org.mockito.BDDMockito.willReturn
 import org.mockito.Mockito.never
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.bean.override.mockito.MockitoBean
@@ -63,6 +64,9 @@ class AiWeeklySummaryServiceTest {
 
     @MockitoBean
     lateinit var gitHubClient: GitHubClient
+
+    @MockitoBean
+    lateinit var failureAlert: AiFailureAlert
 
     private val now = Instant.parse("2099-03-11T03:00:00Z")
 
@@ -130,6 +134,26 @@ class AiWeeklySummaryServiceTest {
     /** 03-11과 같은 별 수로 하루를 더 찍는다. 주간 증가가 그대로라 같은 답이 검사를 통과한다. */
     private fun saveDay(day: LocalDate) {
         stars.forEachIndexed { index, (_, after) -> saveStars(ids[index], day, after) }
+    }
+
+    @Test
+    fun failureOfEveryModelIsReported() {
+        given(aiChatClient.complete(anyString(), anyString(), anyString())).willThrow(IllegalStateException("down"))
+
+        weeklyService.generate(now)
+
+        verify(failureAlert).report(AiWeeklySummaryService.ALERT_KIND, "IllegalStateException")
+    }
+
+    @Test
+    fun recoveryOnRetryIsNotReported() {
+        given(aiChatClient.complete(model("main-model"), anyString(), anyString()))
+            .willThrow(IllegalStateException("down"))
+            .willReturn(good)
+
+        weeklyService.generate(now)
+
+        verifyNoInteractions(failureAlert)
     }
 
     @Test

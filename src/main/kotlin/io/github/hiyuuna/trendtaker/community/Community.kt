@@ -95,7 +95,8 @@ class CommunityService(
 
     fun submitFeedback(kind: String, body: String, publicOk: Boolean, userId: Long?, ip: String, now: Instant = Instant.now()): FeedbackResult {
         val parsed = FeedbackKind.entries.firstOrNull { it.name.equals(kind, ignoreCase = true) } ?: return FeedbackResult.Invalid
-        val text = body.trim()
+        // 글은 서버 터미널에서도 읽는다(deploy/community.sh). 화면을 지우거나 글자를 바꿔치기하는 제어 문자가 섞이지 않게 줄바꿈과 탭만 남긴다.
+        val text = body.filter { !it.isISOControl() || it == '\n' || it == '\t' }.trim()
         if (text.length !in MIN_BODY..MAX_BODY) return FeedbackResult.Invalid
         if (!feedbackPerIp.tryTake(ip) || !feedbackTotal.tryTake(ALL)) return FeedbackResult.TooMany
         jdbc.update(

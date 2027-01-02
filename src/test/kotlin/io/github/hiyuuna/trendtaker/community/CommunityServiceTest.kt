@@ -114,4 +114,12 @@ class CommunityServiceTest {
         assertEquals(RepoRequestResult.NotFound, results.first())
         assertEquals(RepoRequestResult.TryLater, results.last())
     }
+
+    @Test
+    fun terminalControlCharactersAreRemovedFromFeedback() {
+        service.submitFeedback("bug", "첫 줄\u001b[2J\u0007\n둘째 줄\u0000 끝", false, null, "10.8.2.1", now)
+
+        val saved = jdbc.queryForObject("SELECT body FROM feedback WHERE body LIKE '첫 줄%'", String::class.java)
+        assertEquals("첫 줄[2J\n둘째 줄 끝", saved)
+    }
 }

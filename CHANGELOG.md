@@ -44,6 +44,7 @@
 - Requesting a repository while GitHub is not answering now asks to try later instead of returning a 500.
 - Control characters are removed from feedback.
 - The "Data as of" date at the bottom of the page now matches the day of the ranking while a collection is running.
+- Paths with a semicolon are rejected, and a manual collection can only be started from the server itself.
 
 ## v0.9.0 (2026-12-27)
 

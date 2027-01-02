@@ -98,21 +98,26 @@ class HotRanking(
         if (repoIds.isEmpty()) return emptyMap()
         val (from, to, baseStars) = context
         val span = ChronoUnit.DAYS.between(from, to).toDouble()
-        val byRepo = snapshotRepository.findStarPoints(repoIds, from.plusDays(1), to)
-            .groupBy { it.repoId }
-        return repoIds.associateWith { id ->
-            var previous = baseStars.getValue(id)
-            byRepo[id].orEmpty().sortedBy { it.capturedOn }.sumOf { snapshot ->
-                val gained = snapshot.stars - previous
-                previous = snapshot.stars
-                val day = ChronoUnit.DAYS.between(from, snapshot.capturedOn)
-                gained * (MIN_WEIGHT + (MAX_WEIGHT - MIN_WEIGHT) * day / span)
+        val scores = HashMap<Long, Double>(repoIds.size * 2)
+        // 월간은 리포 수천 개의 30일 치라 20만 줄 가까이 된다. 한꺼번에 올리지 않고 리포를 나눠 읽어 점수만 남긴다.
+        for (ids in repoIds.chunked(READ_CHUNK)) {
+            val byRepo = snapshotRepository.findStarPoints(ids, from.plusDays(1), to).groupBy { it.repoId }
+            ids.associateWithTo(scores) { id ->
+                var previous = baseStars.getValue(id)
+                byRepo[id].orEmpty().sortedBy { it.capturedOn }.sumOf { snapshot ->
+                    val gained = snapshot.stars - previous
+                    previous = snapshot.stars
+                    val day = ChronoUnit.DAYS.between(from, snapshot.capturedOn)
+                    gained * (MIN_WEIGHT + (MAX_WEIGHT - MIN_WEIGHT) * day / span)
+                }
             }
         }
+        return scores
     }
 
     companion object {
         const val MIN_WEIGHT = 2.0
         const val MAX_WEIGHT = 5.0
+        private const val READ_CHUNK = 500
     }
 }

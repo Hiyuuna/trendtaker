@@ -19,6 +19,7 @@
 - A ranking request is turned away with a 503 right away when 15 others are already waiting, and a language that no repository uses returns an empty list without computing anything. The app now uses at most 50 request threads (was 200) and waits at most 10 seconds for a database connection (was 30).
 - Cached rankings are limited by how many repositories they hold (10,000), not by how many responses. 500 responses of 100 repositories each could take about 43 MB.
 - A collection reads repositories 200 at a time instead of keeping all of them in memory until it ends. The search index and the repository catalog are also built in parts.
+- Sorting the monthly ranking by hot reads daily star counts 500 repositories at a time. It used to hold about 200,000 rows in memory for one request.
 - Repository names are now indexed. Opening a repository, its history or insights, and the saved list used to scan the whole table.
 - `/repos/{owner}/{name}/insights`, `/status/days` and `/trending/rising` now share one result per collection. Insights used to read two full days of snapshots for every repository.
 - Search suggestions use about a quarter of the memory they did (46 MB to 11 MB with 10,000 generated names).

@@ -1,7 +1,9 @@
 package io.github.hiyuuna.trendtaker.community
 
+import io.github.hiyuuna.trendtaker.alert.SlackNotifier
 import io.github.hiyuuna.trendtaker.github.GitHubClient
 import io.github.hiyuuna.trendtaker.github.GitHubRepo
+import io.github.hiyuuna.trendtaker.repo.RepoRepository
 import jakarta.persistence.EntityManager
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyString
@@ -27,6 +29,9 @@ class CommunityServiceTest {
 
     @Autowired
     lateinit var jdbc: JdbcTemplate
+
+    @Autowired
+    lateinit var repoRepository: RepoRepository
 
     @Autowired
     lateinit var entityManager: EntityManager
@@ -98,5 +103,15 @@ class CommunityServiceTest {
 
         service.addApprovedRepos()
         assertEquals("failed", status())
+    }
+
+    @Test
+    fun checksAgainstGitHubAreLimitedForEveryoneTogether() {
+        // 한 시간 치 횟수를 다 쓰므로 다른 테스트와 나눠 쓰지 않는 서비스로 본다.
+        val service = CommunityService(jdbc, gitHubClient, repoRepository, SlackNotifier("", ""))
+        val results = (1..121).map { service.requestRepo("octo/no-such-$it", "10.77.${it / 250}.${it % 250}", now) }
+
+        assertEquals(RepoRequestResult.NotFound, results.first())
+        assertEquals(RepoRequestResult.TryLater, results.last())
     }
 }

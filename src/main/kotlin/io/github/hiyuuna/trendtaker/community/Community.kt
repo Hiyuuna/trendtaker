@@ -55,6 +55,10 @@ class CommunityService(
     // 건의는 IP당 하루 5개, 리포 제보는 IP당 하루 10개. IP는 메모리에서만 센다.
     private val feedbackPerIp = AttemptLimiter(limit = 5, window = Duration.ofDays(1))
     private val requestsPerIp = AttemptLimiter(limit = 10, window = Duration.ofDays(1))
+    // 여러 IP로 나눠 보내도 DB와 Slack이 글로 덮이지 않게 전체 개수도 묶는다.
+    private val feedbackTotal = AttemptLimiter(limit = 200, window = Duration.ofDays(1))
+    // 제보를 확인할 때 쓰는 GitHub 요청은 수집과 한도를 같이 쓴다. 제보가 몰려 그날 수집이 막히지 않게 한다.
+    private val gitHubChecks = AttemptLimiter(limit = 120, window = Duration.ofHours(1))
 
     fun notices(limit: Int = 10): List<Notice> =
         jdbc.query(
@@ -93,7 +97,7 @@ class CommunityService(
         val parsed = FeedbackKind.entries.firstOrNull { it.name.equals(kind, ignoreCase = true) } ?: return FeedbackResult.Invalid
         val text = body.trim()
         if (text.length !in MIN_BODY..MAX_BODY) return FeedbackResult.Invalid
-        if (!feedbackPerIp.tryTake(ip)) return FeedbackResult.TooMany
+        if (!feedbackPerIp.tryTake(ip) || !feedbackTotal.tryTake(ALL)) return FeedbackResult.TooMany
         jdbc.update(
             "INSERT INTO feedback (kind, body, public_ok, user_id, created_at) VALUES (?, ?, ?, ?, ?)",
             parsed.name.lowercase(), text, publicOk, userId, Timestamp.from(now),
@@ -113,6 +117,7 @@ class CommunityService(
         if (parts.size != 2 || !RepoName.isPlausible(parts[0], parts[1])) return RepoRequestResult.Invalid
         if (!requestsPerIp.tryTake(ip)) return RepoRequestResult.TooMany
         if (repoRepository.findFirstByFullNameOrderByUpdatedAtDesc(name) != null) return RepoRequestResult.AlreadyTracked
+        if (!gitHubChecks.tryTake(ALL)) return RepoRequestResult.TryLater
         val repo = try {
             gitHubClient.getRepositoryByName(name)
         } catch (e: GitHubRateLimitException) {
@@ -192,5 +197,6 @@ class CommunityService(
         const val MAX_ADD_ATTEMPTS = 3
         const val MIN_BODY = 5
         const val MAX_BODY = 1000
+        private const val ALL = "all"
     }
 }

@@ -207,7 +207,7 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
 
     @Test
     fun risingReturnsItems() {
-        given(risingService.rising(20)).willReturn(
+        given(risingService.rising(TrendService.MAX_LIMIT)).willReturn(
             RisingResponse(
                 from = LocalDate.parse("2026-11-28"),
                 to = LocalDate.parse("2026-11-29"),
@@ -220,6 +220,20 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
             jsonPath("$.items[0].fullName") { value("octocat/hello") }
             jsonPath("$.items[0].usualDaily") { value(12.5) }
             jsonPath("$.items[0].ratio") { value(24.0) }
+        }
+    }
+
+    @Test
+    fun risingIsCutFromOneSharedResult() {
+        val items = (1..3).map { RisingItem(it, "octocat/rising-$it", "https://github.com/octocat/rising-$it", 900, 300, 12.5, 24.0) }
+        given(risingService.rising(TrendService.MAX_LIMIT)).willReturn(
+            RisingResponse(from = LocalDate.parse("2026-11-28"), to = LocalDate.parse("2026-11-29"), items = items),
+        )
+
+        mockMvc.get("/trending/rising?limit=2").andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(2) }
+            jsonPath("$.items[1].fullName") { value("octocat/rising-2") }
         }
     }
 

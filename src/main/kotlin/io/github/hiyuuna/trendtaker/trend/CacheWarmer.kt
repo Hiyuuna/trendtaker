@@ -27,8 +27,8 @@ class CacheWarmer(
         // 웹 첫 화면: 일간, 별 증가순, 30개, 언어와 새 리포 필터 없음
         warm("trending") { trendController.trending(WEB_LIMIT, null, "day", "gained", null, false) }
         warm("streaks") { streakService.streaks() }
-        // 급상승 탭: 웹이 부르는 30개와 같은 키
-        warm("rising") { risingService.rising(WEB_LIMIT) }
+        // 급상승은 개수와 상관없이 최대로 계산한 결과 하나를 같이 쓴다.
+        warm("rising") { risingService.rising(TrendService.MAX_LIMIT) }
         // 주간 순위 계산도 캐시에 올려 둔다. 주인별, 토픽, 언어 트렌드가 이 계산을 같이 쓴다.
         warm("owners") { ownerRankService.weekly() }
     }

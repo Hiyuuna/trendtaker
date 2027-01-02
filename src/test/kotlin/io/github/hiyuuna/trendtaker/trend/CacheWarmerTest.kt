@@ -19,7 +19,7 @@ class CacheWarmerTest {
 
         verify(trendController, times(1)).trending(30, null, "day", "gained", null, false)
         verify(streakService, times(1)).streaks()
-        verify(risingService, times(1)).rising(30)
+        verify(risingService, times(1)).rising(TrendService.MAX_LIMIT)
         verify(ownerRankService, times(1)).weekly()
     }
 
@@ -31,7 +31,7 @@ class CacheWarmerTest {
         CacheWarmer(trendController, streakService, ownerRankService, risingService).onCollectFinished()
 
         verify(streakService, times(1)).streaks()
-        verify(risingService, times(1)).rising(30)
+        verify(risingService, times(1)).rising(TrendService.MAX_LIMIT)
         verify(ownerRankService, times(1)).weekly()
     }
 }

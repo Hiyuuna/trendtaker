@@ -55,8 +55,11 @@ class TrendController(
     fun owners(): OwnerRankResponse = ownerRankService.weekly()
 
     @GetMapping("/trending/rising")
-    fun rising(@RequestParam(defaultValue = "20") limit: Int): RisingResponse =
-        risingService.rising(limit.coerceIn(1, TrendService.MAX_LIMIT))
+    fun rising(@RequestParam(defaultValue = "20") limit: Int): RisingResponse {
+        // 개수마다 캐시하면 limit만 바꾼 요청이 이틀 치 스냅샷을 매번 다시 읽는다. 늘 최대로 계산해 두고 앞에서 잘라 준다.
+        val all = risingService.rising(TrendService.MAX_LIMIT)
+        return all.copy(items = all.items.take(limit.coerceIn(1, TrendService.MAX_LIMIT)))
+    }
 
     @GetMapping("/trending/streaks")
     fun streaks(): StreakResponse = streakService.streaks()

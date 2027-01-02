@@ -166,7 +166,7 @@ class TrendService(
      */
     @Cacheable(TrendCache.TOP_RANKS, key = "#to.toString() + '/' + #from.toString()")
     fun topRanks(to: LocalDate, from: LocalDate): Map<Long, Int> =
-        ranking(to, from, TrendSort.GAINED).top(MAX_LIMIT).withIndex().associate { (index, gain) -> gain.repoId to index + 1 }
+        ranking(to, from, TrendSort.GAINED, keep = false).top(MAX_LIMIT).withIndex().associate { (index, gain) -> gain.repoId to index + 1 }
 
     private fun standingAt(repoId: Long, to: LocalDate, from: LocalDate): Standing =
         rankTable(to, from)[repoId] ?: Standing(null, null)
@@ -196,13 +196,18 @@ class TrendService(
         sort: TrendSort,
         language: String? = null,
         newOnly: Boolean = false,
+        keep: Boolean = true,
     ): Ranking {
         val cache = trendCache.ranking() ?: return computeRanking(to, from, sort, language, newOnly)
         val key = RankingKey(to, from, sort, language?.lowercase(), newOnly)
         cache.get(key, Ranking::class.java)?.let { return it }
         // 기다리는 동안 다른 요청이 같은 순위를 채웠을 수 있어서, 차례가 오면 캐시를 다시 본다.
         // 잠금을 캐시 안쪽에 두면 503이 캐시 예외로 감싸여 500으로 나간다.
-        return oneAtATime { cache.get(key) { computeRanking(to, from, sort, language, newOnly) }!! }
+        return oneAtATime {
+            if (keep) cache.get(key) { computeRanking(to, from, sort, language, newOnly) }!!
+            // 30일 치를 이어서 물을 때마다 담으면, 몇 칸 없는 캐시에서 지금 쓰는 일간, 주간, 월간 순위가 밀려난다.
+            else cache.get(key, Ranking::class.java) ?: computeRanking(to, from, sort, language, newOnly)
+        }
     }
 
     /**

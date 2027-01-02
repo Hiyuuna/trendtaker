@@ -6,6 +6,7 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
+import java.time.LocalDate
 
 class CacheWarmerTest {
 
@@ -13,9 +14,10 @@ class CacheWarmerTest {
     private val streakService = mock(StreakService::class.java)
     private val ownerRankService = mock(OwnerRankService::class.java)
     private val risingService = mock(RisingService::class.java)
+    private val trendService = mock(TrendService::class.java)
 
     private fun warmer(onStartup: Boolean = true) =
-        CacheWarmer(trendController, streakService, ownerRankService, risingService, onStartup)
+        CacheWarmer(trendController, streakService, ownerRankService, risingService, trendService, onStartup)
 
     @Test
     fun firstPageAndStreaksAreComputedAfterCollection() {
@@ -51,6 +53,20 @@ class CacheWarmerTest {
     fun startupWarmUpCanBeTurnedOff() {
         warmer(onStartup = false).onStartup()
 
-        verifyNoInteractions(trendController, streakService, ownerRankService, risingService)
+        verifyNoInteractions(trendController, streakService, ownerRankService, risingService, trendService)
+    }
+
+    @Test
+    fun ranksForRepoPagesAreComputedAheadOfTheFirstVisitor() {
+        val day = LocalDate.parse("2099-01-03")
+        given(trendService.recentDayPairs(RepoDetailService.RANK_DAYS))
+            .willReturn(listOf(day.minusDays(1) to day.minusDays(2), day to day.minusDays(1)))
+        given(trendService.periodDays(TrendPeriod.WEEK)).willReturn(day to day.minusDays(7))
+
+        warmer().onCollectFinished()
+
+        verify(trendService, times(1)).topRanks(day, day.minusDays(1))
+        verify(trendService, times(1)).topRanks(day.minusDays(1), day.minusDays(2))
+        verify(trendService, times(1)).rankTable(day, day.minusDays(7))
     }
 }

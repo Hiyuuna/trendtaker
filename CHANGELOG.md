@@ -17,6 +17,7 @@
 - Rankings that are not cached are now computed one at a time. Each one reads thousands of repositories, so asking for several past days at once used to load all of them into memory together. A request that waits more than 10 seconds gets a 503.
 - `/status/untracked` is now computed once per collection. It used to read every stored repository with its topics on each request. Rising, topics, owners, languages and the repository catalog are also computed once when several requests arrive while the cache is empty.
 - A ranking request is turned away with a 503 right away when 15 others are already waiting, and a language that no repository uses returns an empty list without computing anything. The app now uses at most 50 request threads (was 200) and waits at most 10 seconds for a database connection (was 30).
+- The main rankings are computed when the app starts, not only after a collection, so the first visitors after a restart do not wait for them. This includes the 30 days of ranks that every repository page reads.
 - Cached rankings are limited by how many repositories they hold (10,000), not by how many responses. 500 responses of 100 repositories each could take about 43 MB.
 - A collection reads repositories 200 at a time instead of keeping all of them in memory until it ends. The search index and the repository catalog are also built in parts.
 - Sorting the monthly ranking by hot reads daily star counts 500 repositories at a time. It used to hold about 200,000 rows in memory for one request.

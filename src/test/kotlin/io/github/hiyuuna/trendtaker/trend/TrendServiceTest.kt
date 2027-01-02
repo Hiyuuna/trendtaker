@@ -500,6 +500,20 @@ class TrendServiceTest {
     }
 
     @Test
+    fun languageNoRepoUsesIsEmptyButKeepsThePeriod() {
+        snapshotRepository.deleteAllInBatch()
+        saveRepo(first, language = "Kotlin")
+        saveSnapshot(first, day1, 100)
+        saveSnapshot(first, day2, 150)
+
+        val result = trendService.trending(20, language = "no-such-language")
+
+        assertEquals(emptyList(), result.items)
+        assertEquals("no-such-language", result.language)
+        assertEquals(trendService.trending(20).to, result.to)
+    }
+
+    @Test
     fun previousRankIsCountedWithinTheSameLanguage() {
         snapshotRepository.deleteAllInBatch()
         saveRepo(first, language = "Kotlin")

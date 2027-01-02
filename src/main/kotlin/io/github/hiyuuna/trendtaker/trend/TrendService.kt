@@ -51,6 +51,12 @@ class TrendService(
         val from = baselineDay(to, period)
             ?: return TrendResponse(label, null, to, emptyList(), sort = sortLabel, language = language)
 
+        // 아무 리포도 쓰지 않는 언어는 결과가 비어 있을 수밖에 없다. 계산하게 두면 없는 이름을 바꿔 가며 묻는 것만으로
+        // 캐시를 계속 비껴가며 무거운 계산을 시킬 수 있다.
+        if (language != null && !isKnownLanguage(language)) {
+            return TrendResponse(label, from, to, emptyList(), sort = sortLabel, language = language)
+        }
+
         val current = ranking(to, from, sort, language, newOnly)
         val gains = current.top(limit.coerceIn(1, MAX_LIMIT))
         val previousFrom = baselineDay(from, period)
@@ -72,6 +78,9 @@ class TrendService(
         }
         return TrendResponse(label, from, to, items, previousFrom, sortLabel, current.watcherWeight, language)
     }
+
+    private fun isKnownLanguage(language: String): Boolean =
+        language.lowercase() in trendCache.languageNames { repoRepository.findLanguages().mapTo(HashSet()) { it.lowercase() } }
 
     /**
      * 구간 안에서 처음 수집한 리포가 며칠 치 증가인지(리포 ID -> 일수). 화면이 "4일 치"처럼 같이 보여 주게 한다.

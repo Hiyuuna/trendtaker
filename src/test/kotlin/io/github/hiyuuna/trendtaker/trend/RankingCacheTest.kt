@@ -32,4 +32,18 @@ class RankingCacheTest {
         repeat(2) { cache.get("key") { computed++; "value" } }
         assertEquals(2, computed)
     }
+
+    @Test
+    fun languageNamesAreReadOnceUntilEvicted() {
+        val trendCache = TrendCache(CaffeineCacheManager())
+        var read = 0
+        val load = { read++; setOf("kotlin") }
+
+        repeat(3) { assertEquals(setOf("kotlin"), trendCache.languageNames(load)) }
+        assertEquals(1, read)
+
+        trendCache.evictAll()
+        trendCache.languageNames(load)
+        assertEquals(2, read)
+    }
 }

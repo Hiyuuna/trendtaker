@@ -74,4 +74,13 @@ class RankingConcurrencyTest {
         // 그날 순위와 비교용 전날 순위, 두 번뿐이다.
         assertEquals(2, computed.get())
     }
+
+    @Test
+    fun unknownLanguagesAreNotComputed() {
+        val service = TrendService(snapshots, repos, strategies, TrendCache(CaffeineCacheManager()), store, completeDay)
+
+        repeat(5) { service.trending(10, LocalDate.parse("2099-01-31"), language = "made-up-$it") }
+
+        assertEquals(0, computed.get())
+    }
 }

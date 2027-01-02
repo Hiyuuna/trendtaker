@@ -8,6 +8,7 @@ import org.springframework.cache.caffeine.CaffeineCacheManager
 import org.springframework.context.annotation.Configuration
 import org.springframework.stereotype.Component
 import java.time.Duration
+import java.util.concurrent.Callable
 
 @Configuration
 @EnableCaching
@@ -27,6 +28,10 @@ class TrendCache(private val cacheManager: CacheManager) {
 
     /** 캐시 매니저에 이 캐시가 없으면 null이고, 그때는 매번 계산한다. */
     fun ranking(): Cache? = cacheManager.getCache(RANKING)
+
+    /** 리포에 실제로 쓰인 언어 이름(소문자). 수집이 끝나 캐시가 비워진 뒤 한 번만 읽는다. */
+    fun languageNames(load: () -> Set<String>): Set<String> =
+        cacheManager.getCache(LANGUAGE_NAMES)?.get(LANGUAGE_NAMES, Callable { load() }) ?: load()
 
     fun evictAll() {
         cacheManager.cacheNames.forEach { cacheManager.getCache(it)?.clear() }
@@ -51,6 +56,7 @@ class TrendCache(private val cacheManager: CacheManager) {
         const val CATALOG = "repoCatalog"
         const val RANK_TABLE = "rankTable"
         const val UNTRACKED = "untracked"
+        const val LANGUAGE_NAMES = "languageNames"
         const val RANKING = "ranking"
         const val RANKING_MAX = 16L
     }

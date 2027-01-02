@@ -181,13 +181,17 @@ function rankChange(item: TrendItem, compared: boolean) {
 
 // 보조 정보는 실패하면 5초, 15초 뒤에 다시 불러온다.
 const RETRY_DELAYS_MS = [5_000, 15_000]
+// 순위표는 화면의 본문이라 조금 더 빨리, 한 번만 다시 불러온다. 서버는 순위 계산이 밀리면 503으로 바로 돌려보낸다.
+const TABLE_RETRY_MS = [3_000]
 
 function withRetry<T>(load: () => Promise<T>, delays: number[] = RETRY_DELAYS_MS): Promise<T> {
   return load().catch((error: unknown) => {
     const [wait, ...rest] = delays
     if (wait === undefined) throw error
+    // 모두가 똑같이 5초 뒤에 다시 물으면 서버가 숨을 돌리는 순간 또 몰린다. 최대 절반까지 무작위로 늦춰 흩어 놓는다.
+    const spread = wait * (1 + Math.random() / 2)
     return new Promise<T>((resolve, reject) => {
-      setTimeout(() => withRetry(load, rest).then(resolve, reject), wait)
+      setTimeout(() => withRetry(load, rest).then(resolve, reject), spread)
     })
   })
 }
@@ -286,10 +290,10 @@ function App() {
     const key = `${view}:${sort}:${language}:${newOnly}`
     const load =
       view === 'rising'
-        ? fetchRising().then((result) => {
+        ? withRetry(fetchRising, TABLE_RETRY_MS).then((result) => {
             if (!cancelled) setRising(result)
           })
-        : fetchTrending(view, sort, language, 30, newOnly).then((result) => {
+        : withRetry(() => fetchTrending(view, sort, language, 30, newOnly), TABLE_RETRY_MS).then((result) => {
             if (!cancelled) setTrend(result)
           })
     load

@@ -124,10 +124,36 @@ class CompleteDayTest {
     }
 
     @Test
-    fun interruptedRunDoesNotHideTheDayForever() {
-        // 수집 도중 서버가 꺼지면 그 기록은 시작할 때 실패로 닫힌다. 실패로 닫힌 날은 숨기지 않는다.
-        collectRunRepository.save(CollectRun(startedAt = todayStart, status = CollectStatus.FAILED, finishedAt = todayStart.plusSeconds(60)))
+    fun cutOffDayDoesNotHoldBackTheNextDay() {
+        // 오늘 수집이 끊긴 채 끝나도, 다음 날 수집이 끝나면 그날이 보인다.
+        collectRunRepository.save(CollectRun(startedAt = todayStart, status = CollectStatus.FAILED))
+        val tomorrow = today.plusDays(1)
+        saveStars(steady, tomorrow, 2500)
+        saveStars(young, tomorrow, 140)
+        collectRunRepository.save(CollectRun(startedAt = todayStart.plusSeconds(86_400), status = CollectStatus.SUCCEEDED))
 
+        assertEquals(tomorrow, completeDay.latest())
+    }
+
+    @Test
+    fun dayWhoseCollectionWasCutOffIsSkippedUntilItIsCollectedAgain() {
+        // 수집 도중 서버가 꺼져 실패로 닫혔다. young만 찍힌 오늘로 순위를 내면 안 된다.
+        collectRunRepository.save(CollectRun(startedAt = todayStart, status = CollectStatus.FAILED, finishedAt = todayStart.plusSeconds(60)))
+        assertEquals(day2, completeDay.latest())
+
+        // 재수집이 도는 동안에도 어제를 보여 주고, 끝나면 오늘이 보인다.
+        val retry = collectRunRepository.save(CollectRun(startedAt = todayStart.plusSeconds(3600)))
+        assertEquals(day2, completeDay.latest())
+        retry.status = CollectStatus.SUCCEEDED
+        collectRunRepository.save(retry)
         assertEquals(today, completeDay.latest())
+    }
+
+    @Test
+    fun severalFailedDaysInARowAreAllSkipped() {
+        collectRunRepository.save(CollectRun(startedAt = todayStart.minusSeconds(86_400), status = CollectStatus.FAILED))
+        collectRunRepository.save(CollectRun(startedAt = todayStart, status = CollectStatus.FAILED))
+
+        assertEquals(day1, completeDay.latest())
     }
 }

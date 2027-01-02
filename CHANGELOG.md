@@ -35,6 +35,10 @@
 - An alert is sent to Slack when the daily AI summaries or the weekly AI report could not be written after every retry, at most once a day for each. Before, the failure was only in the log and the page just showed numbers.
 - The watchdog alerts when no finished backup file is newer than 26 hours. A failed backup already sent an alert, but one that never started or was killed did not.
 
+### Fixes
+
+- A day whose collection was cut off is no longer shown. After a restart in the middle of a collection, the ranking used to be computed from the few repositories collected so far. The previous day stays until the collection finishes.
+
 ## v0.9.0 (2026-12-27)
 
 ### Features

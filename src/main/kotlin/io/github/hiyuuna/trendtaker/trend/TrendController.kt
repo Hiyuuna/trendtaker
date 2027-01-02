@@ -43,7 +43,8 @@ class TrendController(
 
     @GetMapping("/trending/languages")
     fun languages(@RequestParam(defaultValue = "12") limit: Int): List<LanguageCount> =
-        trendService.languages(limit.coerceIn(1, MAX_LANGUAGES))
+        // 급상승과 같은 이유로 늘 최대로 세어 두고 앞에서 잘라 준다.
+        trendService.languages(MAX_LANGUAGES).take(limit.coerceIn(1, MAX_LANGUAGES))
 
     @GetMapping("/trending/languages/weekly")
     fun languageTrend(): LanguageTrendResponse = languageTrendService.weekly()
@@ -65,6 +66,6 @@ class TrendController(
     fun streaks(): StreakResponse = streakService.streaks()
 
     companion object {
-        private const val MAX_LANGUAGES = 50
+        const val MAX_LANGUAGES = 50
     }
 }

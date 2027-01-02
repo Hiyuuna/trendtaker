@@ -13,7 +13,8 @@ class PickController(private val dailyPickService: DailyPickService) {
     fun picks(@RequestParam(defaultValue = "30") limit: Int): List<PickItem> {
         val capped = limit.coerceIn(1, DailyPickService.MAX_LIMIT)
         val now = Instant.now()
-        return dailyPickService.recent(capped + DailyPickService.SLOTS - 1)
+        // 개수마다 캐시하면 limit만 바꾼 요청이 리포마다 스냅샷을 다시 찾는다. 늘 최대로 읽어 둔 목록 하나를 잘라 준다.
+        return dailyPickService.recent(DailyPickService.MAX_READ)
             .filter { it.visibleFrom == null || !it.visibleFrom.isAfter(now) }
             .take(capped)
     }

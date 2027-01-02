@@ -96,12 +96,12 @@ class DailyPickService(
     @Cacheable(TrendCache.PICKS, sync = true)
     fun recent(limit: Int): List<PickItem> {
         // 아직 공개 전인 몫까지 담아 두고, 보일지는 요청 시각에 컨트롤러가 거른다. 그래서 그만큼 더 읽는다.
-        val picks = pickRepository.findAllByOrderByPickedOnDescSlotDesc(PageRequest.of(0, limit.coerceIn(1, MAX_LIMIT + SLOTS - 1)))
+        val picks = pickRepository.findAllByOrderByPickedOnDescSlotDesc(PageRequest.of(0, limit.coerceIn(1, MAX_READ)))
         val repos = repoRepository.findAllById(picks.map { it.repoId }).associateBy { it.id }
         return picks.mapNotNull { pick ->
             val repo = repos[pick.repoId] ?: return@mapNotNull null
             PickItem(
-                pick.pickedOn, repo.fullName, repo.description, pick.descriptionKo, repo.language, repo.topics, repo.createdAt,
+                pick.pickedOn, repo.fullName, repo.description, pick.descriptionKo, repo.language, repo.topics.toList(), repo.createdAt,
                 pick.source.name.lowercase(), pick.sourceRank, pick.stars, pick.gained,
                 pick.usualDaily, pick.ratio, pick.gained7d,
                 pick.forksGained, pick.forksGained7d, pick.openPrs, pick.openIssues, pick.sponsors,
@@ -208,6 +208,8 @@ class DailyPickService(
 
         /** 하루에 고르는 오늘의 리포 수. */
         const val SLOTS = 3
+        // 아직 공개 전인 몫이 앞에 있어도 MAX_LIMIT개를 채울 수 있는 만큼.
+        const val MAX_READ = MAX_LIMIT + SLOTS - 1
 
         /** 몫 사이 공개 간격. 수집 직후 첫 몫을 열고, 6시간마다 다음 몫을 연다. */
         val SLOT_GAP: Duration = Duration.ofHours(6)

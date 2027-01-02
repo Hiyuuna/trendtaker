@@ -189,12 +189,24 @@ class TrendControllerTest(@Autowired val mockMvc: MockMvc) {
 
     @Test
     fun languagesReturnsCounts() {
-        given(trendService.languages(12)).willReturn(listOf(LanguageCount("Python", 2)))
+        given(trendService.languages(TrendController.MAX_LANGUAGES)).willReturn(listOf(LanguageCount("Python", 2)))
 
         mockMvc.get("/trending/languages").andExpect {
             status { isOk() }
             jsonPath("$[0].language") { value("Python") }
             jsonPath("$[0].count") { value(2) }
+        }
+    }
+
+    @Test
+    fun languagesAreCutFromOneSharedResult() {
+        given(trendService.languages(TrendController.MAX_LANGUAGES))
+            .willReturn(listOf(LanguageCount("Python", 3), LanguageCount("Go", 2), LanguageCount("Rust", 1)))
+
+        mockMvc.get("/trending/languages?limit=2").andExpect {
+            status { isOk() }
+            jsonPath("$.length()") { value(2) }
+            jsonPath("$[1].language") { value("Go") }
         }
     }
 

@@ -29,7 +29,7 @@ class PickControllerTest(@Autowired val mockMvc: MockMvc) {
     @Test
     fun slotNotYetOpenIsHidden() {
         val now = Instant.now()
-        given(dailyPickService.recent(DailyPickService.SLOTS)).willReturn(
+        given(dailyPickService.recent(DailyPickService.MAX_READ)).willReturn(
             listOf(
                 item("octocat/later", 2, now.plus(Duration.ofHours(3))),
                 item("octocat/open", 1, now.minus(Duration.ofHours(3))),
@@ -46,23 +46,24 @@ class PickControllerTest(@Autowired val mockMvc: MockMvc) {
 
     @Test
     fun limitIsCappedBeforeCachedCall() {
-        given(dailyPickService.recent(DailyPickService.MAX_LIMIT + DailyPickService.SLOTS - 1)).willReturn(emptyList())
+        given(dailyPickService.recent(DailyPickService.MAX_READ)).willReturn(emptyList())
 
         mockMvc.get("/picks?limit=9999").andExpect {
             status { isOk() }
             jsonPath("$") { isEmpty() }
         }
-        verify(dailyPickService).recent(DailyPickService.MAX_LIMIT + DailyPickService.SLOTS - 1)
+        verify(dailyPickService).recent(DailyPickService.MAX_READ)
     }
 
     @Test
     fun negativeLimitBecomesOne() {
-        given(dailyPickService.recent(DailyPickService.SLOTS)).willReturn(emptyList())
+        val opened = Instant.now().minus(Duration.ofHours(3))
+        given(dailyPickService.recent(DailyPickService.MAX_READ))
+            .willReturn(listOf(item("octocat/one", 2, opened), item("octocat/two", 1, opened)))
 
         mockMvc.get("/picks?limit=-5").andExpect {
             status { isOk() }
-            jsonPath("$") { isEmpty() }
+            jsonPath("$.length()") { value(1) }
         }
-        verify(dailyPickService).recent(DailyPickService.SLOTS)
     }
 }

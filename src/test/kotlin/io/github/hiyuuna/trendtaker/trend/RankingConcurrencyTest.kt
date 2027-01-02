@@ -124,4 +124,33 @@ class RankingConcurrencyTest {
 
         assertEquals(0, computed.get())
     }
+
+    @Test
+    fun sameRankingTakesOnePlaceInTheQueue() {
+        holdFirst = true
+        val service = TrendService(snapshots, repos, strategies, TrendCache(CaffeineCacheManager()), store, completeDay)
+        val day = LocalDate.parse("2099-12-31")
+        val started = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(TrendService.MAX_WAITING * 3)
+        try {
+            val first = pool.submit { service.trending(10, day) }
+            // 첫 계산이 붙잡힌 동안, 줄 길이의 두 배가 넘는 요청이 모두 같은 다른 날짜를 묻는다.
+            val jobs = List(TrendService.MAX_WAITING * 2) {
+                pool.submit {
+                    started.await()
+                    service.trending(10, day.minusDays(10))
+                }
+            }
+            started.countDown()
+            Thread.sleep(300)
+            gate.countDown()
+            // 503으로 밀려난 요청이 있으면 get이 예외를 던진다.
+            (jobs + first).forEach { it.get(20, TimeUnit.SECONDS) }
+        } finally {
+            gate.countDown()
+            pool.shutdownNow()
+        }
+
+        assertEquals(4, computed.get())
+    }
 }

@@ -12,7 +12,11 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.locks.ReentrantLock
 
 /** 순위 후보를 거를 때 쓰는 리포 정보. */
@@ -33,6 +37,9 @@ class TrendService(
     // 지난 날짜 여러 개를 동시에 물으면 같은 양이 요청 수만큼 메모리에 겹쳐 올라간다.
     // 온 순서대로 차례를 준다. 리포 상세 하나가 30일 치를 이어서 물어도 다른 요청이 사이에 들어간다.
     private val computing = ReentrantLock(true)
+
+    // 지금 계산 중이거나 줄을 선 순위. 같은 순위를 묻는 요청은 줄을 따로 서지 않고 이 결과를 함께 받는다.
+    private val inFlight = ConcurrentHashMap<RankingKey, CompletableFuture<Ranking>>()
 
     init {
         val missing = TrendSort.entries - strategies.keys
@@ -203,7 +210,7 @@ class TrendService(
         cache.get(key, Ranking::class.java)?.let { return it }
         // 기다리는 동안 다른 요청이 같은 순위를 채웠을 수 있어서, 차례가 오면 캐시를 다시 본다.
         // 잠금을 캐시 안쪽에 두면 503이 캐시 예외로 감싸여 500으로 나간다.
-        return oneAtATime {
+        return shared(key) {
             if (keep) cache.get(key) { computeRanking(to, from, sort, language, newOnly) }!!
             // 30일 치를 이어서 물을 때마다 담으면, 몇 칸 없는 캐시에서 지금 쓰는 일간, 주간, 월간 순위가 밀려난다.
             else cache.get(key, Ranking::class.java) ?: computeRanking(to, from, sort, language, newOnly)
@@ -211,12 +218,43 @@ class TrendService(
     }
 
     /**
+     * 같은 순위를 동시에 물으면 먼저 온 요청 하나만 줄을 서고 나머지는 그 결과를 기다린다. 따로 줄을 서면
+     * 같은 질문끼리 줄을 다 채워서 다른 화면의 요청이 503으로 밀려난다.
+     * 실패도 함께 받는다. Caffeine의 잠금(sync)에 맡기면 실패한 뒤 기다리던 요청이 한 명씩 차례로 다시 시도해서,
+     * 뒤쪽 요청은 1분 넘게 묶인다.
+     */
+    private fun shared(key: RankingKey, compute: () -> Ranking): Ranking {
+        val mine = CompletableFuture<Ranking>()
+        val earlier = inFlight.putIfAbsent(key, mine)
+        if (earlier != null) {
+            return try {
+                earlier.get(SHARE_WAIT_SECONDS, TimeUnit.SECONDS)
+            } catch (e: ExecutionException) {
+                throw e.cause ?: e
+            } catch (e: TimeoutException) {
+                throw busy()
+            }
+        }
+        return try {
+            oneAtATime(compute).also { mine.complete(it) }
+        } catch (e: Throwable) {
+            mine.completeExceptionally(e)
+            throw e
+        } finally {
+            inFlight.remove(key, mine)
+        }
+    }
+
+    private fun busy() =
+        ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "too many rankings are being computed, try again shortly")
+
+    /**
      * 차례가 오래 오지 않으면 503으로 돌려보낸다. 끝없이 기다리면 요청 스레드가 다 묶여 다른 화면까지 멈춘다.
      * 같은 이유로 이미 줄이 길면 기다리지 않고 바로 돌려보낸다. 기다리는 요청도 스레드를 하나씩 잡고 있다.
      */
     private fun oneAtATime(compute: () -> Ranking): Ranking {
         if (computing.queueLength >= MAX_WAITING || !computing.tryLock(COMPUTE_WAIT_SECONDS, TimeUnit.SECONDS)) {
-            throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "too many rankings are being computed, try again shortly")
+            throw busy()
         }
         return try {
             compute()
@@ -368,6 +406,8 @@ class TrendService(
 
     companion object {
         private const val COMPUTE_WAIT_SECONDS = 10L
+        // 줄에서 기다리는 시간에 계산하는 시간을 더한 값.
+        private const val SHARE_WAIT_SECONDS = 20L
         // 요청 스레드(server.tomcat.threads.max)의 3분의 1보다 적게 둬서, 줄이 꽉 차도 다른 화면은 뜨게 한다.
         const val MAX_WAITING = 15
         const val MAX_LIMIT = 100

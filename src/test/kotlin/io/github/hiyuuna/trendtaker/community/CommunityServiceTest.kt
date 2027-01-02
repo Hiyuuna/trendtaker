@@ -122,4 +122,11 @@ class CommunityServiceTest {
         val saved = jdbc.queryForObject("SELECT body FROM feedback WHERE body LIKE '첫 줄%'", String::class.java)
         assertEquals("첫 줄[2J\n둘째 줄 끝", saved)
     }
+
+    @Test
+    fun gitHubTroubleAsksToTryLaterInsteadOfFailing() {
+        given(gitHubClient.getRepositoryByName("octo/unlucky")).willThrow(IllegalStateException("GitHub is down"))
+
+        assertEquals(RepoRequestResult.TryLater, service.requestRepo("octo/unlucky", "10.8.3.1", now))
+    }
 }

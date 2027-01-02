@@ -123,6 +123,10 @@ class CommunityService(
             gitHubClient.getRepositoryByName(name)
         } catch (e: GitHubRateLimitException) {
             return RepoRequestResult.TryLater
+        } catch (e: Exception) {
+            // GitHub 장애, 시간 초과, 만료된 토큰. 제보한 사람이 고칠 수 있는 일이 아니라서 나중에 다시 하라고 알린다.
+            log.warn("checking requested repo on GitHub failed: {}", e.javaClass.simpleName)
+            return RepoRequestResult.TryLater
         } ?: return RepoRequestResult.NotFound
         if (repoRepository.existsById(repo.id)) return RepoRequestResult.AlreadyTracked
         jdbc.update(

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.cache.caffeine.CaffeineCache
 import org.springframework.cache.caffeine.CaffeineCacheManager
 import org.springframework.cache.support.NoOpCacheManager
+import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -63,5 +64,19 @@ class RankingCacheTest {
         // 100개짜리 응답 500개를 넣어도 담긴 리포 수는 정한 만큼을 넘지 않는다.
         val held = cache.nativeCache.asMap().values.sumOf { (it as TrendResponse).items.size }
         assertTrue(held in 1..TrendCache.TRENDING_MAX_ITEMS.toInt())
+    }
+
+    @Test
+    fun repoFiltersAreReadOnceUntilEvicted() {
+        val trendCache = TrendCache(CaffeineCacheManager())
+        var read = 0
+        val load = { read++; mapOf(1L to RepoFilter("Kotlin", Instant.EPOCH, null)) }
+
+        repeat(3) { assertEquals("Kotlin", trendCache.repoFilters(load).getValue(1L).language) }
+        assertEquals(1, read)
+
+        trendCache.evictAll()
+        trendCache.repoFilters(load)
+        assertEquals(2, read)
     }
 }

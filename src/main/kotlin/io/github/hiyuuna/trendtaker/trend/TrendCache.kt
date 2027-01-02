@@ -44,6 +44,13 @@ class TrendCache(private val cacheManager: CacheManager) {
     fun languageNames(load: () -> Set<String>): Set<String> =
         cacheManager.getCache(LANGUAGE_NAMES)?.get(LANGUAGE_NAMES, Callable { load() }) ?: load()
 
+    /**
+     * 순위 후보를 거를 때 쓰는 리포별 값. 순위를 하나 계산할 때마다 리포 수천 개를 다시 읽던 것을 수집 한 번에 한 번만 읽는다.
+     * 어느 기간, 정렬, 언어를 물어도 같은 값을 쓴다.
+     */
+    fun repoFilters(load: () -> Map<Long, RepoFilter>): Map<Long, RepoFilter> =
+        cacheManager.getCache(REPO_FILTERS)?.get(REPO_FILTERS, Callable { load() }) ?: load()
+
     fun evictAll() {
         cacheManager.cacheNames.forEach { cacheManager.getCache(it)?.clear() }
     }
@@ -71,6 +78,7 @@ class TrendCache(private val cacheManager: CacheManager) {
         const val LANGUAGE_NAMES = "languageNames"
         const val DAY_STATS = "dayStats"
         const val DAY_COUNTS = "dayCounts"
+        const val REPO_FILTERS = "repoFilters"
         const val RANKING = "ranking"
         const val RANKING_MAX = 16L
         const val TRENDING_MAX_ITEMS = 10_000L

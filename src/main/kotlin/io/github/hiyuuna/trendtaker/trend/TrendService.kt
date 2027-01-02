@@ -8,11 +8,15 @@ import org.springframework.cache.annotation.Cacheable
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
+
+/** 순위 후보를 거를 때 쓰는 리포 정보. */
+class RepoFilter(val language: String?, val createdAt: Instant, val pushedAt: Instant?)
 
 @Service
 class TrendService(
@@ -300,7 +304,9 @@ class TrendService(
         val cutoff = to.minusDays(PUSH_WINDOW_DAYS).atStartOfDay().toInstant(ZoneOffset.UTC)
         // 신생 리포: 기준일로부터 NEW_REPO_DAYS 안에 만들어진 리포만 남긴다.
         val createdCutoff = to.minusDays(NEW_REPO_DAYS).atStartOfDay().toInstant(ZoneOffset.UTC)
-        val repos = repoRepository.findFilterRows(gains.map { it.repoId }).associateBy { it.id }
+        val repos = trendCache.repoFilters {
+            repoRepository.findAllFilterRows().associate { it.id to RepoFilter(it.language, it.createdAt, it.pushedAt) }
+        }
         return gains.filter { gain ->
             val repo = repos[gain.repoId]
             val pushed = repo?.pushedAt?.let { it >= cutoff } ?: true

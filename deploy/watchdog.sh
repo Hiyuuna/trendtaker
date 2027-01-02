@@ -7,6 +7,9 @@ APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 STATE_DIR=${STATE_DIR:-/var/lib/trendtaker-watchdog}
 DISK_LIMIT=${DISK_LIMIT:-85}
 STATUS_URL=${STATUS_URL:-http://localhost:8080/status}
+# DB를 거치지 않는 정적 파일. 이것까지 응답이 없으면 DB가 아니라 앱이 멈춘 것이다.
+ALIVE_URL=${ALIVE_URL:-http://localhost:8080/favicon.svg}
+DEPLOY_LOCK=${DEPLOY_LOCK:-/tmp/trendtaker-deploy.lock}
 BACKUP_DIR=${BACKUP_DIR:-/var/backups/trendtaker}
 BACKUP_MAX_HOURS=${BACKUP_MAX_HOURS:-26}
 # 메모리 기준. 여유 메모리(MB), 스왑 사용률(%), 스왑에서 읽어 오는 속도(초당 쪽 수, 한 쪽은 4KB).
@@ -50,6 +53,29 @@ down=0
 [[ -z "$status" ]] && down=1
 # 배포 중 재시작은 1분 안에 끝나므로, 두 번 연속(약 20분) 응답이 없을 때만 알린다.
 check down "$down" 2 "앱 응답 없음: /status가 20분 넘게 응답하지 않음" "앱 응답 복구"
+
+# 컨테이너는 떠 있는데 앱이 멈추면 Docker의 재시작 정책이 살리지 못한다. 20분째 정적 파일도 못 주면 한 번만 다시 켠다.
+# DB만 멈췄을 때는 다시 켜지 않는다. 앱은 메모리에 둔 순위로 화면을 계속 보여 주는데, 다시 켜면 그것까지 사라진다.
+restart_app() {
+    # 배포 중이면 배포 스크립트가 응답 확인과 되돌리기를 하므로 끼어들지 않는다.
+    exec 8> "$DEPLOY_LOCK"
+    flock -n 8 || { log "deploy running, restart skipped"; return 1; }
+    log "app is not answering, restarting"
+    if timeout 120 docker compose -f "$APP_DIR/compose.prod.yaml" restart app > /dev/null 2>&1; then
+        notify_alert "멈춘 앱을 다시 켰음"
+    else
+        notify_alert "멈춘 앱을 다시 켜지 못함"
+    fi
+    flock -u 8
+}
+if (( down )) && ! curl -fsS -m 10 -o /dev/null "$ALIVE_URL" 2> /dev/null; then
+    hung=1
+    [[ -f "$STATE_DIR/hung" ]] && hung=$(( $(cat "$STATE_DIR/hung") + 1 ))
+    if (( hung == 2 )) && ! restart_app; then hung=1; fi
+    echo "$hung" > "$STATE_DIR/hung"
+else
+    rm -f "$STATE_DIR/hung"
+fi
 
 stale=0
 if (( ! down )) && grep -q '"stale":true' <<< "$status"; then

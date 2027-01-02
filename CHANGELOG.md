@@ -25,6 +25,7 @@
 - Collected repositories are saved 50 at a time in one transaction. Search results are saved one page at a time. Collecting 1,500 repositories went from 3,032 commits to 64. If one of them cannot be saved, only that one is recorded as failed.
 - The number of open connections to the app is limited to 400. Database reads stop after one minute, and a connection that does not answer is closed after five.
 - `/trending/languages` and `/picks` now share one result for every `limit`.
+- If the app stops answering even for static files for 20 minutes, the watchdog restarts it once. It does not restart the app when only the database is down, because cached rankings keep working.
 - Repository names are now indexed. Opening a repository, its history or insights, and the saved list used to scan the whole table.
 - `/repos/{owner}/{name}/insights`, `/status/days` and `/trending/rising` now share one result per collection. Insights used to read two full days of snapshots for every repository.
 - Search suggestions use about a quarter of the memory they did (46 MB to 11 MB with 10,000 generated names).

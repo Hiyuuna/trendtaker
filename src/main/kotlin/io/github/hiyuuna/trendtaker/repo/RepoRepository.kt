@@ -38,6 +38,13 @@ interface RepoRepository : JpaRepository<Repo, Long> {
     @Query("select r.id as id, r.firstSeenAt as firstSeenAt, r.goneAt as goneAt from Repo r")
     fun findTrackingRows(): List<RepoTrackingRow>
 
+    // GitHub에서 사라진 리포는 검색에 내보내지 않는다. 눌러도 없는 페이지로 간다.
+    @Query("select r.id from Repo r where r.archived = false and r.goneAt is null order by r.id")
+    fun findSearchableIds(): List<Long>
+
+    @Query("select r.id from Repo r where r.goneAt is null order by r.id")
+    fun findPresentIds(): List<Long>
+
     @Query("select distinct r.language from Repo r where r.language is not null")
     fun findLanguages(): List<String>
 }

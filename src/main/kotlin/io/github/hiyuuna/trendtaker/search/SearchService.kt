@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
+import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
 
 @Service
@@ -28,28 +29,33 @@ class SearchService(
     private var dictionary: Set<String> = emptySet()
 
     // 예약 수집과 수동 수집 모두 끝나면 색인을 다시 만든다. 예전에는 예약 수집 쪽에서만 불렀다.
+    // 색인이 없는 동안 검색은 빈 결과를 준다. 그래서 캐시 채우기(CacheWarmer, 10)보다 먼저 만든다.
     @EventListener(ApplicationReadyEvent::class, CollectFinishedEvent::class)
+    @Order(5)
     fun refresh() {
         try {
             val stats = trendService.latestStats()
             // GitHub에서 사라진 리포는 검색에 내보내지 않는다. 눌러도 없는 페이지로 간다.
-            val repos = repoRepository.findAll().filter { !it.archived && it.goneAt == null }
+            val ids = repoRepository.findSearchableIds()
             // 가장 최근 수집일에 찍히지 않은 리포(쉬는 리포, 그날 실패한 리포)는 stats에 없다.
             // 별 수를 0으로 두면 검색 결과에 별 0개로 보이고 자동완성에서도 맨 뒤로 밀려서, 마지막으로 찍힌 별 수를 쓴다.
             // 오늘 증가는 오늘 찍힌 리포만 알 수 있으므로 그대로 0이다.
-            val lastStars = trendService.lastKnownStars(repos.map { it.id }.filter { it !in stats })
-            val docs = repos.map { repo ->
-                val stat = stats[repo.id]
-                SearchDoc(
-                    id = repo.id,
-                    fullName = repo.fullName,
-                    htmlUrl = repo.htmlUrl,
-                    description = repo.description,
-                    language = repo.language,
-                    topics = repo.topics,
-                    stars = stat?.stars ?: lastStars[repo.id] ?: 0,
-                    gained = stat?.gained ?: 0,
-                )
+            val lastStars = trendService.lastKnownStars(ids.filter { it !in stats })
+            // 전체 리포 엔티티를 한꺼번에 올리지 않게 나눠 읽고, 색인에 넣을 값만 남긴다.
+            val docs = ids.chunked(READ_CHUNK).flatMap { chunk ->
+                repoRepository.findAllById(chunk).map { repo ->
+                    val stat = stats[repo.id]
+                    SearchDoc(
+                        id = repo.id,
+                        fullName = repo.fullName,
+                        htmlUrl = repo.htmlUrl,
+                        description = repo.description,
+                        language = repo.language,
+                        topics = repo.topics.toList(),
+                        stars = stat?.stars ?: lastStars[repo.id] ?: 0,
+                        gained = stat?.gained ?: 0,
+                    )
+                }
             }
             searchIndex.rebuild(docs)
             suggestions = Trie().apply {
@@ -80,5 +86,6 @@ class SearchService(
         const val MAX_LIMIT = 100
         const val MAX_SUGGESTIONS = 10
         private const val DID_YOU_MEAN = 3
+        private const val READ_CHUNK = 500
     }
 }

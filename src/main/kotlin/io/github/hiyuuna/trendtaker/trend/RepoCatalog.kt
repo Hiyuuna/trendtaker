@@ -20,6 +20,12 @@ class RepoCatalog(private val repoRepository: RepoRepository) {
     @Cacheable(TrendCache.CATALOG, sync = true)
     fun entries(): List<CatalogEntry> =
         // GitHub에서 사라진 리포를 비슷한 리포나 미러로 추천하면 없는 페이지로 보내게 된다.
-        repoRepository.findAll().filter { it.goneAt == null }
-            .map { CatalogEntry(it.id, it.fullName, it.description, it.topics.toSet()) }
+        // 전체 리포 엔티티를 한꺼번에 올리지 않게 나눠 읽는다.
+        repoRepository.findPresentIds().chunked(READ_CHUNK).flatMap { ids ->
+            repoRepository.findAllById(ids).map { CatalogEntry(it.id, it.fullName, it.description, it.topics.toSet()) }
+        }
+
+    companion object {
+        private const val READ_CHUNK = 500
+    }
 }

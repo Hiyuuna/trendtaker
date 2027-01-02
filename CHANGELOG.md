@@ -13,41 +13,26 @@
 
 ### Improvements
 
-- Earlier picks are now shown eight at a time with page buttons, instead of all of them in one long list.
-- Rankings that are not cached are now computed one at a time. Each one reads thousands of repositories, so asking for several past days at once used to load all of them into memory together. A request that waits more than 10 seconds gets a 503.
-- `/status/untracked` is now computed once per collection. It used to read every stored repository with its topics on each request. Rising, topics, owners, languages and the repository catalog are also computed once when several requests arrive while the cache is empty.
-- A ranking request is turned away with a 503 right away when 15 others are already waiting, and a language that no repository uses returns an empty list without computing anything. The app now uses at most 50 request threads (was 200) and waits at most 10 seconds for a database connection (was 30).
-- Requests for the same ranking that arrive together now share one computation. The language and dates used to filter candidates are read once per collection, not again for every ranking. With 10,000 generated repositories and 100 clients at once right after a restart, the slowest 1% of requests went from 21.7 to 2.2 seconds.
-- The main rankings are computed when the app starts, not only after a collection, so the first visitors after a restart do not wait for them. This includes the 30 days of ranks that every repository page reads.
-- Starting the app takes about 13% less CPU, because class metadata no longer triggers full garbage collections early.
-- Cached rankings are limited by how many repositories they hold (10,000), not by how many responses. 500 responses of 100 repositories each could take about 43 MB.
-- A collection reads repositories 200 at a time instead of keeping all of them in memory until it ends. The search index and the repository catalog are also built in parts.
-- Sorting the monthly ranking by hot reads daily star counts 500 repositories at a time. It used to hold about 200,000 rows in memory for one request.
-- Collected repositories are saved 50 at a time in one transaction. Search results are saved one page at a time. Collecting 1,500 repositories went from 3,032 commits to 64. If one of them cannot be saved, only that one is recorded as failed.
-- The number of open connections to the app is limited to 400. Database reads stop after one minute, and a connection that does not answer is closed after five.
-- `/trending/languages` and `/picks` now share one result for every `limit`.
-- If the app stops answering even for static files for 20 minutes, the watchdog restarts it once. It does not restart the app when only the database is down, because cached rankings keep working.
-- Repository names are now indexed. Opening a repository, its history or insights, and the saved list used to scan the whole table.
-- `/repos/{owner}/{name}/insights`, `/status/days` and `/trending/rising` now share one result per collection. Insights used to read two full days of snapshots for every repository.
-- Search suggestions use about a quarter of the memory they did (46 MB to 11 MB with 10,000 generated names).
-- At most two passwords are hashed at a time. Each hash needs 19 MB, so many sign-ins at once could use up the heap.
-- Request bodies over 64 KB are rejected before they are read. The largest normal request, 200 saved repositories, is about 29 KB.
-- Scheduled jobs now have two threads. With one, per-minute metrics and visitor counts were not saved while a collection was running.
-- The ranking table tries once more after about 3 seconds when a request fails, and retries are spread out so that browsers do not all come back at the same moment.
-- An alert is sent to Slack when the daily AI summaries or the weekly AI report could not be written after every retry, at most once a day for each. Before, the failure was only in the log and the page just showed numbers.
-- The watchdog alerts when no finished backup file is newer than 26 hours. A failed backup already sent an alert, but one that never started or was killed did not.
+- Many requests at once no longer use up the memory. Rankings are computed one at a time, requests for the same ranking share one computation, and a request gets a 503 when 15 others are already waiting. With 10,000 generated repositories and 100 clients right after a restart, the slowest 1% of requests went from 21.7 to 2.2 seconds.
+- The main rankings, and the ranks that repository pages read, are computed when the app starts as well as after each collection.
+- A collection reads repositories 200 at a time and saves them 50 at a time. Collecting 1,500 repositories went from 3,032 commits to 64.
+- Search suggestions use about a quarter of the memory they did (46 MB to 11 MB with 10,000 generated names). Sorting the monthly ranking by hot no longer holds about 200,000 rows at once.
+- Repository names are now indexed. Opening a repository or the saved list used to scan the whole table.
+- Repository insights, rising repositories, languages, daily picks and the status lists are computed once and shared between requests.
+- Added limits on request size (64 KB), open connections (400), request threads (50) and database read time (one minute).
+- The ranking table tries once more after about 3 seconds when a request fails.
+- Earlier picks are shown eight at a time with page buttons.
+- An alert is sent to Slack when AI summaries could not be written, or when no backup has finished in the last 26 hours.
+- The watchdog restarts the app once when it has not answered for 20 minutes.
 
 ### Fixes
 
-- A day whose collection was cut off is no longer shown. After a restart in the middle of a collection, the ranking used to be computed from the few repositories collected so far. The previous day stays until the collection finishes.
-- A collection missed because the app was down at that time now runs at the next retry time. That day used to have no data at all.
-- Limits on sign-in attempts, feedback and repository requests now hold when requests arrive at the same moment, and addresses in the same IPv6 /64 network count as one. An account keeps its 20 most recent sessions.
-- Saving the list of repositories from two devices at the same moment no longer fails with a 500, and the limit of 200 holds.
-- Requesting a repository while GitHub is not answering now asks to try later instead of returning a 500.
-- Control characters are removed from feedback.
-- Backup verification now also covers the weekly AI reports and the chronicle.
-- The "Data as of" date at the bottom of the page now matches the day of the ranking while a collection is running.
-- Paths with a semicolon are rejected, and a manual collection can only be started from the server itself.
+- A day whose collection was cut off is no longer shown. The previous day stays until the collection finishes.
+- A collection missed because the app was down now runs at the next retry time.
+- Saving repositories from two devices at the same moment no longer fails.
+- Limits on sign-in attempts, feedback and repository requests now hold when requests arrive at the same moment.
+- Requesting a repository while GitHub is not answering now asks to try later instead of failing.
+- The "Data as of" date now matches the day of the ranking while a collection is running.
 
 ## v0.9.0 (2026-12-27)
 

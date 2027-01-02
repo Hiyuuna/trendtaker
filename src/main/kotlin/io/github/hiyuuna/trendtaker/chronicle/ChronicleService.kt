@@ -12,6 +12,7 @@ import io.github.hiyuuna.trendtaker.trend.TrendSort
 import org.slf4j.LoggerFactory
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
+import org.springframework.core.annotation.Order
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
@@ -48,6 +49,7 @@ class ChronicleService(
      * 그 전 날들은 빠진 날만 채운다. 실패해도 순위 화면과는 상관없으니 로그만 남긴다.
      */
     @EventListener(ApplicationReadyEvent::class, CollectFinishedEvent::class)
+    @Order(20)
     fun onCollectFinished() {
         try {
             val latest = completeDay.latest() ?: return

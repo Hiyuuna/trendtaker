@@ -14,6 +14,7 @@ import io.github.hiyuuna.trendtaker.trend.TrendService
 import org.slf4j.LoggerFactory
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
+import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.json.JsonMapper
@@ -56,6 +57,7 @@ class AiWeeklySummaryService(
 
     // 앱이 켜질 때도 한 번 불러서, 배포나 재시작으로 그 주 글을 놓쳤으면 바로 채운다. 이미 있으면 AI를 부르지 않는다.
     @EventListener(ApplicationReadyEvent::class, CollectFinishedEvent::class)
+    @Order(31)
     fun onCollectFinished() {
         generateSafely()
     }

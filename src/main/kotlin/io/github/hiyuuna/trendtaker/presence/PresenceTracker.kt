@@ -18,20 +18,22 @@ data class DayCount(val day: LocalDate, val visitors: Int, val peakOnline: Int)
 class PresenceTracker(
     private val clock: Clock = Clock.systemUTC(),
     online: Duration = Duration.ofMinutes(2),
-    private val maxDailyIds: Int = 200_000,
+    // 번호는 누구나 지어낼 수 있다. 하루 치를 모두 기억하므로, 여러 곳에서 계속 지어 보내도 힙이 차지 않을 만큼만 담는다.
+    private val maxDailyIds: Int = 50_000,
+    private val maxOnline: Long = 10_000,
     ticker: Ticker = Ticker.systemTicker(),
 ) {
     // 마지막 신호가 online보다 오래되면 저절로 빠진다.
     private val active: Cache<String, Boolean> = Caffeine.newBuilder()
         .expireAfterWrite(online)
-        .maximumSize(maxDailyIds.toLong())
+        .maximumSize(maxOnline)
         .ticker(ticker)
         .build()
 
     // 회원은 탭이 아니라 계정 단위로 센다. 계정 번호도 메모리에만 있고 2분 뒤 사라진다.
     private val members: Cache<Long, Boolean> = Caffeine.newBuilder()
         .expireAfterWrite(online)
-        .maximumSize(maxDailyIds.toLong())
+        .maximumSize(maxOnline)
         .ticker(ticker)
         .build()
 

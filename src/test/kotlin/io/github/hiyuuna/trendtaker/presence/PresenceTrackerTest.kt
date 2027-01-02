@@ -82,4 +82,15 @@ class PresenceTrackerTest {
         assertFalse(PresenceTracker.isValidId("has space in the id value"))
         assertFalse(PresenceTracker.isValidId("x".repeat(65)))
     }
+
+    @Test
+    fun madeUpIdsStopBeingRememberedAtTheLimit() {
+        val time = FakeTime(Instant.parse("2099-05-01T10:00:00Z"))
+        val tracker = PresenceTracker(clock = time, ticker = time, maxDailyIds = 10, maxOnline = 5)
+
+        repeat(100) { tracker.beat(id(it)) }
+
+        assertTrue(tracker.onlineNow() <= 5)
+        assertEquals(10, tracker.snapshot().last().visitors)
+    }
 }

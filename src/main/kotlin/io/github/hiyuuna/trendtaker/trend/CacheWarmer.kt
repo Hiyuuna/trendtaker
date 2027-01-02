@@ -2,6 +2,8 @@ package io.github.hiyuuna.trendtaker.trend
 
 import io.github.hiyuuna.trendtaker.collect.CollectFinishedEvent
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Value
+import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Component
@@ -17,13 +19,23 @@ class CacheWarmer(
     private val streakService: StreakService,
     private val ownerRankService: OwnerRankService,
     private val risingService: RisingService,
+    @Value("\${cache.warm-on-startup:true}") private val warmOnStartup: Boolean,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     // 순위 후보 저장(RankingPrecomputer)이 먼저 끝난 뒤 저장분을 읽어 캐시를 채운다.
     @EventListener(CollectFinishedEvent::class)
     @Order(10)
-    fun onCollectFinished() {
+    fun onCollectFinished() = warmAll()
+
+    // 앱이 다시 켜진 직후에는 캐시가 비어 있다. 그때 방문자가 몰리면 무거운 계산이 한꺼번에 시작되므로 켜질 때도 채운다.
+    @EventListener(ApplicationReadyEvent::class)
+    @Order(10)
+    fun onStartup() {
+        if (warmOnStartup) warmAll()
+    }
+
+    private fun warmAll() {
         // 웹 첫 화면: 일간, 별 증가순, 30개, 언어와 새 리포 필터 없음
         warm("trending") { trendController.trending(WEB_LIMIT, null, "day", "gained", null, false) }
         warm("streaks") { streakService.streaks() }
@@ -31,6 +43,7 @@ class CacheWarmer(
         warm("rising") { risingService.rising(TrendService.MAX_LIMIT) }
         // 주간 순위 계산도 캐시에 올려 둔다. 주인별, 토픽, 언어 트렌드가 이 계산을 같이 쓴다.
         warm("owners") { ownerRankService.weekly() }
+        warm("topics") { trendController.topics() }
     }
 
     private fun warm(name: String, block: () -> Unit) {

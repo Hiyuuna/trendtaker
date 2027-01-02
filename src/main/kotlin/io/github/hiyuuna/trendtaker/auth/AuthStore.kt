@@ -67,6 +67,20 @@ class AuthStore(private val jdbc: JdbcTemplate) {
         )
     }
 
+    /** 최근에 쓴 기기 keep개만 남긴다. 로그인을 되풀이해서 세션 행을 끝없이 늘리지 못하게 한다. */
+    fun keepRecentSessions(userId: Long, keep: Int): Int =
+        jdbc.update(
+            """
+            DELETE FROM sessions WHERE user_id = ? AND id NOT IN (
+              SELECT id FROM (
+                SELECT id FROM sessions WHERE user_id = ?
+                ORDER BY COALESCE(last_used_at, created_at) DESC, id DESC LIMIT ?
+              ) recent
+            )
+            """.trimIndent(),
+            userId, userId, keep,
+        )
+
     /** 만료되지 않은 토큰의 계정. */
     fun findSessionAccount(tokenHash: ByteArray, now: Instant): Account? =
         jdbc.query(

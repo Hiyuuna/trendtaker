@@ -218,12 +218,14 @@ class AuthService(
         val bytes = ByteArray(TOKEN_BYTES).also(random::nextBytes)
         val token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
         store.createSession(hashToken(token), userId, now, now.plus(sessionLength))
+        store.keepRecentSessions(userId, MAX_SESSIONS)
         return token
     }
 
     companion object {
         const val TOKEN_BYTES = 32
         const val MAX_SAVED = 200
+        const val MAX_SESSIONS = 20
         const val MAX_NOTE = 500
 
         fun hashToken(token: String): ByteArray =

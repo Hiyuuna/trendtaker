@@ -39,6 +39,7 @@
 
 - A day whose collection was cut off is no longer shown. After a restart in the middle of a collection, the ranking used to be computed from the few repositories collected so far. The previous day stays until the collection finishes.
 - A collection missed because the app was down at that time now runs at the next retry time. That day used to have no data at all.
+- Limits on sign-in attempts, feedback and repository requests now hold when requests arrive at the same moment, and addresses in the same IPv6 /64 network count as one. An account keeps its 20 most recent sessions.
 - The "Data as of" date at the bottom of the page now matches the day of the ranking while a collection is running.
 
 ## v0.9.0 (2026-12-27)

@@ -241,4 +241,17 @@ class AuthServiceTest {
         repeat(8) { assertIs<LoginResult.Success>(authService.login("often-here", password, "10.0.6.1", now)) }
     }
 
+    @Test
+    fun onlyRecentSessionsAreKept() {
+        val first = signup("many-logins")
+        var last = first
+        repeat(AuthService.MAX_SESSIONS + 2) { i ->
+            val result = authService.login("many-logins", password, "10.0.7.1", now.plusSeconds(i + 1L))
+            last = assertIs<LoginResult.Success>(result).token
+        }
+
+        val account = assertNotNull(authService.accountOf(last, now.plusSeconds(100)))
+        assertEquals(AuthService.MAX_SESSIONS, authService.sessions(account, last, now.plusSeconds(100)).size)
+        assertNull(authService.accountOf(first, now.plusSeconds(100)))
+    }
 }

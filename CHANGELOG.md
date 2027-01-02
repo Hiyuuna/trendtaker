@@ -19,6 +19,7 @@
 - Repository names are now indexed. Opening a repository, its history or insights, and the saved list used to scan the whole table.
 - Search suggestions use about a quarter of the memory they did (46 MB to 11 MB with 10,000 generated names).
 - At most two passwords are hashed at a time. Each hash needs 19 MB, so many sign-ins at once could use up the heap.
+- Request bodies over 64 KB are rejected before they are read. The largest normal request, 200 saved repositories, is about 29 KB.
 - An alert is sent to Slack when the daily AI summaries or the weekly AI report could not be written after every retry, at most once a day for each. Before, the failure was only in the log and the page just showed numbers.
 - The watchdog alerts when no finished backup file is newer than 26 hours. A failed backup already sent an alert, but one that never started or was killed did not.
 

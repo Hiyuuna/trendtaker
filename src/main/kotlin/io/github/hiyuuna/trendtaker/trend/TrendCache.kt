@@ -55,6 +55,11 @@ class TrendCache(private val cacheManager: CacheManager) {
         cacheManager.cacheNames.forEach { cacheManager.getCache(it)?.clear() }
     }
 
+    /** 오늘의 리포가 바뀌면 그 목록만 다시 읽으면 된다. 켜질 때 미리 계산해 둔 순위까지 비우지 않는다. */
+    fun evictPicks() {
+        cacheManager.getCache(PICKS)?.clear()
+    }
+
     /** 과거 별 추이를 채운 뒤에는 리포 상세만 다시 만들면 된다. 순위 캐시는 그대로 둔다. */
     fun evictDetail() {
         cacheManager.getCache(REPO_DETAIL)?.clear()

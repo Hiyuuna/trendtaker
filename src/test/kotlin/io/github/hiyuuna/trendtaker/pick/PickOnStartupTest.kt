@@ -57,4 +57,14 @@ class PickOnStartupTest {
 
         verify(pickService).pickSafely(anyInstant)
     }
+
+    @Test
+    fun fillingOldPicksDoesNotThrowAwayRankingsComputedAtStartup() {
+        given(pickService.fillMissingSafely()).willReturn(2)
+
+        startup.pick()
+
+        verify(trendCache).evictPicks()
+        verify(trendCache, never()).evictAll()
+    }
 }

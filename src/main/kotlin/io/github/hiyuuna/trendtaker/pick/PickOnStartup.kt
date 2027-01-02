@@ -26,6 +26,6 @@ class PickOnStartup(
         if (holdReason != null) log.warn("startup pick held: {}", holdReason)
         val picked = holdReason == null && dailyPickService.pickSafely() != null
         val filled = dailyPickService.fillMissingSafely()
-        if (picked || filled > 0) trendCache.evictAll()
+        if (picked || filled > 0) trendCache.evictPicks()
     }
 }

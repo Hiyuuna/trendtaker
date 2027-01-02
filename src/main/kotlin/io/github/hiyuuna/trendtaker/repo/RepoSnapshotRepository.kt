@@ -38,6 +38,16 @@ interface RepoSnapshotRepository : JpaRepository<RepoSnapshot, Long> {
     @Query("select s.repoId from RepoSnapshot s where s.capturedOn = :day")
     fun findRepoIdsCapturedOn(@Param("day") day: LocalDate): List<Long>
 
+    // 하루 치 별 수만 쓸 때는 포크, 이슈 수까지 든 엔티티 수천 개를 만들지 않는다.
+    @Query(
+        """
+        select new io.github.hiyuuna.trendtaker.repo.StarPoint(s.repoId, s.capturedOn, s.stars)
+        from RepoSnapshot s
+        where s.capturedOn = :day
+        """,
+    )
+    fun findStarsCapturedOn(@Param("day") day: LocalDate): List<StarPoint>
+
     fun findByRepoIdOrderByCapturedOnAsc(repoId: Long): List<RepoSnapshot>
 
     @Query(

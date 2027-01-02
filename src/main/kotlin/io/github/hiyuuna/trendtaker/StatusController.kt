@@ -5,7 +5,9 @@ import io.github.hiyuuna.trendtaker.collect.CollectRunRepository
 import io.github.hiyuuna.trendtaker.collect.CollectStatus
 import io.github.hiyuuna.trendtaker.repo.DayCount
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
+import io.github.hiyuuna.trendtaker.trend.TrendCache
 import org.springframework.boot.info.BuildProperties
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
 import java.time.Duration
@@ -75,7 +77,8 @@ class StatusController(
     @GetMapping("/status/runs")
     fun runs(): List<RunSummary> = collectRunRepository.findTop14ByOrderByStartedAtDesc().map { it.toSummary() }
 
-    /** 마지막 수집일부터 거슬러 90일 동안, 날짜마다 찍은 리포 수. 수집이 없으면 빈 목록. */
+    /** 마지막 수집일부터 거슬러 90일 동안, 날짜마다 찍은 리포 수. 수집이 없으면 빈 목록. 수십만 줄을 세는 일이라 수집 한 번에 한 번만 센다. */
+    @Cacheable(TrendCache.DAY_COUNTS, sync = true)
     @GetMapping("/status/days")
     fun days(): List<DayCount> {
         val latest = repoSnapshotRepository.findLatestCapturedOn() ?: return emptyList()

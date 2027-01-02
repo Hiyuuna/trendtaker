@@ -18,6 +18,7 @@
 - `/status/untracked` is now computed once per collection. It used to read every stored repository with its topics on each request. Rising, topics, owners, languages and the repository catalog are also computed once when several requests arrive while the cache is empty.
 - A ranking request is turned away with a 503 right away when 15 others are already waiting, and a language that no repository uses returns an empty list without computing anything. The app now uses at most 50 request threads (was 200) and waits at most 10 seconds for a database connection (was 30).
 - Repository names are now indexed. Opening a repository, its history or insights, and the saved list used to scan the whole table.
+- `/repos/{owner}/{name}/insights`, `/status/days` and `/trending/rising` now share one result per collection. Insights used to read two full days of snapshots for every repository.
 - Search suggestions use about a quarter of the memory they did (46 MB to 11 MB with 10,000 generated names).
 - At most two passwords are hashed at a time. Each hash needs 19 MB, so many sign-ins at once could use up the heap.
 - Request bodies over 64 KB are rejected before they are read. The largest normal request, 200 saved repositories, is about 29 KB.

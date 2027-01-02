@@ -309,12 +309,17 @@ class TrendService(
         }
     }
 
+    /**
+     * 가장 최근 수집일에 찍힌 리포마다 별 수와 하루 증가. 리포 분석(/insights)이 리포마다 부르는데 값은 어느 리포나 같아서
+     * 수집 한 번에 한 번만 읽는다. 별 수만 쓰므로 스냅샷 엔티티로 읽지 않는다.
+     */
+    @Cacheable(TrendCache.DAY_STATS, sync = true)
     fun latestStats(): Map<Long, RepoStat> {
         val to = completeDay.latest() ?: return emptyMap()
         val starsBefore = snapshotRepository.findLatestCapturedOnBefore(to)
-            ?.let { day -> snapshotRepository.findByCapturedOn(day).associate { it.repoId to it.stars } }
+            ?.let { day -> snapshotRepository.findStarsCapturedOn(day).associate { it.repoId to it.stars } }
             ?: emptyMap()
-        return snapshotRepository.findByCapturedOn(to).associate { now ->
+        return snapshotRepository.findStarsCapturedOn(to).associate { now ->
             now.repoId to RepoStat(now.stars, starsBefore[now.repoId]?.let { now.stars - it } ?: 0)
         }
     }

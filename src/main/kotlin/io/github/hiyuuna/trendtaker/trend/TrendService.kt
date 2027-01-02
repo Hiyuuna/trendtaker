@@ -192,9 +192,12 @@ class TrendService(
         return oneAtATime { cache.get(key) { computeRanking(to, from, sort, language, newOnly) }!! }
     }
 
-    /** 차례가 오래 오지 않으면 503으로 돌려보낸다. 끝없이 기다리면 요청 스레드가 다 묶여 다른 화면까지 멈춘다. */
+    /**
+     * 차례가 오래 오지 않으면 503으로 돌려보낸다. 끝없이 기다리면 요청 스레드가 다 묶여 다른 화면까지 멈춘다.
+     * 같은 이유로 이미 줄이 길면 기다리지 않고 바로 돌려보낸다. 기다리는 요청도 스레드를 하나씩 잡고 있다.
+     */
     private fun oneAtATime(compute: () -> Ranking): Ranking {
-        if (!computing.tryLock(COMPUTE_WAIT_SECONDS, TimeUnit.SECONDS)) {
+        if (computing.queueLength >= MAX_WAITING || !computing.tryLock(COMPUTE_WAIT_SECONDS, TimeUnit.SECONDS)) {
             throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "too many rankings are being computed, try again shortly")
         }
         return try {
@@ -340,6 +343,8 @@ class TrendService(
 
     companion object {
         private const val COMPUTE_WAIT_SECONDS = 10L
+        // 요청 스레드(server.tomcat.threads.max)의 3분의 1보다 적게 둬서, 줄이 꽉 차도 다른 화면은 뜨게 한다.
+        const val MAX_WAITING = 15
         const val MAX_LIMIT = 100
         const val PUSH_WINDOW_DAYS = 90L
         // 리포 상세의 30일 일간 순위까지 저장분으로 읽도록 그보다 조금 넉넉히 둔다.

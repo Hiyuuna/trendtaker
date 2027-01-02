@@ -19,6 +19,7 @@
 - A ranking request is turned away with a 503 right away when 15 others are already waiting, and a language that no repository uses returns an empty list without computing anything. The app now uses at most 50 request threads (was 200) and waits at most 10 seconds for a database connection (was 30).
 - Requests for the same ranking that arrive together now share one computation. The language and dates used to filter candidates are read once per collection, not again for every ranking. With 10,000 generated repositories and 100 clients at once right after a restart, the slowest 1% of requests went from 21.7 to 2.2 seconds.
 - The main rankings are computed when the app starts, not only after a collection, so the first visitors after a restart do not wait for them. This includes the 30 days of ranks that every repository page reads.
+- Starting the app takes about 13% less CPU, because class metadata no longer triggers full garbage collections early.
 - Cached rankings are limited by how many repositories they hold (10,000), not by how many responses. 500 responses of 100 repositories each could take about 43 MB.
 - A collection reads repositories 200 at a time instead of keeping all of them in memory until it ends. The search index and the repository catalog are also built in parts.
 - Sorting the monthly ranking by hot reads daily star counts 500 repositories at a time. It used to hold about 200,000 rows in memory for one request.

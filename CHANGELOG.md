@@ -38,6 +38,7 @@
 ### Fixes
 
 - A day whose collection was cut off is no longer shown. After a restart in the middle of a collection, the ranking used to be computed from the few repositories collected so far. The previous day stays until the collection finishes.
+- A collection missed because the app was down at that time now runs at the next retry time. That day used to have no data at all.
 
 ## v0.9.0 (2026-12-27)
 

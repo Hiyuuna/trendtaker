@@ -53,10 +53,13 @@ class CollectScheduler(
     }
 
     companion object {
-        /** 오늘 수집이 있었고, 그 수집이 보류 기준에 걸렸고, 오늘의 리포가 아직 없을 때만 다시 수집한다. */
+        /**
+         * 오늘 수집이 보류 기준에 걸렸고 오늘의 리포가 아직 없으면 다시 수집한다.
+         * 전에는 수집했는데 오늘 기록이 아예 없으면 수집 시각에 앱이 꺼져 있던 것이다. 그날의 별 수는 나중에 다시 받을 수 없어서 이때도 수집한다.
+         */
         fun needsRetry(last: CollectRun?, today: LocalDate, pickedToday: Boolean): Boolean {
             if (last == null || pickedToday) return false
-            if (LocalDate.ofInstant(last.startedAt, ZoneOffset.UTC) != today) return false
+            if (LocalDate.ofInstant(last.startedAt, ZoneOffset.UTC) != today) return true
             return PickHoldRule.reason(last) != null
         }
     }

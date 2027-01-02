@@ -3,6 +3,7 @@ package io.github.hiyuuna.trendtaker
 import io.github.hiyuuna.trendtaker.collect.CollectRun
 import io.github.hiyuuna.trendtaker.collect.CollectRunRepository
 import io.github.hiyuuna.trendtaker.collect.CollectStatus
+import io.github.hiyuuna.trendtaker.collect.CompleteDay
 import io.github.hiyuuna.trendtaker.repo.DayCount
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import io.github.hiyuuna.trendtaker.trend.TrendCache
@@ -59,6 +60,7 @@ class StatusController(
     private val collectRunRepository: CollectRunRepository,
     private val repoSnapshotRepository: RepoSnapshotRepository,
     private val buildProperties: BuildProperties?,
+    private val completeDay: CompleteDay,
 ) {
 
     @GetMapping("/status")
@@ -108,7 +110,8 @@ class StatusController(
         val lastSuccess = collectRunRepository.findTopByStatusInOrderByStartedAtDesc(SUCCESS_STATUSES)
         val lastSuccessAt = lastSuccess?.let { it.finishedAt ?: it.startedAt }
         return Freshness(
-            dataDate = repoSnapshotRepository.findLatestCapturedOn(),
+            // 수집이 도는 동안이나 도중에 끊긴 날은 순위에 쓰지 않으므로, 화면이 실제로 보여 주는 날을 적는다.
+            dataDate = completeDay.latest(),
             lastSuccessAt = lastSuccessAt,
             stale = lastSuccessAt == null || Duration.between(lastSuccessAt, now) > STALE_AFTER,
         )

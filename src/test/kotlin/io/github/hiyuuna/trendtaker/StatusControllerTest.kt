@@ -3,6 +3,7 @@ package io.github.hiyuuna.trendtaker
 import io.github.hiyuuna.trendtaker.collect.CollectRun
 import io.github.hiyuuna.trendtaker.collect.CollectRunRepository
 import io.github.hiyuuna.trendtaker.collect.CollectStatus
+import io.github.hiyuuna.trendtaker.collect.CompleteDay
 import io.github.hiyuuna.trendtaker.repo.DayCount
 import io.github.hiyuuna.trendtaker.repo.RepoSnapshotRepository
 import org.junit.jupiter.api.Test
@@ -37,6 +38,9 @@ class StatusControllerTest(@Autowired val mockMvc: MockMvc) {
 
     @MockitoBean
     lateinit var repoSnapshotRepository: RepoSnapshotRepository
+
+    @MockitoBean
+    lateinit var completeDay: CompleteDay
 
     @Test
     fun statusReturnsNameAndBuildVersion() {
@@ -108,7 +112,9 @@ class StatusControllerTest(@Autowired val mockMvc: MockMvc) {
         given(collectRunRepository.findTopByStatusInOrderByStartedAtDesc(anyCollection())).willReturn(
             CollectRun(startedAt = finished.minusSeconds(120), status = CollectStatus.SUCCEEDED, finishedAt = finished),
         )
-        given(repoSnapshotRepository.findLatestCapturedOn()).willReturn(LocalDate.parse("2026-12-08"))
+        // 오늘 수집이 도는 중이라 스냅샷은 9일까지 있지만, 순위는 아직 8일 것을 보여 준다.
+        given(repoSnapshotRepository.findLatestCapturedOn()).willReturn(LocalDate.parse("2026-12-09"))
+        given(completeDay.latest()).willReturn(LocalDate.parse("2026-12-08"))
 
         mockMvc.get("/status").andExpect {
             status { isOk() }

@@ -61,9 +61,9 @@ class RepoDetailService(
         val repo = repoRepository.findFirstByFullNameOrderByUpdatedAtDesc(fullName) ?: return null
         val points = snapshotRepository.findByRepoIdOrderByCapturedOnAsc(repo.id)
             .map { HistoryPoint(it.capturedOn, it.stars, it.forks) }
-        // 순위 표는 리포와 상관없이 구간마다 같아서 캐시된 표를 꺼내 이 리포 줄만 읽는다.
+        // 상위 순위는 리포와 상관없이 구간마다 같아서 캐시된 것을 꺼내 이 리포 것만 읽는다.
         val ranks = trendService.recentDayPairs(RANK_DAYS)
-            .map { (to, from) -> DailyRank(to, trendService.rankTable(to, from)[repo.id]?.rank) }
+            .map { (to, from) -> DailyRank(to, trendService.topRanks(to, from)[repo.id]) }
         val ranked = ranks.mapNotNull { it.rank }
         // 이번 주 토픽 그룹(캐시됨)에서 이 리포가 속한 그룹을 찾아 나머지 리포를 보여 준다.
         val group = topicGroupService.weekly().groups.firstOrNull { g ->

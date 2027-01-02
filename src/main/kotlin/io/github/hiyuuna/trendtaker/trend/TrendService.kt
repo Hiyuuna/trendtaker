@@ -119,7 +119,7 @@ class TrendService(
     }
 
     fun dailyRanks(repoId: Long, days: Int): List<DailyRank> =
-        recentDayPairs(days).map { (to, from) -> DailyRank(to, standingAt(repoId, to, from).rank) }
+        recentDayPairs(days).map { (to, from) -> DailyRank(to, topRanks(to, from)[repoId]) }
 
     /** 기간(일, 주, 월) 순위를 계산할 기준일과 비교일. 데이터가 모자라면 null. */
     fun periodDays(period: TrendPeriod): Pair<LocalDate, LocalDate>? {
@@ -154,6 +154,14 @@ class TrendService(
         }
         return table
     }
+
+    /**
+     * 한 구간의 상위 MAX_LIMIT개 순위(리포 ID -> 순위). 리포 상세의 30일 일간 순위가 쓴다.
+     * 순위만 있으면 되는데 rankTable을 쓰면 리포 수천 개짜리 표 30개가 캐시에 남는다.
+     */
+    @Cacheable(TrendCache.TOP_RANKS, key = "#to.toString() + '/' + #from.toString()")
+    fun topRanks(to: LocalDate, from: LocalDate): Map<Long, Int> =
+        ranking(to, from, TrendSort.GAINED).top(MAX_LIMIT).withIndex().associate { (index, gain) -> gain.repoId to index + 1 }
 
     private fun standingAt(repoId: Long, to: LocalDate, from: LocalDate): Standing =
         rankTable(to, from)[repoId] ?: Standing(null, null)

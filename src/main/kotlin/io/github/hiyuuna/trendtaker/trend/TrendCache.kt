@@ -55,6 +55,7 @@ class TrendCache(private val cacheManager: CacheManager) {
         const val INSIGHTS = "insights"
         const val CATALOG = "repoCatalog"
         const val RANK_TABLE = "rankTable"
+        const val TOP_RANKS = "topRanks"
         const val UNTRACKED = "untracked"
         const val LANGUAGE_NAMES = "languageNames"
         const val RANKING = "ranking"

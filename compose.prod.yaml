@@ -23,6 +23,10 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    # 서버 메모리가 바닥나면 리눅스가 프로세스 하나를 강제로 끈다. DB가 꺼지면 복구가 오래 걸리므로 앱이 먼저 꺼지게 한다(곧바로 다시 켜진다).
+    oom_score_adj: 500
+    # 평소 스레드는 75개 안팎이다. 잘못돼서 끝없이 늘어나도 서버 전체가 멈추지 않게 묶는다.
+    pids_limit: 300
     depends_on:
       mysql:
         condition: service_healthy

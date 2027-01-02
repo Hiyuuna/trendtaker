@@ -243,7 +243,9 @@ class CollectService(
         val result = TrackResult()
         // 리포마다 오늘 스냅샷을 따로 조회하지 않고, 이미 찍힌 리포 목록을 한 번에 가져온다.
         val capturedToday = snapshotRepository.findRepoIdsCapturedOn(today).toHashSet()
-        val repos = repoRepository.findAll()
+        // 수집은 십몇 분이 걸린다. 그동안 전체 리포 엔티티(설명, 토픽)를 들고 있지 않게, 고를 때는 번호와 시각만 읽고
+        // 엔티티는 차례가 온 묶음만 읽는다.
+        val repos = repoRepository.findTrackingRows()
         val inactiveIds = inactiveRepoIds(repos.filter { it.id !in capturedToday }.map { it.id to it.firstSeenAt }, today, now).keys
         result.alreadyCaptured = repos.count { it.id in capturedToday }
         result.inactive = repos.count { it.id !in capturedToday && it.id in inactiveIds }
@@ -251,7 +253,7 @@ class CollectService(
         val goneIds = repos.filter { it.id !in capturedToday && skipGone(it.goneAt, now) }.mapTo(HashSet()) { it.id }
         result.goneSkipped = goneIds.size
         val pending = repos.filter { it.id !in capturedToday && it.id !in inactiveIds && it.id !in goneIds }
-        for (repo in prioritize(pending, today)) {
+        for (repo in inChunks(prioritize(pending.map { it.id }, today), runId, result)) {
             try {
                 val item = fetchRepository(repo.id)
                 if (item == null) {
@@ -319,13 +321,25 @@ class CollectService(
     // API 한도로 중간에 멈추면 뒤쪽 리포는 그날 빠진다. 그래서 순위에 영향이 큰 리포(최근 7일 별 증가가 큰 리포)부터,
     // 같으면 마지막으로 찍은 지 오래된 리포부터 가져온다. 세 자리 중 한 자리는 가장 오래 못 찍은 리포에 줘서
     // 늘 뒤에 서는 리포가 생기지 않게 한다. 한도에 안 걸리면 순서만 바뀌고 결과는 같다.
-    private fun prioritize(pending: List<Repo>, today: LocalDate): List<Repo> {
-        if (pending.size < 2) return pending
-        val ids = pending.map { it.id }
+    private fun prioritize(ids: List<Long>, today: LocalDate): List<Long> {
+        if (ids.size < 2) return ids
         val targets = priorityTargets(ids, latestPerRepo(ids, today), latestPerRepo(ids, today.minusDays(PRIORITY_DAYS)))
-        val byId = pending.associateBy { it.id }
-        return CollectPriority.orderWithAging(targets, targets.size).mapNotNull { byId[it] }
+        return CollectPriority.orderWithAging(targets, targets.size)
     }
+
+    /** 순서대로 TRACK_CHUNK개씩만 읽어 하나씩 내준다. 한 묶음을 못 읽으면 실패로 적고 다음 묶음으로 넘어간다. */
+    private fun inChunks(ids: List<Long>, runId: Long, result: TrackResult): Sequence<Repo> =
+        ids.asSequence().chunked(TRACK_CHUNK).flatMap { chunk ->
+            val byId = try {
+                repoRepository.findAllById(chunk).associateBy { it.id }
+            } catch (e: Exception) {
+                log.warn("failed to load {} repos to track", chunk.size, e)
+                chunk.forEach { recordFailure(runId, CollectStage.TRACK, it, e) }
+                result.failed += chunk.size
+                emptyMap()
+            }
+            chunk.mapNotNull { byId[it] }
+        }
 
     private fun latestPerRepo(ids: List<Long>, day: LocalDate): Map<Long, RepoSnapshot> =
         ids.chunked(ID_CHUNK)
@@ -466,6 +480,7 @@ class CollectService(
         private const val DISCOVER_MIN_STARS = 50
         private const val DISCOVER_PER_PAGE = 100
         private const val ID_CHUNK = 1000
+        private const val TRACK_CHUNK = 200
         private val TRANSIENT_RETRY_DELAY = Duration.ofSeconds(3)
         const val FAILURE_KEEP_DAYS = 90L
 

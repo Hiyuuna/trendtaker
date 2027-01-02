@@ -73,7 +73,8 @@ class TrendService(
             TrendItem(
                 index + 1, repo.fullName, repo.htmlUrl, gain.stars, gain.gained,
                 previousRanks[gain.repoId], gain.forksGained, gain.issuesGained, gain.watchersGained,
-                repo.language, repo.topics, repo.description, tracked[gain.repoId],
+                // 엔티티의 토픽 목록은 리포 엔티티를 통째로 붙들고 있어서, 캐시에는 값만 복사해 담는다.
+                repo.language, repo.topics.toList(), repo.description, tracked[gain.repoId],
             )
         }
         return TrendResponse(label, from, to, items, previousFrom, sortLabel, current.watcherWeight, language)

@@ -78,7 +78,7 @@ class RepoDetailService(
             htmlUrl = repo.htmlUrl,
             description = repo.description,
             language = repo.language,
-            topics = repo.topics,
+            topics = repo.topics.toList(),
             stars = points.lastOrNull()?.stars,
             day = standing(repo.id, TrendPeriod.DAY),
             week = standing(repo.id, TrendPeriod.WEEK),

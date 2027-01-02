@@ -24,6 +24,17 @@ class TrendCache(private val cacheManager: CacheManager) {
             RANKING,
             Caffeine.newBuilder().maximumSize(RANKING_MAX).expireAfterWrite(Duration.ofHours(6)).build(),
         )
+        // 순위 응답은 날짜, 기간, 정렬, 개수 조합이 많다. 응답 수로만 묶으면 100개짜리 응답 500개가 힙을 40MB 넘게 차지할 수 있어서,
+        // 담긴 리포 수를 합쳐서 묶는다.
+        (cacheManager as? CaffeineCacheManager)?.registerCustomCache(
+            TRENDING,
+            Caffeine.newBuilder()
+                .maximumWeight(TRENDING_MAX_ITEMS)
+                .weigher<Any, Any> { _, value -> 1 + ((value as? TrendResponse)?.items?.size ?: 0) }
+                .expireAfterWrite(Duration.ofHours(6))
+                .recordStats()
+                .build(),
+        )
     }
 
     /** 캐시 매니저에 이 캐시가 없으면 null이고, 그때는 매번 계산한다. */
@@ -62,5 +73,6 @@ class TrendCache(private val cacheManager: CacheManager) {
         const val DAY_COUNTS = "dayCounts"
         const val RANKING = "ranking"
         const val RANKING_MAX = 16L
+        const val TRENDING_MAX_ITEMS = 10_000L
     }
 }

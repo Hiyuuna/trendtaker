@@ -1,11 +1,13 @@
 package io.github.hiyuuna.trendtaker.trend
 
 import org.junit.jupiter.api.Test
+import org.springframework.cache.caffeine.CaffeineCache
 import org.springframework.cache.caffeine.CaffeineCacheManager
 import org.springframework.cache.support.NoOpCacheManager
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class RankingCacheTest {
 
@@ -45,5 +47,21 @@ class RankingCacheTest {
         trendCache.evictAll()
         trendCache.languageNames(load)
         assertEquals(2, read)
+    }
+
+    @Test
+    fun trendingCacheIsBoundedByReposNotResponses() {
+        val manager = CaffeineCacheManager()
+        manager.setCacheNames(listOf(TrendCache.TRENDING))
+        TrendCache(manager)
+        val cache = manager.getCache(TrendCache.TRENDING) as CaffeineCache
+        val items = List(100) { TrendItem(it + 1, "octocat/hello-$it", "https://github.com/octocat/hello-$it", 100, 10) }
+
+        repeat(500) { cache.put("key-$it", TrendResponse("day", null, null, items)) }
+        cache.nativeCache.cleanUp()
+
+        // 100개짜리 응답 500개를 넣어도 담긴 리포 수는 정한 만큼을 넘지 않는다.
+        val held = cache.nativeCache.asMap().values.sumOf { (it as TrendResponse).items.size }
+        assertTrue(held in 1..TrendCache.TRENDING_MAX_ITEMS.toInt())
     }
 }

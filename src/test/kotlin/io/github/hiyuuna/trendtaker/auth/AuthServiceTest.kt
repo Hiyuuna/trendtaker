@@ -254,4 +254,15 @@ class AuthServiceTest {
         assertEquals(AuthService.MAX_SESSIONS, authService.sessions(account, last, now.plusSeconds(100)).size)
         assertNull(authService.accountOf(first, now.plusSeconds(100)))
     }
+
+    @Test
+    fun passwordAlreadyChangedElsewhereIsNotOverwritten() {
+        val token = signup("two-devices")
+        val seenByBoth = assertNotNull(authService.accountOf(token, now))
+
+        assertEquals(PasswordChangeResult.Changed, authService.changePassword(seenByBoth, password, "$password one", token, now))
+        // 두 번째 기기는 바뀌기 전에 읽은 계정으로 같은 일을 한다.
+        assertEquals(PasswordChangeResult.WrongPassword, authService.changePassword(seenByBoth, password, "$password two", token, now))
+        assertIs<LoginResult.Success>(authService.login("two-devices", "$password one", "10.0.8.1", now))
+    }
 }

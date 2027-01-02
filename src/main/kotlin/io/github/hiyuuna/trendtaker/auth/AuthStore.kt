@@ -130,9 +130,12 @@ class AuthStore(private val jdbc: JdbcTemplate) {
             jdbc.update("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", userId, keepTokenHash)
         }
 
-    fun changePassword(userId: Long, newHash: String, now: Instant) {
-        jdbc.update("UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?", newHash, Timestamp.from(now), userId)
-    }
+    /** 확인한 비밀번호(oldHash)가 그사이 바뀌지 않았을 때만 바꾼다. 바꿨으면 true. */
+    fun changePassword(userId: Long, oldHash: String, newHash: String, now: Instant): Boolean =
+        jdbc.update(
+            "UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ? AND password_hash = ?",
+            newHash, Timestamp.from(now), userId, oldHash,
+        ) > 0
 
     /**
      * 같은 계정의 담은 목록을 한 번에 한 요청만 바꾸게 한다. 기기 두 대가 동시에 저장하면 둘 다 "아직 없는 리포"로 보고 넣다가

@@ -133,7 +133,8 @@ class AuthService(
         if (!confirmed) return PasswordChangeResult.WrongPassword
         if (newPassword == currentPassword) return PasswordChangeResult.SameAsBefore
         PasswordPolicy.problem(account.username, newPassword, minPasswordLength)?.let { return PasswordChangeResult.WeakPassword(it) }
-        store.changePassword(account.id, passwords.hash(newPassword), now)
+        // 확인하는 동안 다른 기기에서 먼저 바꿨으면 지금 알고 있는 비밀번호는 옛것이다.
+        if (!store.changePassword(account.id, account.passwordHash, passwords.hash(newPassword), now)) return PasswordChangeResult.WrongPassword
         store.deleteOtherSessions(account.id, currentToken?.let(::hashToken))
         return PasswordChangeResult.Changed
     }

@@ -134,6 +134,13 @@ class AuthStore(private val jdbc: JdbcTemplate) {
         jdbc.update("UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?", newHash, Timestamp.from(now), userId)
     }
 
+    /**
+     * 같은 계정의 담은 목록을 한 번에 한 요청만 바꾸게 한다. 기기 두 대가 동시에 저장하면 둘 다 "아직 없는 리포"로 보고 넣다가
+     * 한쪽이 중복 오류로 실패하고, 개수 한도도 넘는다. 트랜잭션이 끝날 때까지 잡고, 계정이 없으면 false.
+     */
+    private fun lockAccount(userId: Long): Boolean =
+        jdbc.queryForList("SELECT id FROM users WHERE id = ? FOR UPDATE", Long::class.java, userId).isNotEmpty()
+
     fun deleteSession(tokenHash: ByteArray) {
         jdbc.update("DELETE FROM sessions WHERE token_hash = ?", tokenHash)
     }
@@ -157,21 +164,23 @@ class AuthStore(private val jdbc: JdbcTemplate) {
     fun setNote(userId: Long, fullName: String, note: String?): Int =
         jdbc.update("UPDATE saved_repos SET note = ? WHERE user_id = ? AND full_name = ?", note, userId, fullName)
 
-    /** 리포 하나를 담는다. 이미 담은 리포면 처음 담은 날짜를 그대로 두고 0을 돌려준다. */
-    fun addSavedRepo(userId: Long, fullName: String, now: Instant): Int =
-        jdbc.update(
-            "INSERT IGNORE INTO saved_repos (user_id, full_name, saved_at) VALUES (?, ?, ?)",
-            userId, fullName, Timestamp.from(now),
-        )
+    /** 리포 하나를 담는다. 이미 담은 리포면 처음 담은 날짜를 그대로 둔다. 이미 max개를 담았으면 담지 않고 false. */
+    @Transactional
+    fun addSavedRepo(userId: Long, fullName: String, max: Int, now: Instant): Boolean {
+        if (!lockAccount(userId) || isSaved(userId, fullName)) return true
+        if (countSaved(userId) >= max) return false
+        jdbc.update("INSERT INTO saved_repos (user_id, full_name, saved_at) VALUES (?, ?, ?)", userId, fullName, Timestamp.from(now))
+        return true
+    }
 
     /** 리포 하나를 뺀다. 메모도 같은 행에 있어서 함께 지워진다. */
     fun removeSavedRepo(userId: Long, fullName: String): Int =
         jdbc.update("DELETE FROM saved_repos WHERE user_id = ? AND full_name = ?", userId, fullName)
 
-    fun isSaved(userId: Long, fullName: String): Boolean =
+    private fun isSaved(userId: Long, fullName: String): Boolean =
         (jdbc.queryForObject("SELECT COUNT(*) FROM saved_repos WHERE user_id = ? AND full_name = ?", Int::class.java, userId, fullName) ?: 0) > 0
 
-    fun countSaved(userId: Long): Int =
+    private fun countSaved(userId: Long): Int =
         jdbc.queryForObject("SELECT COUNT(*) FROM saved_repos WHERE user_id = ?", Int::class.java, userId) ?: 0
 
     /**
@@ -180,6 +189,7 @@ class AuthStore(private val jdbc: JdbcTemplate) {
      */
     @Transactional
     fun replaceSavedRepos(userId: Long, names: List<String>, now: Instant) {
+        if (!lockAccount(userId)) return
         val existing = savedRepos(userId).associateBy { it.lowercase() }
         val keep = names.map { it.lowercase() }.toSet()
         existing.filterKeys { it !in keep }.values.forEach {

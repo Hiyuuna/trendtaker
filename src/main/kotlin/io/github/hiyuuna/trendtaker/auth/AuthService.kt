@@ -201,10 +201,7 @@ class AuthService(
     fun addSavedRepo(account: Account, fullName: String, now: Instant = Instant.now()): SavedChange {
         val name = fullName.trim()
         if (!name.split("/").let { it.size == 2 && RepoName.isPlausible(it[0], it[1]) }) return SavedChange.INVALID
-        if (store.isSaved(account.id, name)) return SavedChange.DONE
-        if (store.countSaved(account.id) >= MAX_SAVED) return SavedChange.FULL
-        store.addSavedRepo(account.id, name, now)
-        return SavedChange.DONE
+        return if (store.addSavedRepo(account.id, name, MAX_SAVED, now)) SavedChange.DONE else SavedChange.FULL
     }
 
     /** 담지 않은 리포를 빼 달라고 해도 결과는 같으므로 성공으로 본다. */
